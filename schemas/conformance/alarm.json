@@ -1,0 +1,45 @@
+{
+  "schema": "alarm.schema.json",
+  "valid": [
+    {
+      "alarm_id": "a-1",
+      "code": "EXAMPLE",
+      "severity": "CRITICAL",
+      "source": "simulator",
+      "started_at": "2000-01-01T00:00:00+00:00",
+      "updated_at": "2000-01-01T00:00:01+00:00",
+      "active": true,
+      "latched": true,
+      "acknowledged_by": "operator-1"
+    }
+  ],
+  "invalid": [
+    {
+      "why": "latched not stated",
+      "document": {
+        "alarm_id": "a-1",
+        "code": "EXAMPLE",
+        "severity": "CRITICAL",
+        "source": "simulator",
+        "started_at": "2000-01-01T00:00:00+00:00",
+        "updated_at": "2000-01-01T00:00:01+00:00",
+        "active": true,
+        "acknowledged_by": "operator-1"
+      }
+    },
+    {
+      "why": "active as text",
+      "document": {
+        "alarm_id": "a-1",
+        "code": "EXAMPLE",
+        "severity": "CRITICAL",
+        "source": "simulator",
+        "started_at": "2000-01-01T00:00:00+00:00",
+        "updated_at": "2000-01-01T00:00:01+00:00",
+        "active": "yes",
+        "latched": true,
+        "acknowledged_by": "operator-1"
+      }
+    }
+  ]
+}

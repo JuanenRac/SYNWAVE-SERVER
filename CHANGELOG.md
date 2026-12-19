@@ -4,6 +4,19 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- First server on the contracts of SYNWAVE-CORE, over a simulated subsystem: state, telemetry with quality and freshness, alarms that acknowledging does not clear, events with a sequence, audit and a configuration transaction with idempotency, commit guards and readback. It never arms and no route leads to transmission.
+- Roles viewer, operator, engineer, service and administrator with explicit lists of actions, tokens from a file outside the repository stored as digests, and nobody allowed in without it.
+- Draft API, its own error catalogue, WebSocket messages and MQTT topics, described in `docs/API.md`.
+- Copies of the schemas and conformance vectors of SYNWAVE-CORE in `schemas/`, with `tools/sync_contracts.py` and a test against editing them here.
+- Settings for the security file, simulator control, sampling, freshness, deadlines, failed authentications and web origins.
+
+### Known limits
+
+- Everything is in memory: a restart forgets the configuration, the latched faults and the audit.
+- The freshness limit is a value for the simulator. Nothing has run on SYNWAVE hardware.
+
 ### Changed
 
 - README (eight languages): SYNWAVE-UPDATER added to the related repositories.

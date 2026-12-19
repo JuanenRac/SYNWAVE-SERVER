@@ -1,0 +1,226 @@
+{
+  "status": "draft",
+  "enums": {
+    "Quality": [
+      "VALID",
+      "STALE",
+      "INVALID",
+      "UNAVAILABLE",
+      "SENSOR_FAULT",
+      "OUT_OF_RANGE",
+      "SATURATED"
+    ],
+    "Health": [
+      "UNKNOWN",
+      "STARTING",
+      "ONLINE",
+      "DEGRADED",
+      "WARNING",
+      "ERROR",
+      "CRITICAL",
+      "MAINTENANCE",
+      "OFFLINE"
+    ],
+    "ConfigState": [
+      "CREATED",
+      "STAGED",
+      "VALIDATED",
+      "PREPARED",
+      "COMMITTED",
+      "COMPLETE",
+      "REJECTED",
+      "ABORTED",
+      "EXPIRED",
+      "ROLLBACK_REQUIRED"
+    ],
+    "CommitGuard": [
+      "VALIDATED_AND_PREPARED",
+      "NOT_EXPIRED",
+      "SAME_BOOT",
+      "BASE_GENERATION",
+      "TARGET_GENERATION",
+      "SAME_DIGEST",
+      "MUTE_CONFIRMED",
+      "DISARMED",
+      "HARDWARE_COMPATIBLE",
+      "NO_LATCHED_FAULT"
+    ],
+    "Role": [
+      "viewer",
+      "operator",
+      "engineer",
+      "administrator",
+      "service"
+    ],
+    "ErrorCode": [
+      "BAD_VERSION",
+      "BAD_LENGTH",
+      "BAD_CRC",
+      "BAD_SCHEMA",
+      "OUT_OF_RANGE",
+      "STALE_CONTEXT",
+      "TXN_CONFLICT",
+      "TXN_EXPIRED",
+      "SUBSYSTEM_BUSY",
+      "PREPARE_FAILED",
+      "COMMIT_FAILED",
+      "READBACK_MISMATCH",
+      "CLOCK_UNLOCKED",
+      "HW_PROFILE_MISMATCH",
+      "INTERLOCK_ACTIVE",
+      "FAULT_LATCHED",
+      "PERMISSION_DENIED",
+      "INTERNAL_ERROR"
+    ],
+    "TransmitterState": [
+      "STOPPED",
+      "VALIDATING",
+      "PREPARING",
+      "READY_MUTED",
+      "TX_ACTIVE",
+      "STOPPING",
+      "FAULT_MUTED",
+      "RECOVERY_REQUIRED"
+    ],
+    "RfCondition": [
+      "MUTED",
+      "ACTIVE",
+      "FAULT-MUTED",
+      "UNKNOWN"
+    ],
+    "TxCondition": [
+      "TX_REQUEST",
+      "SYSTEM_READY",
+      "CONFIG_VALID",
+      "FPGA_READY",
+      "DAC_READY",
+      "CLOCKS_VALID",
+      "PA_READY",
+      "COOLING_OK",
+      "RF_PATH_VALID",
+      "WATCHDOG_OK",
+      "INTERLOCK_OK",
+      "NO_LATCHED_FAULT"
+    ],
+    "ProfileState": [
+      "DRAFT",
+      "VALIDATING",
+      "VALIDATED",
+      "REJECTED",
+      "SUPERSEDED",
+      "ARCHIVED"
+    ],
+    "RuleResult": [
+      "PASS",
+      "WARNING",
+      "BLOCK",
+      "NOT_APPLICABLE",
+      "NOT_EVALUATED"
+    ],
+    "Severity": [
+      "INFO",
+      "WARNING",
+      "ERROR",
+      "CRITICAL"
+    ]
+  },
+  "transitions": {
+    "ConfigState": {
+      "CREATED": [
+        "STAGED",
+        "REJECTED",
+        "ABORTED",
+        "EXPIRED"
+      ],
+      "STAGED": [
+        "VALIDATED",
+        "REJECTED",
+        "ABORTED",
+        "EXPIRED"
+      ],
+      "VALIDATED": [
+        "PREPARED",
+        "REJECTED",
+        "ABORTED",
+        "EXPIRED"
+      ],
+      "PREPARED": [
+        "COMMITTED",
+        "REJECTED",
+        "ABORTED",
+        "EXPIRED",
+        "ROLLBACK_REQUIRED"
+      ],
+      "COMMITTED": [
+        "COMPLETE",
+        "ROLLBACK_REQUIRED"
+      ],
+      "COMPLETE": [],
+      "REJECTED": [],
+      "ABORTED": [],
+      "EXPIRED": [],
+      "ROLLBACK_REQUIRED": []
+    },
+    "TransmitterState": {
+      "STOPPED": [
+        "VALIDATING",
+        "FAULT_MUTED"
+      ],
+      "VALIDATING": [
+        "STOPPED",
+        "PREPARING",
+        "FAULT_MUTED"
+      ],
+      "PREPARING": [
+        "STOPPED",
+        "READY_MUTED",
+        "FAULT_MUTED"
+      ],
+      "READY_MUTED": [
+        "STOPPED",
+        "TX_ACTIVE",
+        "STOPPING",
+        "FAULT_MUTED"
+      ],
+      "TX_ACTIVE": [
+        "STOPPING",
+        "FAULT_MUTED"
+      ],
+      "STOPPING": [
+        "STOPPED",
+        "FAULT_MUTED"
+      ],
+      "FAULT_MUTED": [
+        "RECOVERY_REQUIRED"
+      ],
+      "RECOVERY_REQUIRED": [
+        "STOPPED",
+        "VALIDATING",
+        "FAULT_MUTED"
+      ]
+    },
+    "ProfileState": {
+      "DRAFT": [
+        "VALIDATING",
+        "ARCHIVED"
+      ],
+      "VALIDATING": [
+        "VALIDATED",
+        "REJECTED"
+      ],
+      "VALIDATED": [
+        "VALIDATING",
+        "SUPERSEDED",
+        "ARCHIVED"
+      ],
+      "REJECTED": [
+        "SUPERSEDED",
+        "ARCHIVED"
+      ],
+      "SUPERSEDED": [
+        "ARCHIVED"
+      ],
+      "ARCHIVED": []
+    }
+  }
+}

@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Configuration transaction",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "txn_id",
+    "boot_id",
+    "base_generation",
+    "target_generation",
+    "payload_digest",
+    "state"
+  ],
+  "properties": {
+    "txn_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "boot_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "base_generation": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "target_generation": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "payload_digest": {
+      "type": "string",
+      "minLength": 1
+    },
+    "state": {
+      "enum": [
+        "CREATED",
+        "STAGED",
+        "VALIDATED",
+        "PREPARED",
+        "COMMITTED",
+        "COMPLETE",
+        "REJECTED",
+        "ABORTED",
+        "EXPIRED",
+        "ROLLBACK_REQUIRED"
+      ]
+    },
+    "deadline": {
+      "type": "string",
+      "minLength": 1
+    },
+    "error_code": {
+      "enum": [
+        "BAD_VERSION",
+        "BAD_LENGTH",
+        "BAD_CRC",
+        "BAD_SCHEMA",
+        "OUT_OF_RANGE",
+        "STALE_CONTEXT",
+        "TXN_CONFLICT",
+        "TXN_EXPIRED",
+        "SUBSYSTEM_BUSY",
+        "PREPARE_FAILED",
+        "COMMIT_FAILED",
+        "READBACK_MISMATCH",
+        "CLOCK_UNLOCKED",
+        "HW_PROFILE_MISMATCH",
+        "INTERLOCK_ACTIVE",
+        "FAULT_LATCHED",
+        "PERMISSION_DENIED",
+        "INTERNAL_ERROR",
+        null
+      ]
+    }
+  }
+}

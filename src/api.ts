@@ -1,0 +1,347 @@
+// =============================================================================
+// SYNWAVE - src/api.ts
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D)
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
+// The routes of the API (draft, described in docs/API.md), without the HTTP
+// framework: authentication, roles, commands and their idempotency.
+import { createHash, randomUUID } from "node:crypto";
+import { API_ERRORS, ApiError, type ApiErrorCode } from "./errors.ts";
+import { authorise, identify, type Action, type Identity, type Security } from "./security.ts";
+import { checkSchema, isObject } from "./schema.ts";
+import { FAULTS, type Fault, type Settings } from "./simulator.ts";
+import { SETTINGS_MAX, type System } from "./system.ts";
+
+const COMMANDS_KEPT = 10_000;
+
+export interface Request {
+  method: string;
+  /** Path with its query string. */
+  url: string;
+  authorization?: string;
+  body?: unknown;
+  /** Address of the caller, to hold back repeated failed authentications. */
+  address: string;
+}
+
+export interface Response {
+  status: number;
+  body: Record<string, unknown>;
+}
+
+interface CommandResult {
+  command_id: string;
+  operation_id: string;
+  outcome: "ACCEPTED" | "REJECTED" | "CONFLICT";
+  detail?: string;
+}
+
+interface Command {
+  command_id: string;
+  actor: string;
+  target: string;
+  action: string;
+  revision?: string;
+  timestamp_utc: string;
+  reason?: string;
+  parameters?: Record<string, unknown>;
+}
+
+interface Operation {
+  fingerprint: string;
+  response: Response;
+  keptUntil: number;
+}
+
+interface Context {
+  identity: Identity;
+  params: string[];
+  query: URLSearchParams;
+}
+
+interface Query {
+  method: "GET";
+  path: string;
+  permission: Action;
+  run: (context: Context) => unknown;
+}
+
+interface Order {
+  method: "POST";
+  path: string;
+  permission: Action;
+  action: string;
+  /** The target the command has to name. */
+  target: (params: string[], parameters: Record<string, unknown>) => string | undefined;
+  run: (command: Command, context: Context) => unknown;
+}
+
+function canonical(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
+  if (isObject(value)) return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonical(value[key])}`).join(",")}}`;
+  return JSON.stringify(value) ?? "null";
+}
+
+function identifier(value: unknown, name: string): string {
+  if (typeof value !== "string" || !/^[A-Za-z0-9._-]{1,64}$/.test(value)) {
+    throw new ApiError("INVALID_SCHEMA", `${name} must be 1 to 64 letters, digits, dots, hyphens or underscores.`);
+  }
+  return value;
+}
+
+/** A flat object of numbers, texts and booleans. Which radio parameters exist is not defined yet. */
+function settingsOf(value: unknown): Settings {
+  const entries = isObject(value) ? Object.entries(value) : [];
+  const valid = entries.length > 0 && entries.length <= SETTINGS_MAX && entries.every(([key, item]) =>
+    /^[a-z][a-z0-9_.]{0,63}$/.test(key) && (typeof item === "boolean" || (typeof item === "number" && Number.isFinite(item)) ||
+      (typeof item === "string" && item.length <= 256)));
+  if (!valid) throw new ApiError("INVALID_SCHEMA", `settings must hold 1 to ${SETTINGS_MAX} numbers, texts or booleans.`);
+  return Object.fromEntries(entries) as Settings;
+}
+
+export class Api {
+  readonly system: System;
+  readonly security: Security;
+  private readonly operations = new Map<string, Operation>();
+  private readonly byOperationId = new Map<string, Response>();
+  private readonly failures = new Map<string, { count: number; since: number }>();
+
+  constructor(system: System, security: Security) {
+    this.system = system;
+    this.security = security;
+  }
+
+  private heldBack(address: string): boolean {
+    const entry = this.failures.get(address);
+    return entry !== undefined && this.system.clock.mono() - entry.since < 60_000 && entry.count >= this.system.config.authFailuresPerMinute;
+  }
+
+  private countFailure(address: string): void {
+    const now = this.system.clock.mono();
+    if (this.failures.size >= 1000) {
+      for (const [key, entry] of this.failures) if (now - entry.since >= 60_000) this.failures.delete(key);
+    }
+    const entry = this.failures.get(address);
+    if (entry === undefined || now - entry.since >= 60_000) this.failures.set(address, { count: 1, since: now });
+    else entry.count += 1;
+  }
+
+  /** The user behind a request. An address with too many failures is held back, except to ask for a mute. */
+  authenticate(address: string, authorization: string | undefined, muteRequest = false): Identity {
+    const identity = identify(this.security, authorization);
+    if (this.heldBack(address) && !(muteRequest && identity !== null)) throw new ApiError("RATE_LIMITED");
+    if (identity === null) {
+      if (authorization !== undefined) this.countFailure(address);
+      throw new ApiError("UNAUTHENTICATED");
+    }
+    return identity;
+  }
+
+  private envelope(data: unknown, error?: ApiError): Record<string, unknown> {
+    const requestId = randomUUID();
+    const body: Record<string, unknown> = {
+      request_id: requestId,
+      timestamp_utc: this.system.clock.wall().toISOString(),
+      system_boot_id: this.system.bootId,
+      config_generation: this.system.generation,
+      status: error === undefined ? "ok" : "error",
+    };
+    if (data !== undefined) body.data = data;
+    if (error !== undefined) {
+      body.error = {
+        code: error.code, message: error.message, retryable: API_ERRORS[error.code].retryable, correlation_id: requestId,
+        ...(error.details === undefined ? {} : { details: error.details }),
+      };
+    }
+    return body;
+  }
+
+  failure(code: ApiErrorCode): Response {
+    const error = new ApiError(code);
+    return { status: API_ERRORS[code].http, body: this.envelope(undefined, error) };
+  }
+
+  private refusal(thrown: unknown, data?: unknown): Response {
+    if (!(thrown instanceof ApiError)) console.error(thrown);
+    const error = thrown instanceof ApiError ? thrown : new ApiError("INTERNAL_FAULT");
+    return { status: API_ERRORS[error.code].http, body: this.envelope(data, error) };
+  }
+
+  /** What an authenticated reader gets at once, and again after losing events. */
+  snapshot(): Record<string, unknown> {
+    const system = this.system;
+    return {
+      boot_id: system.bootId,
+      config_generation: system.generation,
+      health: system.simulator.health(),
+      transmitter: system.transmitterView(),
+      alarms: [...system.alarms.values()].filter((alarm) => alarm.active),
+      telemetry: system.simulator.telemetry(),
+    };
+  }
+
+  private routes(): (Query | Order)[] {
+    const system = this.system;
+    const step = (name: "stage" | "validate" | "prepare" | "commit" | "abort"): Order => ({
+      method: "POST", path: `/api/v1/config-transactions/:id/${name}`, permission: "configure", action: `config.${name}`,
+      target: (params) => params[0], run: (_command, context) => system[name](context.params[0] as string),
+    });
+    const list: (Query | Order)[] = [
+      {
+        method: "GET", path: "/api/v1/system", permission: "read",
+        run: () => ({
+          health: system.simulator.health(), transmitter: system.transmitterView(), config_generation: system.generation, simulated: true,
+        }),
+      },
+      {
+        method: "GET", path: "/api/v1/capabilities", permission: "read",
+        run: () => ({ simulated: true, evidence: "simulator", transmit: "never", simulator_control: system.config.simulatorControl }),
+      },
+      { method: "GET", path: "/api/v1/transmitter", permission: "read", run: () => system.transmitterView() },
+      { method: "GET", path: "/api/v1/telemetry", permission: "read", run: () => ({ readings: system.simulator.telemetry() }) },
+      { method: "GET", path: "/api/v1/alarms", permission: "read", run: () => ({ alarms: [...system.alarms.values()] }) },
+      {
+        method: "GET", path: "/api/v1/events", permission: "read",
+        run: ({ query }) => {
+          const sequence = Number(query.get("sequence") ?? "");
+          return system.eventsAfter(query.get("boot_id"), query.get("sequence") && Number.isInteger(sequence) ? sequence : null);
+        },
+      },
+      { method: "GET", path: "/api/v1/configs", permission: "read", run: () => ({ generation: system.generation, settings: system.settings }) },
+      { method: "GET", path: "/api/v1/config-transactions/:id", permission: "read", run: ({ params }) => system.view(params[0] as string) },
+      {
+        method: "GET", path: "/api/v1/operations/:id", permission: "read",
+        run: ({ params }) => {
+          const response = this.byOperationId.get(params[0] as string);
+          if (response === undefined) throw new ApiError("NOT_FOUND");
+          return { http_status: response.status, response: response.body };
+        },
+      },
+      { method: "GET", path: "/api/v1/audit/events", permission: "audit", run: () => ({ entries: system.audit }) },
+      {
+        method: "POST", path: "/api/v1/config-transactions", permission: "configure", action: "config.create",
+        target: () => "config",
+        run: (command) => {
+          const parameters = command.parameters ?? {};
+          const base = parameters.base_generation;
+          if (typeof base !== "number" || !Number.isInteger(base) || base < 0) {
+            throw new ApiError("INVALID_SCHEMA", "base_generation must be a whole number.");
+          }
+          return system.createTransaction(identifier(parameters.txn_id, "txn_id"), base, settingsOf(parameters.settings));
+        },
+      },
+      step("stage"), step("validate"), step("prepare"), step("commit"), step("abort"),
+      {
+        method: "POST", path: "/api/v1/alarms/:id/acknowledge", permission: "acknowledge", action: "alarm.acknowledge",
+        target: (params) => params[0], run: (command, context) => system.acknowledge(context.params[0] as string, command.actor),
+      },
+      {
+        method: "POST", path: "/api/v1/maintenance/clear-fault", permission: "clear_fault", action: "fault.clear",
+        target: (_params, parameters) => (typeof parameters.alarm_id === "string" ? parameters.alarm_id : undefined),
+        run: (command) => system.clearFault(command.target),
+      },
+      {
+        method: "POST", path: "/api/v1/rf/inhibit", permission: "inhibit", action: "rf.inhibit",
+        target: () => "rf", run: () => system.inhibit(),
+      },
+    ];
+    if (system.config.simulatorControl) {
+      list.push({
+        method: "POST", path: "/api/v1/sim/faults", permission: "simulate", action: "sim.fault", target: () => "simulator",
+        run: (command) => {
+          const { fault, active } = command.parameters ?? {};
+          if (!FAULTS.includes(fault as Fault) || typeof active !== "boolean") throw new ApiError("INVALID_SCHEMA", "Unknown fault.");
+          system.setFault(fault as Fault, active);
+          return { faults: [...system.simulator.faults] };
+        },
+      });
+    }
+    return list;
+  }
+
+  private match(method: string, path: string): { route: Query | Order; params: string[] } | null {
+    const parts = path.split("/");
+    for (const route of this.routes()) {
+      const pattern = route.path.split("/");
+      if (route.method !== method || pattern.length !== parts.length) continue;
+      if (!pattern.every((piece, index) => piece === parts[index] || (piece === ":id" && parts[index] !== ""))) continue;
+      return { route, params: parts.filter((_part, index) => pattern[index] === ":id") };
+    }
+    return null;
+  }
+
+  private command(route: Order, context: Context, body: unknown): Response {
+    const { identity, params } = context;
+    const errors = checkSchema(body, "command");
+    if (errors.length > 0) return this.refusal(new ApiError("INVALID_SCHEMA", undefined, { errors }));
+    const command = body as Command;
+    identifier(command.command_id, "command_id");
+    if (command.actor !== identity.actor) throw new ApiError("PERMISSION_DENIED", "The actor is not the authenticated user.");
+    if (command.action !== route.action || command.target !== route.target(params, command.parameters ?? {})) {
+      throw new ApiError("INVALID_SCHEMA", "The action or the target does not match the route.");
+    }
+    const { timestamp_utc: timestamp, command_id: commandId, ...content } = command;
+    const fingerprint = createHash("sha256").update(canonical(content)).digest("hex");
+    const known = this.operations.get(commandId);
+    if (known !== undefined) {
+      // A repeat gets the known result and nothing happens again.
+      if (known.fingerprint === fingerprint) return known.response;
+      const conflict: CommandResult = { command_id: commandId, operation_id: randomUUID(), outcome: "CONFLICT" };
+      return this.refusal(new ApiError("ID_CONFLICT"), { command: conflict });
+    }
+    const now = this.system.clock.mono();
+    const maxAge = this.system.config.commandMaxAgeMs;
+    const mute = route.action === "rf.inhibit";
+    for (const [key, operation] of this.operations) {
+      if (operation.keptUntil > now) break;
+      this.operations.delete(key);
+      this.byOperationId.delete(((operation.response.body.data as { command: CommandResult }).command).operation_id);
+    }
+    const result: CommandResult = { command_id: commandId, operation_id: randomUUID(), outcome: "ACCEPTED" };
+    let response: Response;
+    try {
+      // A request to mute is never held back by its age or by the server being full.
+      if (!mute && Math.abs(this.system.clock.wall().getTime() - Date.parse(timestamp)) > maxAge) throw new ApiError("STALE_COMMAND");
+      if (!mute && this.operations.size >= COMMANDS_KEPT) throw new ApiError("RESOURCE_EXHAUSTED");
+      const resource = structuredClone(route.run(command, context));
+      response = { status: route.action === "config.create" ? 201 : 200, body: this.envelope({ command: result, resource }) };
+    } catch (thrown) {
+      const code = thrown instanceof ApiError ? thrown.code : "INTERNAL_FAULT";
+      result.outcome = API_ERRORS[code].http === 409 ? "CONFLICT" : "REJECTED";
+      result.detail = code;
+      response = this.refusal(thrown, { command: result });
+    }
+    if (this.operations.size < COMMANDS_KEPT) {
+      // Kept longer than a command stays acceptable, so an expired entry cannot be replayed.
+      this.operations.set(commandId, { fingerprint, response, keptUntil: now + 2 * maxAge });
+      this.byOperationId.set(result.operation_id, response);
+    }
+    this.audit(identity, route.action, command.target, result.detail ?? result.outcome, command.reason);
+    return response;
+  }
+
+  private audit(identity: Identity, action: string, target: string, outcome: string, reason?: string): void {
+    this.system.record({ actor: identity.actor, role: identity.role, action, target, outcome, ...(reason === undefined ? {} : { reason }) });
+  }
+
+  handle(request: Request): Response {
+    try {
+      const url = new URL(request.url, "http://localhost");
+      const found = this.match(request.method, url.pathname);
+      const identity = this.authenticate(request.address, request.authorization, found?.route.path === "/api/v1/rf/inhibit");
+      if (found === null) throw new ApiError("NOT_FOUND");
+      const { route, params } = found;
+      try {
+        authorise(this.security, identity, route.permission);
+      } catch (denied) {
+        if (route.method === "POST") this.audit(identity, route.action, url.pathname, "PERMISSION_DENIED");
+        throw denied;
+      }
+      const context: Context = { identity, params, query: url.searchParams };
+      if (route.method === "POST") return this.command(route, context, request.body);
+      return { status: 200, body: this.envelope(route.run(context)) };
+    } catch (thrown) {
+      return this.refusal(thrown);
+    }
+  }
+}

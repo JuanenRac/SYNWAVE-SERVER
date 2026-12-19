@@ -1,0 +1,135 @@
+# SYNWAVE-SERVER API
+
+**Draft.** Routes, roles, error codes and message topics may still change. The server works on a simulated subsystem: nothing has run on SYNWAVE hardware.
+
+No route, message or command leads to transmission. A completed configuration transaction changes parameters only and never arms.
+
+## Users
+
+There is no built-in user or password. `SYNWAVE_SECURITY_FILE` names a JSON file, kept outside the repository, with one entry for each token:
+
+```json
+{
+  "tokens": [
+    { "actor": "maria", "role": "operator", "token_sha256": "<SHA-256 of the token, in lower-case hexadecimal>" }
+  ]
+}
+```
+
+A token is a long random value; only its digest is stored. To make one and its digest:
+
+```bash
+node -e "const c=require('node:crypto');const t=c.randomBytes(32).toString('base64url');console.log(t, c.createHash('sha256').update(t).digest('hex'))"
+```
+
+Requests carry it as `Authorization: Bearer <token>`. The file is read at start. After `SYNWAVE_AUTH_FAILURES_PER_MINUTE` wrong tokens an address is held back for a
+minute, except for a request to mute that brings a good token.
+
+## Roles
+
+Each action has its own list; no role inherits from another. The key `permissions` of the security file replaces the list of an action.
+
+| Action | viewer | operator | engineer | service | administrator |
+|---|---|---|---|---|---|
+| `read` | yes | yes | yes | yes | yes |
+| `acknowledge` | no | yes | yes | no | no |
+| `configure` | no | no | yes | no | no |
+| `inhibit` | no | yes | yes | yes | yes |
+| `clear_fault` | no | no | no | yes | yes |
+| `audit` | no | no | yes | no | yes |
+| `simulate` | no | no | yes | yes | no |
+
+## Routes
+
+`GET /api/health` and `GET /api/info` need no token. Everything else does.
+
+| Route | Action |
+|---|---|
+| `GET /api/v1/system` | `read` |
+| `GET /api/v1/capabilities` | `read` |
+| `GET /api/v1/transmitter` | `read` |
+| `GET /api/v1/telemetry` | `read` |
+| `GET /api/v1/alarms` | `read` |
+| `GET /api/v1/events` | `read` |
+| `GET /api/v1/configs` | `read` |
+| `GET /api/v1/config-transactions/{id}` | `read` |
+| `GET /api/v1/operations/{id}` | `read` |
+| `GET /api/v1/audit/events` | `audit` |
+| `POST /api/v1/config-transactions` | `configure` |
+| `POST /api/v1/config-transactions/{id}/stage` | `configure` |
+| `POST /api/v1/config-transactions/{id}/validate` | `configure` |
+| `POST /api/v1/config-transactions/{id}/prepare` | `configure` |
+| `POST /api/v1/config-transactions/{id}/commit` | `configure` |
+| `POST /api/v1/config-transactions/{id}/abort` | `configure` |
+| `POST /api/v1/alarms/{id}/acknowledge` | `acknowledge` |
+| `POST /api/v1/maintenance/clear-fault` | `clear_fault` |
+| `POST /api/v1/rf/inhibit` | `inhibit` |
+| `POST /api/v1/sim/faults` | `simulate`; exists only with `SYNWAVE_SIMULATOR_CONTROL=1` |
+
+`GET /api/v1/events?boot_id=<boot>&sequence=<last seen>` gives the events after that one, or `snapshot_required` when the server cannot give all of them.
+
+## Commands
+
+The body of every `POST` is a command of [command.schema.json](../schemas/command.schema.json): `command_id`, `actor` (the authenticated user), `target`,
+`action`, `timestamp_utc` and, where needed, `reason` and `parameters`.
+
+| Route | `action` | `target` | `parameters` |
+|---|---|---|---|
+| create | `config.create` | `config` | `txn_id`, `base_generation`, `settings` |
+| stage, validate, prepare, commit, abort | `config.stage` and so on | the `txn_id` | |
+| acknowledge | `alarm.acknowledge` | the `alarm_id` | |
+| clear-fault | `fault.clear` | the `alarm_id` | `alarm_id` |
+| inhibit | `rf.inhibit` | `rf` | |
+| simulator fault | `sim.fault` | `simulator` | `fault`, `active` |
+
+`settings` is a flat object of 1 to 64 numbers, texts and booleans. Which radio parameters exist is not defined yet, so the server does not interpret them.
+
+The answer holds `data.command` (`command_id`, `operation_id`, `outcome`: `ACCEPTED`, `REJECTED` or `CONFLICT`) and, when accepted, `data.resource`.
+Sending the same `command_id` again returns the same answer and does nothing; the same identifier with other content is a conflict. A command whose time differs
+from the server's by more than `SYNWAVE_COMMAND_MAX_AGE_MS` is refused, except a request to mute.
+
+## Answers and error codes
+
+Every answer of `/api/v1` has `request_id`, `timestamp_utc`, `system_boot_id`, `config_generation`, `status` and `data` or `error`
+(`code`, `message`, `retryable`, `correlation_id`, `details`). These codes belong to the API and are not the ABI codes of the hardware contract.
+
+| Code | HTTP | Meaning |
+|---|---|---|
+| `INVALID_SCHEMA` | 400 | The request does not match its schema |
+| `PAYLOAD_TOO_LARGE` | 413 | More than 16 kB |
+| `UNAUTHENTICATED` | 401 | No token, or a wrong one |
+| `PERMISSION_DENIED` | 403 | The role may not, or the actor is someone else |
+| `NOT_FOUND` | 404 | No such resource |
+| `STALE_REVISION` | 409 | Built on an older configuration generation |
+| `STALE_COMMAND` | 409 | Time of the command outside the window |
+| `ID_CONFLICT` | 409 | Identifier already used for something else |
+| `INVALID_STATE` | 409 | The current state does not allow it |
+| `INCOMPATIBLE_HARDWARE` | 422 | The validation did not pass; `details.report` says why |
+| `INTERLOCK_OPEN` | 423 | A safety condition does not hold; `details.blockers` names them |
+| `RESOURCE_EXHAUSTED` | 429 | Too many commands or transactions kept |
+| `RATE_LIMITED` | 429 | Too many failed authentications |
+| `BUSY` | 503 | No fresh telemetry from the subsystem |
+| `INTERNAL_FAULT` | 500 | Internal fault |
+
+## WebSocket `/ws`
+
+On connection the server sends its status. To receive more, the first message has to be `{"type": "auth", "token": "<token>"}` within ten seconds;
+otherwise the connection is closed. The server then sends `{"type": "snapshot", "data": ...}`, then `{"type": "event", "event": ...}` for each event and
+`{"type": "telemetry", "readings": [...]}` for each reading. No order is accepted here. A browser page may connect only if its origin is in `SYNWAVE_ALLOWED_ORIGINS`.
+
+## MQTT
+
+Off unless `SYNWAVE_MQTT_URL` is set. The server publishes and subscribes to nothing. Broker users, TLS and access lists are the broker's business.
+
+| Topic | Content | Retained |
+|---|---|---|
+| `synwave/server/status` | Status of the server; `offline` as last will | yes |
+| `synwave/server/events` | Each event | no |
+| `synwave/server/alarms` | Active alarms, with `boot_id` and time, after each reading | no |
+| `synwave/server/telemetry` | Readings, with `boot_id` and time | no |
+
+## Limits of this version
+
+- Everything is kept in memory. A restart forgets the configuration, the alarms (latched faults included), the events, the audit and the known commands.
+- The subsystem is simulated. The freshness limit (`SYNWAVE_FRESHNESS_MS`, 3 s) is a value for the simulator, not a figure from measurement or safety analysis.
+- The server speaks plain HTTP. It listens on this computer only unless `SYNWAVE_ALLOW_PLAINTEXT_REMOTE=1`, which is meant for use behind a TLS proxy.

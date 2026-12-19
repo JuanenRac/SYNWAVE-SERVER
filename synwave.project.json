@@ -20,5 +20,5 @@
   "parent": "SYNWAVE-CORE",
   "native_version": "0.0.1",
   "build": "npm ci && npm run build && npm test",
-  "notes": "Repository skeleton. TypeScript server with health and information endpoints, WebSocket status, optional MQTT status (off by default); tests. Nothing has run on SYNWAVE hardware."
+  "notes": "First TypeScript server over a simulated subsystem: state, telemetry, alarms, events, configuration transactions, roles and a draft API; tests. No request leads to transmission. Nothing has run on SYNWAVE hardware."
 }

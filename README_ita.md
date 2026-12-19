@@ -56,14 +56,14 @@ Offre HTTP, WebSocket e MQTT, prende i contratti da SYNWAVE-CORE e non accede ma
 
 ## 🔧 Cosa c'è oggi
 
-Un server TypeScript minimo: endpoint di stato e informazioni, un canale di stato WebSocket, un publisher MQTT facoltativo disattivato di default e test. Ascolta solo sul computer locale.
+Un primo server TypeScript su un sottosistema simulato: stato, telemetria con qualità e attualità, allarmi, eventi, transazioni di configurazione e cinque ruoli utente, con test. Nessuno può accedere finché non gli si dà un file degli utenti, ascolta solo sul computer locale e nessuna richiesta può farlo trasmettere. L'API, in bozza, è in docs/API.md.
 
 ## 📊 Stato del progetto
 
 | Voce | Stato |
 |---|---|
 | Scheletro, test e CI | 🟡 |
-| Funzioni | 💡 |
+| Funzioni | 🟡 |
 | Validazione su hardware reale | 🔴 |
 
 🟡 avviato, 💡 previsto, 🔴 non fatto.
@@ -78,6 +78,8 @@ SYNWAVE-SERVER/
 │       # Documentazione e sorgenti delle figure
 ├── images/
 │       # Banner, icona e figure
+├── schemas/
+│       # Schemi JSON
 ├── src/
 │       # Codice sorgente
 ├── tests/
