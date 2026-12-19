@@ -1,0 +1,24 @@
+{
+  "schema_version": "1.0",
+  "ecosystem": "SYNWAVE",
+  "name": "SYNWAVE-SERVER",
+  "version": "0.0.1",
+  "role": "API, state and orchestration for every client",
+  "stack": "Node.js 22+, TypeScript",
+  "technologies": [
+    "TypeScript",
+    "Node.js",
+    "HTTP",
+    "WebSocket",
+    "MQTT"
+  ],
+  "deployment_target": "Linux on the compute module",
+  "maturity": "scaffolding",
+  "evidence": "none",
+  "hardware_bound": false,
+  "family": "Platform",
+  "parent": "SYNWAVE-CORE",
+  "native_version": "0.0.1",
+  "build": "npm ci && npm run build && npm test",
+  "notes": "Repository skeleton. TypeScript server with health and information endpoints, WebSocket status, optional MQTT status (off by default); tests. Nothing has run on SYNWAVE hardware."
+}
