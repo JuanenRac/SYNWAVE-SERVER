@@ -6,6 +6,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { Api } from "../src/api.ts";
 import { loadConfig } from "../src/config.ts";
 import { ROLES } from "../src/contract.ts";
 import { API_ERRORS } from "../src/errors.ts";
@@ -65,6 +66,34 @@ test("each role does only what its list allows", () => {
       assert.equal(answer.status !== 403, (allowed[action] as string[]).includes(role), `${role} ${action}`);
     }
   }
+});
+
+test("the caller learns its user, role and permissions, and nothing about its token", () => {
+  const bench = build();
+  const expected: Record<string, string[]> = {
+    viewer: ["read"],
+    operator: ["read", "acknowledge", "inhibit"],
+    engineer: ["read", "acknowledge", "configure", "inhibit", "audit", "simulate"],
+    service: ["read", "inhibit", "clear_fault", "simulate"],
+    administrator: ["read", "inhibit", "clear_fault", "audit"],
+  };
+  for (const role of ROLES) {
+    const answer = bench.get("/api/v1/me", role);
+    assert.equal(answer.status, 200);
+    assert.deepEqual(data(answer), { actor: `${role}-1`, role, permissions: expected[role] });
+    assert.ok(!JSON.stringify(answer.body).includes(TOKENS[role]));
+  }
+  assert.equal(bench.api.handle({ method: "GET", url: "/api/v1/me", address: "local" }).status, 401);
+  assert.equal(bench.api.handle({ method: "GET", url: "/api/v1/me", authorization: "Bearer wrong", address: "local" }).status, 401);
+});
+
+test("the permissions told to a caller are those of the security file", () => {
+  const security = parseSecurity({ ...securityDocument(), permissions: { inhibit: ["viewer"], acknowledge: [] } });
+  const api = new Api(build().system, security);
+  const me = (role: "viewer" | "operator") =>
+    data(api.handle({ method: "GET", url: "/api/v1/me", authorization: `Bearer ${TOKENS[role]}`, address: "local" })).permissions;
+  assert.deepEqual(me("viewer"), ["read", "inhibit"]);
+  assert.deepEqual(me("operator"), ["read"]);
 });
 
 test("a command names the user that sends it and the route it goes to", () => {
