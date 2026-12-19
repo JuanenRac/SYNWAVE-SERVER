@@ -7,7 +7,7 @@
 // framework: authentication, roles, commands and their idempotency.
 import { createHash, randomUUID } from "node:crypto";
 import { API_ERRORS, ApiError, type ApiErrorCode } from "./errors.ts";
-import { authorise, identify, type Action, type Identity, type Security } from "./security.ts";
+import { ACTIONS, authorise, identify, type Action, type Identity, type Security } from "./security.ts";
 import { checkSchema, isObject } from "./schema.ts";
 import { FAULTS, type Fault, type Settings } from "./simulator.ts";
 import { SETTINGS_MAX, type System } from "./system.ts";
@@ -187,6 +187,14 @@ export class Api {
       target: (params) => params[0], run: (_command, context) => system[name](context.params[0] as string),
     });
     const list: (Query | Order)[] = [
+      {
+        // Who the token belongs to and what that role may do, so that a client offers no more than that.
+        method: "GET", path: "/api/v1/me", permission: "read",
+        run: ({ identity }) => ({
+          actor: identity.actor, role: identity.role,
+          permissions: ACTIONS.filter((action) => this.security.permissions[action].includes(identity.role)),
+        }),
+      },
       {
         method: "GET", path: "/api/v1/system", permission: "read",
         run: () => ({

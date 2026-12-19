@@ -11,6 +11,7 @@ All notable changes to this project are documented here.
 - Draft API, its own error catalogue, WebSocket messages and MQTT topics, described in `docs/API.md`.
 - Copies of the schemas and conformance vectors of SYNWAVE-CORE in `schemas/`, with `tools/sync_contracts.py` and a test against editing them here.
 - Settings for the security file, simulator control, sampling, freshness, deadlines, failed authentications and web origins.
+- `GET /api/v1/me`: the user, the role and the permissions of the caller, with the lists of the security file applied.
 
 ### Known limits
 

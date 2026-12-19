@@ -45,6 +45,7 @@ Each action has its own list; no role inherits from another. The key `permission
 
 | Route | Action |
 |---|---|
+| `GET /api/v1/me` | `read` |
 | `GET /api/v1/system` | `read` |
 | `GET /api/v1/capabilities` | `read` |
 | `GET /api/v1/transmitter` | `read` |
@@ -65,6 +66,14 @@ Each action has its own list; no role inherits from another. The key `permission
 | `POST /api/v1/maintenance/clear-fault` | `clear_fault` |
 | `POST /api/v1/rf/inhibit` | `inhibit` |
 | `POST /api/v1/sim/faults` | `simulate`; exists only with `SYNWAVE_SIMULATOR_CONTROL=1` |
+
+`GET /api/v1/me` tells the caller who its token is and what it may do, with the lists of the security file already applied:
+
+```json
+{ "actor": "maria", "role": "operator", "permissions": ["read", "acknowledge", "inhibit"] }
+```
+
+A client uses it to name the `actor` of its commands and to offer only what the role may do. The server still checks every command.
 
 `GET /api/v1/events?boot_id=<boot>&sequence=<last seen>` gives the events after that one, or `snapshot_required` when the server cannot give all of them.
 
