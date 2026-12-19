@@ -4,17 +4,23 @@
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
 import { createServer, type Server } from "node:http";
-import express from "express";
-import { WebSocketServer } from "ws";
+import express, { type NextFunction, type Request, type Response } from "express";
+import { WebSocket, WebSocketServer } from "ws";
+import { Api } from "./api.ts";
+import { loadConfig } from "./config.ts";
+import { isObject } from "./schema.ts";
+import { authorise, emptySecurity } from "./security.ts";
+import { status, VERSION } from "./status.ts";
+import { System } from "./system.ts";
 
-export const VERSION = "0.0.1";
+export { status, VERSION };
 
-/** What the server says about itself. There is no transmit path in this skeleton, so it is always inhibited. */
-export function status() {
-  return { service: "SYNWAVE-SERVER", version: VERSION, status: "ok", transmit: "inhibited" };
-}
+/** A WebSocket client that does not read is cut off before it holds too much memory. */
+const BUFFER_MAX = 1_000_000;
+const AUTH_TIMEOUT_MS = 10_000;
 
-export function createSynwaveServer(): Server {
+/** Without an API of its own there are no users: only health, information and the status channel answer. */
+export function createSynwaveServer(api = new Api(new System(loadConfig({})), emptySecurity())): Server {
   const app = express();
   app.disable("x-powered-by");
   app.get("/api/health", (_request, response) => {
@@ -23,11 +29,71 @@ export function createSynwaveServer(): Server {
   app.get("/api/info", (_request, response) => {
     response.json({ ecosystem: "SYNWAVE", name: "SYNWAVE-SERVER", version: VERSION });
   });
-  const server = createServer(app);
-  const sockets = new WebSocketServer({ server, path: "/ws", maxPayload: 1024 });
-  sockets.on("connection", (socket) => {
-    socket.send(JSON.stringify(status()));
+  app.use(express.json({ limit: "16kb" }));
+  app.use((request: Request, response: Response) => {
+    const answer = api.handle({
+      method: request.method,
+      url: request.originalUrl,
+      authorization: request.headers.authorization,
+      body: request.body as unknown,
+      address: request.socket.remoteAddress ?? "",
+    });
+    response.status(answer.status).set("Cache-Control", "no-store").json(answer.body);
   });
+  app.use((error: unknown, _request: Request, response: Response, _next: NextFunction) => {
+    const tooLarge = isObject(error) && error.status === 413;
+    const answer = api.failure(tooLarge ? "PAYLOAD_TOO_LARGE" : "INVALID_SCHEMA");
+    response.status(answer.status).json(answer.body);
+  });
+  const server = createServer(app);
+  const sockets = attachSockets(server, api);
   server.on("close", () => sockets.close());
   return server;
+}
+
+/** The status is public. Events and telemetry need a token, sent as the first message; no order arrives this way. */
+function attachSockets(server: Server, api: Api): WebSocketServer {
+  const sockets = new WebSocketServer({
+    server,
+    path: "/ws",
+    maxPayload: 1024,
+    // A browser always says where it comes from; a page that is not listed may not connect.
+    verifyClient: ({ origin }: { origin: string | undefined }) => !origin || api.system.config.allowedOrigins.includes(origin),
+  });
+  sockets.on("connection", (socket, request) => {
+    const address = request.socket.remoteAddress ?? "";
+    const send = (message: unknown) => {
+      if (socket.readyState !== WebSocket.OPEN) return;
+      if (socket.bufferedAmount > BUFFER_MAX) socket.terminate();
+      else socket.send(JSON.stringify(message));
+    };
+    let release: (() => void) | null = null;
+    const timeout = setTimeout(() => socket.close(1008, "authentication expected"), AUTH_TIMEOUT_MS);
+    socket.on("error", () => socket.terminate());
+    socket.on("close", () => {
+      clearTimeout(timeout);
+      release?.();
+    });
+    socket.on("message", (data) => {
+      if (release !== null) return;
+      try {
+        const message = JSON.parse(data.toString()) as unknown;
+        const token = isObject(message) && message.type === "auth" && typeof message.token === "string" ? message.token : "";
+        authorise(api.security, api.authenticate(address, `Bearer ${token}`), "read");
+      } catch {
+        socket.close(1008, "authentication failed");
+        return;
+      }
+      clearTimeout(timeout);
+      const events = api.system.subscribe((event) => send({ type: "event", event }));
+      const ticks = api.system.onTick(() => send({ type: "telemetry", readings: api.system.simulator.telemetry() }));
+      release = () => {
+        events();
+        ticks();
+      };
+      send({ type: "snapshot", data: api.snapshot() });
+    });
+    send(status());
+  });
+  return sockets;
 }

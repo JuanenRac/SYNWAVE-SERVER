@@ -1,0 +1,366 @@
+// =============================================================================
+// SYNWAVE - src/system.ts
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D)
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
+// The state the server holds for one boot: alarms, events, audit, the
+// configuration transaction and the transmitter. It lives in memory only.
+// There is no path to transmission: nothing here moves the transmitter towards
+// TX_ACTIVE, and a completed transaction changes parameters only.
+import { createHash, randomUUID } from "node:crypto";
+import type { Config } from "./config.ts";
+import {
+  canMoveConfig, commitBlockers, eventsMissed, passes, rfCondition, txBlockers, UNCOMMITTED, TRANSMITTER_TRANSITIONS,
+  type AbiError, type ConfigState, type RuleResult, type Severity, type Transaction, type TransmitterState,
+} from "./contract.ts";
+import { ApiError } from "./errors.ts";
+import { Simulator, SOURCE_ID, systemClock, type Clock, type Fault, type Settings } from "./simulator.ts";
+
+const EVENTS_KEPT = 1000;
+const AUDIT_KEPT = 1000;
+const TRANSACTIONS_KEPT = 1000;
+export const SETTINGS_MAX = 64;
+
+export interface Alarm {
+  alarm_id: string;
+  code: string;
+  severity: Severity;
+  source: string;
+  started_at: string;
+  updated_at: string;
+  active: boolean;
+  latched: boolean;
+  acknowledged_by?: string;
+}
+
+export interface Event {
+  event_id: string;
+  event_type: string;
+  severity: Severity;
+  source: string;
+  timestamp_utc: string;
+  boot_id: string;
+  config_generation: number;
+  sequence: number;
+  correlation_id?: string;
+  payload?: Record<string, unknown>;
+}
+
+export interface AuditEntry {
+  timestamp_utc: string;
+  actor: string;
+  role: string;
+  action: string;
+  target: string;
+  outcome: string;
+  reason?: string;
+}
+
+interface Record_ {
+  txn: Transaction;
+  settings: Settings;
+  expiresAt: number;
+  report: { rule: string; result: RuleResult }[];
+}
+
+/** Why the alarm of each code is still there; an alarm is closed only when this turns false. */
+const CONDITIONS: Record<string, { severity: Severity; latched: boolean; holds: (system: System) => boolean }> = {
+  SIM_SENSOR_FAULT: { severity: "WARNING", latched: false, holds: (s) => s.simulator.faults.has("sensor_fault") },
+  TELEMETRY_STALE: { severity: "ERROR", latched: false, holds: (s) => s.simulator.health() === "UNKNOWN" },
+  SIM_CRITICAL_FAULT: { severity: "CRITICAL", latched: true, holds: (s) => s.simulator.faults.has("critical_fault") },
+  // What the commit left behind cannot be observed any better later: an authorised person closes it.
+  CONFIG_ROLLBACK_REQUIRED: { severity: "ERROR", latched: true, holds: () => false },
+};
+
+/** Objects with their keys sorted, so that the same settings always give the same digest. */
+export function digestOf(settings: Settings): string {
+  const sorted = Object.keys(settings).sort().map((key) => [key, settings[key]]);
+  return createHash("sha256").update(JSON.stringify(sorted)).digest("hex");
+}
+
+export class System {
+  readonly bootId = randomUUID();
+  readonly config: Config;
+  readonly clock: Clock;
+  readonly simulator: Simulator;
+  generation = 0;
+  settings: Settings = {};
+  transmitter: TransmitterState = "STOPPED";
+  readonly alarms = new Map<string, Alarm>();
+  readonly events: Event[] = [];
+  readonly audit: AuditEntry[] = [];
+  private sequence = 0;
+  private readonly transactions = new Map<string, Record_>();
+  private readonly listeners = new Set<(event: Event) => void>();
+  private readonly tickListeners = new Set<() => void>();
+
+  constructor(config: Config, clock: Clock = systemClock) {
+    this.config = config;
+    this.clock = clock;
+    this.simulator = new Simulator(clock, config.freshnessMs, config.samplePeriodMs);
+    this.tick();
+  }
+
+  subscribe(listener: (event: Event) => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  /** Called after every reading, for the channels that publish telemetry. */
+  onTick(listener: () => void): () => void {
+    this.tickListeners.add(listener);
+    return () => this.tickListeners.delete(listener);
+  }
+
+  emit(type: string, severity: Severity, payload?: Record<string, unknown>, correlation?: string): void {
+    const event: Event = {
+      event_id: randomUUID(),
+      event_type: type,
+      severity,
+      source: SOURCE_ID,
+      timestamp_utc: this.clock.wall().toISOString(),
+      boot_id: this.bootId,
+      config_generation: this.generation,
+      sequence: this.sequence++,
+    };
+    if (payload !== undefined) event.payload = payload;
+    if (correlation !== undefined) event.correlation_id = correlation;
+    this.events.push(event);
+    if (this.events.length > EVENTS_KEPT) this.events.shift();
+    for (const listener of this.listeners) listener(event);
+  }
+
+  /** The events after the last one a client saw; snapshot_required when the server cannot give all of them. */
+  eventsAfter(bootId: string | null, sequence: number | null) {
+    const missed = eventsMissed(bootId, sequence, this.bootId, this.sequence);
+    const oldest = this.events[0]?.sequence ?? this.sequence;
+    const complete = missed !== null && sequence !== null && sequence + 1 >= oldest;
+    return { snapshot_required: !complete, events: complete ? this.events.filter((event) => event.sequence > (sequence as number)) : [] };
+  }
+
+  record(entry: Omit<AuditEntry, "timestamp_utc">): void {
+    this.audit.push({ timestamp_utc: this.clock.wall().toISOString(), ...entry });
+    if (this.audit.length > AUDIT_KEPT) this.audit.shift();
+  }
+
+  /** One reading of the subsystem, and what follows from it: alarms, expiry and the loss of the link. */
+  tick(): void {
+    this.simulator.sample();
+    if (this.simulator.health() === "UNKNOWN") this.interrupt();
+    for (const [code, condition] of Object.entries(CONDITIONS)) {
+      if (condition.holds(this)) this.raise(code);
+      else if (!condition.latched) this.close(code);
+    }
+    for (const record of this.transactions.values()) this.expire(record);
+    for (const listener of this.tickListeners) listener();
+  }
+
+  activeAlarm(code: string): Alarm | undefined {
+    return [...this.alarms.values()].find((alarm) => alarm.code === code && alarm.active);
+  }
+
+  latchedFault(): boolean {
+    return [...this.alarms.values()].some((alarm) => alarm.active && alarm.latched);
+  }
+
+  raise(code: string): void {
+    const condition = CONDITIONS[code];
+    if (condition === undefined || this.activeAlarm(code)) return;
+    const now = this.clock.wall().toISOString();
+    const alarm: Alarm = {
+      alarm_id: randomUUID(), code, severity: condition.severity, source: SOURCE_ID, started_at: now, updated_at: now,
+      active: true, latched: condition.latched,
+    };
+    this.alarms.set(alarm.alarm_id, alarm);
+    if (condition.severity === "CRITICAL") this.moveTransmitter("FAULT_MUTED");
+    this.emit("FAULT_RAISED", condition.severity, { alarm_id: alarm.alarm_id, code });
+  }
+
+  private close(code: string): void {
+    const alarm = this.activeAlarm(code);
+    if (alarm === undefined) return;
+    alarm.active = false;
+    alarm.updated_at = this.clock.wall().toISOString();
+    // Closed alarms are kept as history, but not for ever.
+    const closed = [...this.alarms.values()].filter((item) => !item.active);
+    if (closed.length > EVENTS_KEPT) this.alarms.delete((closed[0] as Alarm).alarm_id);
+    this.emit("FAULT_CLEARED", alarm.severity, { alarm_id: alarm.alarm_id, code });
+  }
+
+  private alarm(id: string): Alarm {
+    const alarm = this.alarms.get(id);
+    if (alarm === undefined) throw new ApiError("NOT_FOUND");
+    return alarm;
+  }
+
+  /** Records who saw it; the alarm stays as it is. */
+  acknowledge(id: string, actor: string): Alarm {
+    const alarm = this.alarm(id);
+    alarm.acknowledged_by = actor;
+    alarm.updated_at = this.clock.wall().toISOString();
+    this.emit("ALARM_ACKNOWLEDGED", "INFO", { alarm_id: id, actor });
+    return alarm;
+  }
+
+  /** The authorised procedure for a latched alarm: only when the cause is verified gone. */
+  clearFault(id: string): Alarm {
+    const alarm = this.alarm(id);
+    if (!alarm.active) throw new ApiError("INVALID_STATE", "The alarm is already closed.");
+    if (this.simulator.health() === "UNKNOWN") throw new ApiError("BUSY", "Without fresh telemetry the cause cannot be verified.");
+    if (CONDITIONS[alarm.code]?.holds(this) !== false) throw new ApiError("INTERLOCK_OPEN", "The cause of the fault is still there.");
+    this.close(alarm.code);
+    if (this.transmitter === "FAULT_MUTED" && ![...this.alarms.values()].some((item) => item.active && item.severity === "CRITICAL")) {
+      this.moveTransmitter("RECOVERY_REQUIRED");
+      this.moveTransmitter("STOPPED");
+    }
+    return alarm;
+  }
+
+  private moveTransmitter(next: TransmitterState): void {
+    if (!TRANSMITTER_TRANSITIONS[this.transmitter].includes(next)) return;
+    this.transmitter = next;
+    this.emit(next, next === "FAULT_MUTED" ? "CRITICAL" : "INFO");
+  }
+
+  transmitterView() {
+    const mute = this.simulator.muteConfirmed();
+    return {
+      state: this.transmitter,
+      rf_condition: rfCondition(this.transmitter, mute),
+      transmit: "inhibited",
+      // The simulator reports none of the readiness conditions, so every one of them blocks.
+      blockers: txBlockers({
+        NO_LATCHED_FAULT: { value: !this.latchedFault(), ageMs: this.simulator.ageMs(), limitMs: this.config.freshnessMs },
+      }),
+    };
+  }
+
+  private interrupt(): void {
+    for (const record of this.transactions.values()) {
+      if (UNCOMMITTED.includes(record.txn.state)) this.move(record, "ABORTED");
+    }
+  }
+
+  private move(record: Record_, state: ConfigState, error?: AbiError): void {
+    if (!canMoveConfig(record.txn.state, state)) {
+      throw new ApiError("INVALID_STATE", `A transaction cannot go from ${record.txn.state} to ${state}.`);
+    }
+    record.txn = { ...record.txn, state };
+    if (error !== undefined) record.txn.error_code = error;
+    this.emit("CONFIG_TRANSACTION", state === "ROLLBACK_REQUIRED" ? "ERROR" : "INFO", { txn_id: record.txn.txn_id, state }, record.txn.txn_id);
+  }
+
+  private expire(record: Record_): void {
+    if (UNCOMMITTED.includes(record.txn.state) && this.clock.mono() >= record.expiresAt) this.move(record, "EXPIRED", "TXN_EXPIRED");
+  }
+
+  private transaction(id: string): Record_ {
+    const record = this.transactions.get(id);
+    if (record === undefined) throw new ApiError("NOT_FOUND");
+    this.expire(record);
+    return record;
+  }
+
+  view(id: string): Transaction & { report: { rule: string; result: RuleResult }[] } {
+    const record = this.transaction(id);
+    return { ...record.txn, report: record.report };
+  }
+
+  /** A repeat with the same settings returns what is on record; another content under the same identifier is refused. */
+  createTransaction(txnId: string, baseGeneration: number, settings: Settings) {
+    const digest = digestOf(settings);
+    const known = this.transactions.get(txnId);
+    if (known !== undefined) {
+      if (known.txn.payload_digest !== digest) throw new ApiError("ID_CONFLICT");
+      return this.view(txnId);
+    }
+    if (baseGeneration !== this.generation) throw new ApiError("STALE_REVISION");
+    if (this.transactions.size >= TRANSACTIONS_KEPT) throw new ApiError("RESOURCE_EXHAUSTED");
+    const expiresAt = this.clock.mono() + this.config.transactionTtlMs;
+    this.transactions.set(txnId, {
+      txn: {
+        txn_id: txnId, boot_id: this.bootId, base_generation: baseGeneration, target_generation: baseGeneration + 1, payload_digest: digest,
+        state: "CREATED", deadline: new Date(this.clock.wall().getTime() + this.config.transactionTtlMs).toISOString(),
+      },
+      settings: { ...settings },
+      expiresAt,
+      report: [],
+    });
+    this.emit("CONFIG_TRANSACTION", "INFO", { txn_id: txnId, state: "CREATED" }, txnId);
+    return this.view(txnId);
+  }
+
+  stage(id: string) {
+    this.move(this.transaction(id), "STAGED");
+    return this.view(id);
+  }
+
+  /** A rule that could not be evaluated does not pass: the transaction stays staged. A blocking rule rejects it. */
+  validate(id: string) {
+    const record = this.transaction(id);
+    if (record.txn.state !== "STAGED") throw new ApiError("INVALID_STATE", "Only a staged transaction is validated.");
+    const compatible = this.simulator.hardwareCompatible();
+    record.report = [
+      { rule: "settings_shape", result: "PASS" },
+      { rule: "hardware_compatibility", result: compatible === null ? "NOT_EVALUATED" : compatible ? "PASS" : "BLOCK" },
+    ];
+    const results = record.report.map((line) => line.result);
+    if (passes(results)) this.move(record, "VALIDATED");
+    else if (results.includes("BLOCK")) this.move(record, "REJECTED", "HW_PROFILE_MISMATCH");
+    if (!passes(results)) throw new ApiError("INCOMPATIBLE_HARDWARE", undefined, { report: record.report, state: record.txn.state });
+    return this.view(id);
+  }
+
+  prepare(id: string) {
+    this.move(this.transaction(id), "PREPARED");
+    return this.view(id);
+  }
+
+  abort(id: string) {
+    this.move(this.transaction(id), "ABORTED");
+    return this.view(id);
+  }
+
+  /** Commit and readback in one step: complete only when what is read back is what was asked. */
+  commit(id: string) {
+    const record = this.transaction(id);
+    const blockers = commitBlockers(record.txn, {
+      bootId: this.bootId,
+      activeGeneration: this.generation,
+      stagedDigest: digestOf(record.settings),
+      expired: this.clock.mono() >= record.expiresAt,
+      muteConfirmed: this.simulator.muteConfirmed(),
+      disarmed: this.simulator.disarmed(),
+      hardwareCompatible: this.simulator.hardwareCompatible(),
+      latchedFault: this.latchedFault(),
+    });
+    if (blockers.length > 0) {
+      const code = record.txn.state === "PREPARED" ? "INTERLOCK_OPEN" : "INVALID_STATE";
+      throw new ApiError(code, "The commit is blocked.", { blockers, state: record.txn.state });
+    }
+    this.move(record, "COMMITTED");
+    this.simulator.apply(record.settings);
+    const read = this.simulator.readback();
+    if (read !== null && digestOf(read) === record.txn.payload_digest) {
+      this.generation = record.txn.target_generation;
+      this.settings = read;
+      this.move(record, "COMPLETE");
+    } else {
+      this.move(record, "ROLLBACK_REQUIRED", "READBACK_MISMATCH");
+      this.raise("CONFIG_ROLLBACK_REQUIRED");
+    }
+    return this.view(id);
+  }
+
+  /** A request to mute. It is never refused for the state of the server; the mute reading stays the physical one. */
+  inhibit() {
+    this.emit("STOP_REQUESTED", "INFO");
+    return this.transmitterView();
+  }
+
+  setFault(fault: Fault, active: boolean): void {
+    if (active) this.simulator.faults.add(fault);
+    else this.simulator.faults.delete(fault);
+    this.tick();
+  }
+}

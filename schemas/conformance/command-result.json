@@ -1,0 +1,20 @@
+{
+  "schema": "command-result.schema.json",
+  "valid": [
+    {
+      "command_id": "c-1",
+      "operation_id": "o-1",
+      "outcome": "ACCEPTED"
+    }
+  ],
+  "invalid": [
+    {
+      "why": "a final result as first answer",
+      "document": {
+        "command_id": "c-1",
+        "operation_id": "o-1",
+        "outcome": "SUCCEEDED"
+      }
+    }
+  ]
+}

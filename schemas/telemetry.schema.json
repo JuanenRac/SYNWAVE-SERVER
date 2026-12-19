@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Telemetry reading",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "metric_id",
+    "source_id",
+    "quality"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "metric_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "value": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "unit": {
+      "type": "string",
+      "minLength": 1
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "sequence": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "quality": {
+      "enum": [
+        "VALID",
+        "STALE",
+        "INVALID",
+        "UNAVAILABLE",
+        "SENSOR_FAULT",
+        "OUT_OF_RANGE",
+        "SATURATED"
+      ]
+    },
+    "sensor_state": {
+      "type": "string",
+      "minLength": 1
+    },
+    "age_ms": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "sample_period_ms": {
+      "type": "number",
+      "minimum": 0
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "min": {
+          "type": "number"
+        },
+        "max": {
+          "type": "number"
+        }
+      }
+    },
+    "calibration_ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "uncertainty": {
+      "type": "number",
+      "minimum": 0
+    },
+    "physical_point": {
+      "type": "string",
+      "minLength": 1
+    },
+    "route_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "profile_ref": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "if": {
+    "properties": {
+      "quality": {
+        "const": "VALID"
+      }
+    }
+  },
+  "then": {
+    "required": [
+      "value"
+    ],
+    "properties": {
+      "value": {
+        "type": "number"
+      }
+    }
+  }
+}

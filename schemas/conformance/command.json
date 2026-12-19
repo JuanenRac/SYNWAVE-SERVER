@@ -1,0 +1,33 @@
+{
+  "schema": "command.schema.json",
+  "valid": [
+    {
+      "command_id": "c-1",
+      "actor": "operator-1",
+      "target": "transmitter",
+      "action": "stop",
+      "timestamp_utc": "2000-01-01T00:00:00+00:00"
+    }
+  ],
+  "invalid": [
+    {
+      "why": "no command id",
+      "document": {
+        "actor": "operator-1",
+        "target": "transmitter",
+        "action": "stop",
+        "timestamp_utc": "2000-01-01T00:00:00+00:00"
+      }
+    },
+    {
+      "why": "empty actor",
+      "document": {
+        "command_id": "c-1",
+        "actor": "",
+        "target": "transmitter",
+        "action": "stop",
+        "timestamp_utc": "2000-01-01T00:00:00+00:00"
+      }
+    }
+  ]
+}

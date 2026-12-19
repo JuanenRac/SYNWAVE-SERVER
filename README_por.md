@@ -56,14 +56,14 @@ Disponibiliza HTTP, WebSocket e MQTT, vai buscar os contratos ao SYNWAVE-CORE e 
 
 ## 🔧 O que existe hoje
 
-Um servidor TypeScript mínimo: rotas de saúde e informação, um canal de estado por WebSocket, um publicador MQTT opcional desativado por omissão e testes. Só escuta no próprio computador.
+Um primeiro servidor TypeScript sobre um subsistema simulado: estado, telemetria com qualidade e frescura, alarmes, eventos, transações de configuração e cinco funções de utilizador, com testes. Ninguém consegue entrar sem um ficheiro de utilizadores, só escuta no próprio computador e nenhum pedido o faz emitir. A API, em rascunho, está em docs/API.md.
 
 ## 📊 Estado do projeto
 
 | Item | Estado |
 |---|---|
 | Esqueleto, testes e CI | 🟡 |
-| Funcionalidades | 💡 |
+| Funcionalidades | 🟡 |
 | Validação em hardware real | 🔴 |
 
 🟡 iniciado, 💡 previsto, 🔴 por fazer.
@@ -78,6 +78,8 @@ SYNWAVE-SERVER/
 │       # Documentação e fontes das figuras
 ├── images/
 │       # Banner, ícone e figuras
+├── schemas/
+│       # Esquemas JSON
 ├── src/
 │       # Código-fonte
 ├── tests/

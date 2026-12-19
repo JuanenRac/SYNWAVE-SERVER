@@ -1,0 +1,56 @@
+{
+  "schema": "config-transaction.schema.json",
+  "valid": [
+    {
+      "txn_id": "t-1",
+      "boot_id": "boot-a",
+      "base_generation": 3,
+      "target_generation": 4,
+      "payload_digest": "example-digest",
+      "state": "CREATED"
+    },
+    {
+      "txn_id": "t-1",
+      "boot_id": "boot-a",
+      "base_generation": 3,
+      "target_generation": 4,
+      "payload_digest": "example-digest",
+      "state": "ROLLBACK_REQUIRED",
+      "error_code": "READBACK_MISMATCH"
+    }
+  ],
+  "invalid": [
+    {
+      "why": "unknown state",
+      "document": {
+        "txn_id": "t-1",
+        "boot_id": "boot-a",
+        "base_generation": 3,
+        "target_generation": 4,
+        "payload_digest": "example-digest",
+        "state": "ARMED"
+      }
+    },
+    {
+      "why": "target generation zero",
+      "document": {
+        "txn_id": "t-1",
+        "boot_id": "boot-a",
+        "base_generation": 3,
+        "target_generation": 0,
+        "payload_digest": "example-digest",
+        "state": "CREATED"
+      }
+    },
+    {
+      "why": "no digest",
+      "document": {
+        "txn_id": "t-1",
+        "boot_id": "boot-a",
+        "base_generation": 3,
+        "target_generation": 4,
+        "state": "CREATED"
+      }
+    }
+  ]
+}

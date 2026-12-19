@@ -1,0 +1,122 @@
+{
+  "schema": "telemetry.schema.json",
+  "valid": [
+    {
+      "schema_version": "0.1",
+      "metric_id": "example.temperature",
+      "source_id": "simulator",
+      "value": 41.5,
+      "unit": "degC",
+      "timestamp": "2000-01-01T00:00:00+00:00",
+      "sequence": 7,
+      "quality": "VALID",
+      "age_ms": 20
+    },
+    {
+      "schema_version": "0.1",
+      "metric_id": "example.temperature",
+      "source_id": "simulator",
+      "value": null,
+      "quality": "UNAVAILABLE"
+    }
+  ],
+  "invalid": [
+    {
+      "why": "a valid reading without a value",
+      "document": {
+        "schema_version": "0.1",
+        "metric_id": "example.temperature",
+        "source_id": "simulator",
+        "unit": "degC",
+        "timestamp": "2000-01-01T00:00:00+00:00",
+        "sequence": 7,
+        "quality": "VALID",
+        "age_ms": 20
+      }
+    },
+    {
+      "why": "a valid reading with a null value",
+      "document": {
+        "schema_version": "0.1",
+        "metric_id": "example.temperature",
+        "source_id": "simulator",
+        "value": null,
+        "unit": "degC",
+        "timestamp": "2000-01-01T00:00:00+00:00",
+        "sequence": 7,
+        "quality": "VALID",
+        "age_ms": 20
+      }
+    },
+    {
+      "why": "unknown quality",
+      "document": {
+        "schema_version": "0.1",
+        "metric_id": "example.temperature",
+        "source_id": "simulator",
+        "value": 41.5,
+        "unit": "degC",
+        "timestamp": "2000-01-01T00:00:00+00:00",
+        "sequence": 7,
+        "quality": "GOOD",
+        "age_ms": 20
+      }
+    },
+    {
+      "why": "missing source",
+      "document": {
+        "schema_version": "0.1",
+        "metric_id": "example.temperature",
+        "value": 41.5,
+        "unit": "degC",
+        "timestamp": "2000-01-01T00:00:00+00:00",
+        "sequence": 7,
+        "quality": "VALID",
+        "age_ms": 20
+      }
+    },
+    {
+      "why": "unknown field",
+      "document": {
+        "schema_version": "0.1",
+        "metric_id": "example.temperature",
+        "source_id": "simulator",
+        "value": 41.5,
+        "unit": "degC",
+        "timestamp": "2000-01-01T00:00:00+00:00",
+        "sequence": 7,
+        "quality": "VALID",
+        "age_ms": 20,
+        "colour": "red"
+      }
+    },
+    {
+      "why": "negative age",
+      "document": {
+        "schema_version": "0.1",
+        "metric_id": "example.temperature",
+        "source_id": "simulator",
+        "value": 41.5,
+        "unit": "degC",
+        "timestamp": "2000-01-01T00:00:00+00:00",
+        "sequence": 7,
+        "quality": "VALID",
+        "age_ms": -1
+      }
+    },
+    {
+      "why": "time without a zone",
+      "document": {
+        "schema_version": "0.1",
+        "metric_id": "example.temperature",
+        "source_id": "simulator",
+        "value": 41.5,
+        "unit": "degC",
+        "timestamp": "2000-01-01T00:00:00",
+        "sequence": 7,
+        "quality": "VALID",
+        "age_ms": 20
+      }
+    }
+  ]
+}

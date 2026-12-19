@@ -1,0 +1,92 @@
+{
+  "schema": "envelope.schema.json",
+  "valid": [
+    {
+      "protocol_version": {
+        "major": 0,
+        "minor": 1
+      },
+      "message_type": "EXAMPLE",
+      "message_id": "m-1",
+      "boot_id": "boot-a",
+      "config_generation": 3,
+      "payload_length": 0,
+      "payload_digest": "example-digest"
+    },
+    {
+      "protocol_version": {
+        "major": 0,
+        "minor": 1
+      },
+      "message_type": "EXAMPLE",
+      "message_id": "m-1",
+      "boot_id": "boot-a",
+      "config_generation": 3,
+      "payload_length": 0,
+      "payload_digest": "example-digest",
+      "field_of_a_newer_minor": true
+    }
+  ],
+  "invalid": [
+    {
+      "why": "no boot identity",
+      "document": {
+        "protocol_version": {
+          "major": 0,
+          "minor": 1
+        },
+        "message_type": "EXAMPLE",
+        "message_id": "m-1",
+        "config_generation": 3,
+        "payload_length": 0,
+        "payload_digest": "example-digest"
+      }
+    },
+    {
+      "why": "negative length",
+      "document": {
+        "protocol_version": {
+          "major": 0,
+          "minor": 1
+        },
+        "message_type": "EXAMPLE",
+        "message_id": "m-1",
+        "boot_id": "boot-a",
+        "config_generation": 3,
+        "payload_length": -1,
+        "payload_digest": "example-digest"
+      }
+    },
+    {
+      "why": "unknown error code",
+      "document": {
+        "protocol_version": {
+          "major": 0,
+          "minor": 1
+        },
+        "message_type": "EXAMPLE",
+        "message_id": "m-1",
+        "boot_id": "boot-a",
+        "config_generation": 3,
+        "payload_length": 0,
+        "payload_digest": "example-digest",
+        "error_code": "OOPS"
+      }
+    },
+    {
+      "why": "boolean as a generation",
+      "document": {
+        "protocol_version": {
+          "major": 0,
+          "minor": 1
+        },
+        "message_type": "EXAMPLE",
+        "message_id": "m-1",
+        "boot_id": "boot-a",
+        "config_generation": true,
+        "payload_length": 0,
+        "payload_digest": "example-digest"
+      }
+    }
+  ]
+}

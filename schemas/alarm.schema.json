@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Alarm",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "alarm_id",
+    "code",
+    "severity",
+    "source",
+    "started_at",
+    "updated_at",
+    "active",
+    "latched"
+  ],
+  "properties": {
+    "alarm_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "code": {
+      "type": "string",
+      "minLength": 1
+    },
+    "severity": {
+      "enum": [
+        "INFO",
+        "WARNING",
+        "ERROR",
+        "CRITICAL"
+      ]
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    },
+    "equipment": {
+      "type": "string",
+      "minLength": 1
+    },
+    "route_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "instance_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "started_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "active": {
+      "type": "boolean"
+    },
+    "latched": {
+      "type": "boolean"
+    },
+    "acknowledged_by": {
+      "type": "string",
+      "minLength": 1
+    },
+    "quality": {
+      "enum": [
+        "VALID",
+        "STALE",
+        "INVALID",
+        "UNAVAILABLE",
+        "SENSOR_FAULT",
+        "OUT_OF_RANGE",
+        "SATURATED"
+      ]
+    },
+    "activation_condition": {
+      "type": "string",
+      "minLength": 1
+    },
+    "clearing_condition": {
+      "type": "string",
+      "minLength": 1
+    },
+    "automatic_action": {
+      "type": "string",
+      "minLength": 1
+    },
+    "operator_action": {
+      "type": "string",
+      "minLength": 1
+    },
+    "diagnostic_ref": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Event",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "event_id",
+    "event_type",
+    "severity",
+    "source",
+    "timestamp_utc",
+    "boot_id",
+    "sequence"
+  ],
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "event_type": {
+      "type": "string",
+      "minLength": 1
+    },
+    "severity": {
+      "enum": [
+        "INFO",
+        "WARNING",
+        "ERROR",
+        "CRITICAL"
+      ]
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    },
+    "timestamp_utc": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "monotonic_ns": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "boot_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "config_generation": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "sequence": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "correlation_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "payload": {
+      "type": "object"
+    },
+    "quality": {
+      "enum": [
+        "VALID",
+        "STALE",
+        "INVALID",
+        "UNAVAILABLE",
+        "SENSOR_FAULT",
+        "OUT_OF_RANGE",
+        "SATURATED"
+      ]
+    },
+    "ack_required": {
+      "type": "boolean"
+    }
+  }
+}
