@@ -1,6 +1,6 @@
 // =============================================================================
 // SYNWAVE - src/schema.ts
-// Copyright (C) 2026 JuanenRac (Electro Hobby 3D)
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
 // A small JSON Schema checker for the contracts in schemas/, without

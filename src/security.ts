@@ -1,6 +1,6 @@
 // =============================================================================
 // SYNWAVE - src/security.ts
-// Copyright (C) 2026 JuanenRac (Electro Hobby 3D)
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
 // Who may do what. Deny by default: there is no built-in user or password, and

@@ -1,6 +1,6 @@
 // =============================================================================
 // SYNWAVE - src/api.ts
-// Copyright (C) 2026 JuanenRac (Electro Hobby 3D)
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
 // The routes of the API (draft, described in docs/API.md), without the HTTP

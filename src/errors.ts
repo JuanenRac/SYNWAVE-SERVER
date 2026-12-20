@@ -1,6 +1,6 @@
 // =============================================================================
 // SYNWAVE - src/errors.ts
-// Copyright (C) 2026 JuanenRac (Electro Hobby 3D)
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
 // The error catalogue of the API (draft). It is separate from the ABI codes of

@@ -1,6 +1,6 @@
 // =============================================================================
 // SYNWAVE - src/system.ts
-// Copyright (C) 2026 JuanenRac (Electro Hobby 3D)
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
 // The state the server holds for one boot: alarms, events, audit, the
