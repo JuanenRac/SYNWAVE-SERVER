@@ -22,6 +22,10 @@ All notable changes to this project are documented here.
 - `tests/transaction-gaps.test.ts`: the edges of the limits of a transaction (largest set, one more, open transactions that free a place), values that are not finite as they arrive on the wire, all or nothing on every way to fail (abort, expiry, rejection, blocked commit, readback mismatch), the generation after a completed one, and the trail in the events and in the audit. Simulator only; no production code changed.
 - `tests/security-config-edges.test.ts`: the edges of the security file (lists and objects that are not, actors, digests of 63 and 65 characters, upper case, a line break, permissions that never change the defaults), of the bearer token (1 to 512 characters, spaces, tabs, a line break), of the settings read from the environment (each minimum and maximum, one outside, a fraction, not finite, a switch that is not 0 or 1, hosts, web origins), of the limits file (a final line break, a byte order mark, empty) and of the schema checker (numbers that are not finite, booleans, things that are not objects, dates). No production code changed.
 
+### Fixed
+
+- Whole-number settings read from the environment now take plain decimal digits only (1 to 15, a range check after): `0x1F90`, `1e4`, a sign, spaces and digits of other scripts are refused instead of being read as numbers by `Number()`. Test in `tests/security-config-edges.test.ts`.
+
 ### Known limits
 
 - Everything is in memory: a restart forgets the configuration, the latched faults and the audit.
