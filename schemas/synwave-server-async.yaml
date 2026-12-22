@@ -1,0 +1,327 @@
+asyncapi: 3.0.0
+info:
+  title: SYNWAVE server messages
+  version: "0.0.1"
+  description: "Draft contract of the message channels of SYNWAVE-SERVER: the WebSocket /ws and the MQTT topics. The routes of /api/v1 are in synwave-server.yaml. Everything runs on a simulated subsystem and nothing has been verified on SYNWAVE hardware. No message leads to transmission or arms anything: the server publishes and never accepts an order by these channels, and the only thing a client sends is its token."
+  license:
+    name: GPL-3.0-or-later
+    identifier: GPL-3.0-or-later
+servers:
+  websocket:
+    host: "127.0.0.1:8470"
+    protocol: ws
+    pathname: /ws
+    description: "Default: the server listens on this computer only and speaks plain WebSocket; use a TLS proxy for anything else. A browser page may connect only if its origin is in the list of allowed origins."
+  broker:
+    host: "localhost:1883"
+    protocol: mqtt
+    description: "Off unless the server is given the address of a broker. The server publishes and subscribes to nothing. Users, TLS and access lists are the broker's business."
+channels:
+  ws:
+    address: /ws
+    servers:
+      - $ref: "#/servers/websocket"
+    description: "On connection the server sends its status. To receive more, the first message of the client has to be auth, within ten seconds; otherwise the connection is closed (code 1008), and so it is for a wrong token. The server then sends one snapshot, an event for each event and a telemetry message for each reading. A message that is not an auth is ignored once authenticated: no order is accepted here."
+    messages:
+      status:
+        $ref: "#/components/messages/WsStatus"
+      auth:
+        $ref: "#/components/messages/WsAuth"
+      snapshot:
+        $ref: "#/components/messages/WsSnapshot"
+      event:
+        $ref: "#/components/messages/WsEvent"
+      telemetry:
+        $ref: "#/components/messages/WsTelemetry"
+  mqttStatus:
+    address: synwave/server/status
+    servers:
+      - $ref: "#/servers/broker"
+    description: "Status of the server. Retained; the last will of the connection is the same status with the value offline."
+    messages:
+      status:
+        $ref: "#/components/messages/MqttStatus"
+    bindings:
+      mqtt:
+        bindingVersion: 0.2.0
+  mqttEvents:
+    address: synwave/server/events
+    servers:
+      - $ref: "#/servers/broker"
+    description: "Each event, as it happens. Not retained."
+    messages:
+      event:
+        $ref: "#/components/messages/MqttEvent"
+  mqttAlarms:
+    address: synwave/server/alarms
+    servers:
+      - $ref: "#/servers/broker"
+    description: "The active alarms, after each reading. Not retained."
+    messages:
+      alarms:
+        $ref: "#/components/messages/MqttAlarms"
+  mqttTelemetry:
+    address: synwave/server/telemetry
+    servers:
+      - $ref: "#/servers/broker"
+    description: "The readings, after each reading. Not retained: a retained reading would look current after the server is gone."
+    messages:
+      telemetry:
+        $ref: "#/components/messages/MqttTelemetry"
+operations:
+  wsReceiveAuth:
+    action: receive
+    channel:
+      $ref: "#/channels/ws"
+    summary: "The server reads the token of the client"
+    description: "The only message the server accepts from a client."
+    messages:
+      - $ref: "#/channels/ws/messages/auth"
+  wsSendStatus:
+    action: send
+    channel:
+      $ref: "#/channels/ws"
+    summary: "Status of the server, on connection and before any authentication"
+    messages:
+      - $ref: "#/channels/ws/messages/status"
+  wsSendSnapshot:
+    action: send
+    channel:
+      $ref: "#/channels/ws"
+    summary: "The state, once, after a good token"
+    messages:
+      - $ref: "#/channels/ws/messages/snapshot"
+  wsSendEvent:
+    action: send
+    channel:
+      $ref: "#/channels/ws"
+    summary: "Each event, after the snapshot"
+    description: "A client that lost its connection compares boot_id and sequence with the last event it saw; when the boot_id differs, or the sequence jumps, it reads the state again."
+    messages:
+      - $ref: "#/channels/ws/messages/event"
+  wsSendTelemetry:
+    action: send
+    channel:
+      $ref: "#/channels/ws"
+    summary: "The readings, once for each reading of the subsystem"
+    messages:
+      - $ref: "#/channels/ws/messages/telemetry"
+  publishStatus:
+    action: send
+    channel:
+      $ref: "#/channels/mqttStatus"
+    summary: "Publish the status"
+    bindings:
+      mqtt:
+        qos: 1
+        retain: true
+        bindingVersion: 0.2.0
+    messages:
+      - $ref: "#/channels/mqttStatus/messages/status"
+  publishEvents:
+    action: send
+    channel:
+      $ref: "#/channels/mqttEvents"
+    summary: "Publish each event"
+    bindings:
+      mqtt:
+        qos: 1
+        retain: false
+        bindingVersion: 0.2.0
+    messages:
+      - $ref: "#/channels/mqttEvents/messages/event"
+  publishAlarms:
+    action: send
+    channel:
+      $ref: "#/channels/mqttAlarms"
+    summary: "Publish the active alarms"
+    bindings:
+      mqtt:
+        qos: 1
+        retain: false
+        bindingVersion: 0.2.0
+    messages:
+      - $ref: "#/channels/mqttAlarms/messages/alarms"
+  publishTelemetry:
+    action: send
+    channel:
+      $ref: "#/channels/mqttTelemetry"
+    summary: "Publish the readings"
+    bindings:
+      mqtt:
+        qos: 0
+        retain: false
+        bindingVersion: 0.2.0
+    messages:
+      - $ref: "#/channels/mqttTelemetry/messages/telemetry"
+components:
+  messages:
+    WsStatus:
+      name: status
+      title: "Status of the server"
+      summary: "Sent on connection, to anyone. It has no type field."
+      payload:
+        $ref: "#/components/schemas/ServerStatus"
+    WsAuth:
+      name: auth
+      title: "Token of the client"
+      payload:
+        $ref: "#/components/schemas/Auth"
+    WsSnapshot:
+      name: snapshot
+      title: "State of the system"
+      payload:
+        $ref: "#/components/schemas/WsSnapshotPayload"
+    WsEvent:
+      name: event
+      title: "One event"
+      payload:
+        $ref: "#/components/schemas/WsEventPayload"
+    WsTelemetry:
+      name: telemetry
+      title: "The readings"
+      payload:
+        $ref: "#/components/schemas/WsTelemetryPayload"
+    MqttStatus:
+      name: status
+      title: "Status of the server"
+      payload:
+        $ref: "#/components/schemas/ServerStatus"
+    MqttEvent:
+      name: event
+      title: "One event"
+      payload:
+        $ref: "../schemas/event.schema.json"
+    MqttAlarms:
+      name: alarms
+      title: "The active alarms"
+      payload:
+        $ref: "#/components/schemas/MqttAlarmsPayload"
+    MqttTelemetry:
+      name: telemetry
+      title: "The readings"
+      payload:
+        $ref: "#/components/schemas/MqttTelemetryPayload"
+  schemas:
+    ServerStatus:
+      type: object
+      required: [service, version, status, transmit]
+      properties:
+        service:
+          type: string
+        version:
+          type: string
+        status:
+          type: string
+          enum: [ok, offline]
+          description: "offline only in the last will of the MQTT connection."
+        transmit:
+          type: string
+          const: inhibited
+    Auth:
+      type: object
+      required: [type, token]
+      properties:
+        type:
+          type: string
+          const: auth
+        token:
+          type: string
+          description: "The bearer token of the API, without the word Bearer."
+    WsSnapshotPayload:
+      type: object
+      required: [type, data]
+      properties:
+        type:
+          type: string
+          const: snapshot
+        data:
+          $ref: "#/components/schemas/Snapshot"
+    Snapshot:
+      type: object
+      required: [boot_id, config_generation, health, transmitter, alarms, telemetry]
+      properties:
+        boot_id:
+          type: string
+        config_generation:
+          type: integer
+          minimum: 0
+        health:
+          $ref: "#/components/schemas/Health"
+        transmitter:
+          $ref: "#/components/schemas/TransmitterView"
+        alarms:
+          type: array
+          description: "Only the active ones."
+          items:
+            $ref: "../schemas/alarm.schema.json"
+        telemetry:
+          type: array
+          items:
+            $ref: "../schemas/telemetry.schema.json"
+    WsEventPayload:
+      type: object
+      required: [type, event]
+      properties:
+        type:
+          type: string
+          const: event
+        event:
+          $ref: "../schemas/event.schema.json"
+    WsTelemetryPayload:
+      type: object
+      required: [type, readings]
+      properties:
+        type:
+          type: string
+          const: telemetry
+        readings:
+          type: array
+          items:
+            $ref: "../schemas/telemetry.schema.json"
+    MqttAlarmsPayload:
+      type: object
+      required: [boot_id, timestamp_utc, alarms]
+      properties:
+        boot_id:
+          type: string
+        timestamp_utc:
+          type: string
+          format: date-time
+        alarms:
+          type: array
+          items:
+            $ref: "../schemas/alarm.schema.json"
+    MqttTelemetryPayload:
+      type: object
+      required: [boot_id, timestamp_utc, readings]
+      properties:
+        boot_id:
+          type: string
+        timestamp_utc:
+          type: string
+          format: date-time
+        readings:
+          type: array
+          items:
+            $ref: "../schemas/telemetry.schema.json"
+    Health:
+      type: string
+      enum: [UNKNOWN, STARTING, ONLINE, DEGRADED, WARNING, ERROR, CRITICAL, MAINTENANCE, OFFLINE]
+    TransmitterView:
+      type: object
+      required: [state, rf_condition, transmit, blockers]
+      properties:
+        state:
+          type: string
+          enum: [STOPPED, VALIDATING, PREPARING, READY_MUTED, TX_ACTIVE, STOPPING, FAULT_MUTED, RECOVERY_REQUIRED]
+        rf_condition:
+          type: string
+          enum: [MUTED, ACTIVE, FAULT-MUTED, UNKNOWN]
+        transmit:
+          type: string
+          const: inhibited
+        blockers:
+          type: array
+          items:
+            type: string

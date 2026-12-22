@@ -11,7 +11,8 @@
     python tools/sync_contracts.py --verify   # exit 1 when a copy was edited here (needs no SYNWAVE-CORE)
 
 Edit a contract in SYNWAVE-CORE, never in the copy. schemas/SOURCE.json records the digest of each copy, and of the OpenAPI file schemas/synwave-server.yaml,
-which tests/openapi.test.ts compares with the routes the server answers.
+which tests/openapi.test.ts compares with the routes the server answers, and of the AsyncAPI file schemas/synwave-server-async.yaml, which
+tests/asyncapi.test.ts compares with the WebSocket and the MQTT topics.
 """
 from __future__ import annotations
 
@@ -24,9 +25,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 COPY = ROOT / "schemas"
 RECORD = COPY / "SOURCE.json"
-OPENAPI_NAME = "synwave-server.yaml"
-OPENAPI_SOURCE = Path("openapi") / OPENAPI_NAME  # inside SYNWAVE-CORE
-OPENAPI_COPY = COPY / OPENAPI_NAME  # relative references to the schemas still resolve from here
+# The OpenAPI file and the AsyncAPI file, both in openapi/ of SYNWAVE-CORE; the copies sit in schemas/, where their relative references still resolve.
+API_NAMES = ("synwave-server.yaml", "synwave-server-async.yaml")
+API_SOURCE = Path("openapi")  # inside SYNWAVE-CORE
 
 
 def contracts(folder: Path) -> dict[str, str]:
@@ -57,9 +58,8 @@ def main() -> int:
         recorded = json.loads(RECORD.read_text(encoding="utf-8"))["sha256"]
         current = digests(contracts(COPY))
         differs = sorted(name for name in set(recorded) | set(current) if recorded.get(name) != current.get(name))
-        recorded_api = json.loads(RECORD.read_text(encoding="utf-8")).get("openapi", {}).get(OPENAPI_NAME)
-        if recorded_api != openapi_digest(OPENAPI_COPY):
-            differs.append(OPENAPI_NAME)
+        recorded_api = json.loads(RECORD.read_text(encoding="utf-8")).get("openapi", {})
+        differs.extend(name for name in API_NAMES if recorded_api.get(name) != openapi_digest(COPY / name))
     else:
         source = options.core / "schemas"
         if not source.is_dir():
@@ -67,24 +67,25 @@ def main() -> int:
             return 1
         wanted, current = contracts(source), contracts(COPY)
         differs = sorted(name for name in set(wanted) | set(current) if wanted.get(name) != current.get(name))
-        wanted_api = openapi_digest(options.core / OPENAPI_SOURCE)
-        if wanted_api is None:
-            print(f"CONTRACTS=FAIL no {OPENAPI_SOURCE.as_posix()} in {options.core}", file=sys.stderr)
-            return 1
-        if wanted_api != openapi_digest(OPENAPI_COPY):
-            differs.append(OPENAPI_NAME)
+        wanted_api = {name: openapi_digest(options.core / API_SOURCE / name) for name in API_NAMES}
+        for name, digest in wanted_api.items():
+            if digest is None:
+                print(f"CONTRACTS=FAIL no {(API_SOURCE / name).as_posix()} in {options.core}", file=sys.stderr)
+                return 1
+        differs.extend(name for name in API_NAMES if wanted_api[name] != openapi_digest(COPY / name))
         if not options.check:
             for name in differs:
-                if name == OPENAPI_NAME:
+                if name in API_NAMES:
                     continue
                 if name in wanted:
                     (COPY / name).parent.mkdir(parents=True, exist_ok=True)
                     (COPY / name).write_text(wanted[name], encoding="utf-8", newline="\n")
                 else:
                     print(f"CONTRACTS note: {name} is not in SYNWAVE-CORE any more; remove it by hand", file=sys.stderr)
-            text = (options.core / OPENAPI_SOURCE).read_text(encoding="utf-8").replace("\r\n", "\n")
-            OPENAPI_COPY.write_text(text, encoding="utf-8", newline="\n")
-            record = {"source": "SYNWAVE-CORE", "sha256": digests(wanted), "openapi": {OPENAPI_NAME: wanted_api}}
+            for name in API_NAMES:
+                text = (options.core / API_SOURCE / name).read_text(encoding="utf-8").replace("\r\n", "\n")
+                (COPY / name).write_text(text, encoding="utf-8", newline="\n")
+            record = {"source": "SYNWAVE-CORE", "sha256": digests(wanted), "openapi": wanted_api}
             RECORD.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8", newline="\n")
             print(f"CONTRACTS=PASS copied={len(differs)}")
             return 0

@@ -14,6 +14,7 @@ All notable changes to this project are documented here.
 - `GET /api/v1/me`: the user, the role and the permissions of the caller, with the lists of the security file applied.
 - A copy of the OpenAPI contract of SYNWAVE-CORE in `schemas/synwave-server.yaml`, kept by `tools/sync_contracts.py`, and `tests/openapi.test.ts`: it fails when a route of the server is not in the contract or the other way round, when a permission, a command action or an error code differs, when a refusal is not documented, and when any route could arm or transmit.
 - `Api.routeTable()` lists the routes as they are answered.
+- A copy of the AsyncAPI contract of SYNWAVE-CORE in `schemas/synwave-server-async.yaml`, kept by `tools/sync_contracts.py`, and `tests/asyncapi.test.ts`: it fails when a topic, its quality of service or its retention, a message type of the WebSocket or a field of a message differs from what the server sends, and when the server would subscribe to anything.
 
 ### Known limits
 

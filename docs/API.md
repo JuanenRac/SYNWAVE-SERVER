@@ -8,6 +8,8 @@ No route, message or command leads to transmission. A completed configuration tr
 
 The routes, schemas, error catalogue and safety rules are described in OpenAPI in SYNWAVE-CORE (`openapi/synwave-server.yaml`), which is the reference. `schemas/synwave-server.yaml` is a copy made by `tools/sync_contracts.py`, and `tests/openapi.test.ts` fails when a route of the server is not in it, when a route of it is not answered, or when a permission, a command action or an error code differs.
 
+The WebSocket `/ws` and the MQTT topics are described in AsyncAPI in `openapi/synwave-server-async.yaml` of SYNWAVE-CORE, copied to `schemas/synwave-server-async.yaml`; `tests/asyncapi.test.ts` fails when a topic, its quality of service or retention, a message type or a field of a message differs from what the server sends.
+
 ## Users
 
 There is no built-in user or password. `SYNWAVE_SECURITY_FILE` names a JSON file, kept outside the repository, with one entry for each token:
