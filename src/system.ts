@@ -405,11 +405,12 @@ export class System {
   /**
    * A request to mute. It is never refused for the state of the server, and it is only a request: it stays REQUESTED
    * until a later mute reading confirms it (see watchMute). The server has no link to the transmitter controller yet,
-   * so nothing is sent to it. A repeat while one is pending keeps the first deadline.
+   * so nothing is sent to it. A repeat while one is pending or unconfirmed, or while its alarm
+   * is open, is the same request: the deadline does not move and it does not go back to REQUESTED.
    */
   inhibit() {
     this.emit("STOP_REQUESTED", "INFO");
-    if (this.muteRequest?.status !== "REQUESTED") {
+    if (this.muteRequest === null || (this.muteRequest.status === "CONFIRMED" && !this.activeAlarm("RF_MUTE_UNCONFIRMED"))) {
       const now = this.clock.wall().getTime();
       this.muteRequest = {
         status: "REQUESTED",

@@ -26,7 +26,7 @@ All notable changes to this project are documented here.
 
 ### Fixed
 
-- A request to mute is no longer presented as done. `POST /api/v1/rf/inhibit` answers 202 and the transmitter carries `mute_request`: `REQUESTED` until a mute reading taken afterwards makes it `CONFIRMED`; with none before the deadline (`SYNWAVE_MUTE_CONFIRM_MS`), or with the reading lost later, it is `UNCONFIRMED` and the latched critical alarm `RF_MUTE_UNCONFIRMED` is raised. New events `MUTE_CONFIRMED` and `MUTE_UNCONFIRMED`. The copies of the contracts of SYNWAVE-CORE follow. Simulated subsystem only; nothing is sent to a transmitter yet.
+- A request to mute is no longer presented as done. `POST /api/v1/rf/inhibit` answers 202 and the transmitter carries `mute_request`: `REQUESTED` until a mute reading taken afterwards makes it `CONFIRMED`; with none before the deadline (`SYNWAVE_MUTE_CONFIRM_MS`), or with the reading lost later, it is `UNCONFIRMED` and the latched critical alarm `RF_MUTE_UNCONFIRMED` is raised. A repeated request while one is pending or unconfirmed does not move the deadline and does not let the alarm be closed. New events `MUTE_CONFIRMED` and `MUTE_UNCONFIRMED`. The copies of the contracts of SYNWAVE-CORE follow. Simulated subsystem only; nothing is sent to a transmitter yet.
 - Whole-number settings read from the environment now take plain decimal digits only (1 to 15, a range check after): `0x1F90`, `1e4`, a sign, spaces and digits of other scripts are refused instead of being read as numbers by `Number()`. Test in `tests/security-config-edges.test.ts`.
 
 ### Known limitations

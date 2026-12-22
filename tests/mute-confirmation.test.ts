@@ -53,6 +53,23 @@ test("without a mute reading before the deadline there is a critical latched ala
   assert.equal(alarm(bench), undefined);
 });
 
+test("asking again after the deadline does not reopen the wait nor let the alarm be closed", () => {
+  const bench = build({ SYNWAVE_MUTE_CONFIRM_MS: "2000" });
+  bench.fault("mute_lost");
+  const first = resource(mute(bench)).mute_request;
+  bench.advance(2000);
+  assert.equal(status(bench), "UNCONFIRMED");
+  const again = resource(mute(bench)).mute_request;
+  assert.equal(again.status, "UNCONFIRMED");
+  assert.equal(again.deadline, first.deadline);
+  assert.equal(error(clear(bench, alarm(bench)!.alarm_id)).code, "INTERLOCK_OPEN");
+  assert.ok(alarm(bench));
+  // Once confirmed and closed by an authorised person, a new request starts again.
+  bench.fault("mute_lost", false);
+  assert.equal(clear(bench, alarm(bench)!.alarm_id).status, 200);
+  assert.equal(resource(mute(bench)).mute_request.status, "REQUESTED");
+});
+
 test("with the telemetry lost a request is never confirmed", () => {
   const bench = build();
   bench.fault("link_lost");

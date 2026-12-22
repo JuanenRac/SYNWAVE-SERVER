@@ -115,7 +115,7 @@ from the server's by more than `SYNWAVE_COMMAND_MAX_AGE_MS` is refused, except a
 | `CONFIRMED` | A mute reading taken after the request says it is silent |
 | `UNCONFIRMED` | No such reading before the deadline (`SYNWAVE_MUTE_CONFIRM_MS`), or the reading was lost afterwards |
 
-A client shows the RF as silenced only on `CONFIRMED`. `UNCONFIRMED` raises the latched `CRITICAL` alarm `RF_MUTE_UNCONFIRMED`, closed like any latched alarm once the reading says silent. The server has no link to SYNWAVE-CONTROL yet: it sends nothing to a transmitter, it only watches the simulated mute reading.
+A client shows the RF as silenced only on `CONFIRMED`. `UNCONFIRMED` raises the latched `CRITICAL` alarm `RF_MUTE_UNCONFIRMED`, closed like any latched alarm, by an authorised person, once the reading says silent. Asking again while the request is pending or unconfirmed, or while that alarm is open, does not start a new one: the deadline does not move and the alarm cannot be closed by repeating the request. The server has no link to SYNWAVE-CONTROL yet: it sends nothing to a transmitter, it only watches the simulated mute reading.
 
 ## Answers and error codes
 
