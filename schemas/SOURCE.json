@@ -16,5 +16,8 @@
     "envelope.schema.json": "08b7a2e76438073a5697cba919b7bbdbfb2b1e33580bf2f0749616dd831a300c",
     "event.schema.json": "006b71213a9f68cd1c998bb86a38165936d54de0823814e28b965b59bb93b5ad",
     "telemetry.schema.json": "da2fc0d90a7ef017754ac7052a57ff1fbeef570986f67b699d55584c6010066d"
+  },
+  "openapi": {
+    "synwave-server.yaml": "bbfd1f9c078685b7a66f8fc2292bd1505e8f71d6fa5a75c7cb618f6ab884dbbd"
   }
 }

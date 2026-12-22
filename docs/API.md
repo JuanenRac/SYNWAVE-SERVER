@@ -4,6 +4,10 @@
 
 No route, message or command leads to transmission. A completed configuration transaction changes parameters only and never arms.
 
+## Contract
+
+The routes, schemas, error catalogue and safety rules are described in OpenAPI in SYNWAVE-CORE (`openapi/synwave-server.yaml`), which is the reference. `schemas/synwave-server.yaml` is a copy made by `tools/sync_contracts.py`, and `tests/openapi.test.ts` fails when a route of the server is not in it, when a route of it is not answered, or when a permission, a command action or an error code differs.
+
 ## Users
 
 There is no built-in user or password. `SYNWAVE_SECURITY_FILE` names a JSON file, kept outside the repository, with one entry for each token:

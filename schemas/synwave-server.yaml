@@ -1,0 +1,1208 @@
+openapi: 3.1.0
+info:
+  title: SYNWAVE server API
+  version: "0.0.1"
+  description: "Draft contract of SYNWAVE-SERVER. Everything runs on a simulated subsystem and nothing has been verified on SYNWAVE hardware. No route, command or message leads to transmission or arms anything: the server always reports transmit as inhibited, and the independent hardware interlock has the last word. The only routes that touch the RF side are a request to mute (rf/inhibit) and the configuration transaction, which changes parameters and never arms. The routes of /api/v1 live in this file; the WebSocket channel /ws and the MQTT topics are described in the server documentation and are not part of OpenAPI."
+  license:
+    name: GPL-3.0-or-later
+    identifier: GPL-3.0-or-later
+servers:
+  - url: "http://127.0.0.1:8470"
+    description: "Default: the server listens on this computer only and speaks plain HTTP; use a TLS proxy for anything else."
+security:
+  - bearerAuth: []
+tags:
+  - name: public
+    description: "Answer without a token."
+  - name: read
+    description: "Routes that only read."
+  - name: configuration
+    description: "Configuration transactions. A completed transaction changes parameters only."
+  - name: commands
+    description: "Commands on alarms, faults and the RF mute."
+  - name: simulator
+    description: "Exists only when the server runs with simulator control on."
+paths:
+  /api/health:
+    get:
+      operationId: getHealth
+      tags: [public]
+      summary: "Health of the server"
+      description: "No token needed. Not wrapped in the answer envelope."
+      security: []
+      responses:
+        "200":
+          description: "The server is running; transmit is inhibited."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServerStatus"
+  /api/info:
+    get:
+      operationId: getInfo
+      tags: [public]
+      summary: "Name and version"
+      description: "No token needed. Not wrapped in the answer envelope."
+      security: []
+      responses:
+        "200":
+          description: "Identification of the server."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServerInfo"
+  /api/v1/me:
+    get:
+      operationId: getMe
+      tags: [read]
+      summary: "Who the token belongs to and what its role may do"
+      description: "The permissions are those of the security file already applied. A client uses them to name the actor of its commands and to offer only what the role may do; the server still checks every command."
+      x-synwave-permission: read
+      responses:
+        "200":
+          description: "The caller."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/Me"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+  /api/v1/system:
+    get:
+      operationId: getSystem
+      tags: [read]
+      summary: "Health, transmitter and configuration generation"
+      x-synwave-permission: read
+      responses:
+        "200":
+          description: "The system now."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/SystemView"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+  /api/v1/capabilities:
+    get:
+      operationId: getCapabilities
+      tags: [read]
+      summary: "What this server is and is not able to do"
+      description: "Always simulated, with simulator evidence, and transmit never. simulator_control says whether fault injection is on."
+      x-synwave-permission: read
+      responses:
+        "200":
+          description: "The capabilities."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/Capabilities"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+  /api/v1/transmitter:
+    get:
+      operationId: getTransmitter
+      tags: [read]
+      summary: "State of the transmitter and what blocks it"
+      description: "transmit is always inhibited. rf_condition is derived from the state and the physical mute feedback; a missing or contradicting reading is UNKNOWN. Every readiness condition the software cannot confirm is listed in blockers."
+      x-synwave-permission: read
+      responses:
+        "200":
+          description: "The transmitter."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/TransmitterView"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+  /api/v1/telemetry:
+    get:
+      operationId: getTelemetry
+      tags: [read]
+      summary: "Latest readings with quality and age"
+      description: "A reading older than the freshness limit is STALE and keeps its last value; a faulty or missing one carries a null value. Nothing is shown as good without a fresh reading."
+      x-synwave-permission: read
+      responses:
+        "200":
+          description: "The readings."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/TelemetryList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+  /api/v1/alarms:
+    get:
+      operationId: listAlarms
+      tags: [read]
+      summary: "Active alarms and the recent closed ones"
+      x-synwave-permission: read
+      responses:
+        "200":
+          description: "The alarms."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/AlarmList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+  /api/v1/events:
+    get:
+      operationId: listEvents
+      tags: [read]
+      summary: "Events after the last one the client saw"
+      description: "Give boot_id and sequence of the last event seen. When the server cannot give every event after it (first contact, a restart or events lost), snapshot_required is true and no events are returned: read the state again."
+      x-synwave-permission: read
+      parameters:
+        - name: boot_id
+          in: query
+          required: false
+          description: "Boot identifier of the last event seen."
+          schema:
+            type: string
+        - name: sequence
+          in: query
+          required: false
+          description: "Sequence number of the last event seen."
+          schema:
+            type: integer
+            minimum: 0
+      responses:
+        "200":
+          description: "The events, or a request for a snapshot."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/EventsAfter"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+  /api/v1/configs:
+    get:
+      operationId: getConfigs
+      tags: [read]
+      summary: "Active configuration generation and its settings"
+      x-synwave-permission: read
+      responses:
+        "200":
+          description: "The active configuration."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/Configs"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+  /api/v1/config-transactions:
+    post:
+      operationId: createConfigTransaction
+      tags: [configuration]
+      summary: "Create a configuration transaction"
+      description: "parameters carry txn_id, base_generation and settings. A repeat with the same txn_id and the same settings returns the record; other settings under the same txn_id are an ID_CONFLICT. A base_generation that is not the active one is STALE_REVISION."
+      x-synwave-permission: configure
+      x-synwave-action: config.create
+      x-synwave-target: config
+      x-synwave-parameters:
+        $ref: "#/components/schemas/CreateTransactionParameters"
+      requestBody:
+        $ref: "#/components/requestBodies/Command"
+      responses:
+        "201":
+          description: "Created; the resource is the transaction."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransactionAnswer"
+        "400":
+          $ref: "#/components/responses/InvalidSchema"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+  /api/v1/config-transactions/{id}:
+    get:
+      operationId: getConfigTransaction
+      tags: [configuration]
+      summary: "A configuration transaction with its validation report"
+      x-synwave-permission: read
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: "The transaction."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/TransactionView"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+  /api/v1/config-transactions/{id}/stage:
+    post:
+      operationId: stageConfigTransaction
+      tags: [configuration]
+      summary: "Stage a transaction"
+      x-synwave-permission: configure
+      x-synwave-action: config.stage
+      x-synwave-target: "{id}"
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        $ref: "#/components/requestBodies/Command"
+      responses:
+        "200":
+          description: "Staged."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransactionAnswer"
+        "400":
+          $ref: "#/components/responses/InvalidSchema"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+  /api/v1/config-transactions/{id}/validate:
+    post:
+      operationId: validateConfigTransaction
+      tags: [configuration]
+      summary: "Validate a staged transaction"
+      description: "A rule that could not be evaluated does not pass and leaves the transaction staged; a blocking rule rejects it. Either way the answer is INCOMPATIBLE_HARDWARE with details.report."
+      x-synwave-permission: configure
+      x-synwave-action: config.validate
+      x-synwave-target: "{id}"
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        $ref: "#/components/requestBodies/Command"
+      responses:
+        "200":
+          description: "Validated."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransactionAnswer"
+        "400":
+          $ref: "#/components/responses/InvalidSchema"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "422":
+          $ref: "#/components/responses/IncompatibleHardware"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+  /api/v1/config-transactions/{id}/prepare:
+    post:
+      operationId: prepareConfigTransaction
+      tags: [configuration]
+      summary: "Prepare a validated transaction"
+      x-synwave-permission: configure
+      x-synwave-action: config.prepare
+      x-synwave-target: "{id}"
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        $ref: "#/components/requestBodies/Command"
+      responses:
+        "200":
+          description: "Prepared."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransactionAnswer"
+        "400":
+          $ref: "#/components/responses/InvalidSchema"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+  /api/v1/config-transactions/{id}/commit:
+    post:
+      operationId: commitConfigTransaction
+      tags: [configuration]
+      summary: "Commit a prepared transaction"
+      description: "Refused with INTERLOCK_OPEN, and details.blockers naming the guards, unless every guard holds: prepared, not expired, same boot, base generation, target generation, same digest, mute confirmed, disarmed, compatible hardware and no latched fault. An unknown or stale reading always blocks. The commit and its readback are one step: the transaction is COMPLETE only when what is read back is what was asked, otherwise it is ROLLBACK_REQUIRED and an alarm is raised. It changes parameters only and never arms."
+      x-synwave-permission: configure
+      x-synwave-action: config.commit
+      x-synwave-target: "{id}"
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        $ref: "#/components/requestBodies/Command"
+      responses:
+        "200":
+          description: "Committed; the resource says whether the readback matched (COMPLETE) or not (ROLLBACK_REQUIRED)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransactionAnswer"
+        "400":
+          $ref: "#/components/responses/InvalidSchema"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "423":
+          $ref: "#/components/responses/InterlockOpen"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+  /api/v1/config-transactions/{id}/abort:
+    post:
+      operationId: abortConfigTransaction
+      tags: [configuration]
+      summary: "Abort a transaction that has not been committed"
+      x-synwave-permission: configure
+      x-synwave-action: config.abort
+      x-synwave-target: "{id}"
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        $ref: "#/components/requestBodies/Command"
+      responses:
+        "200":
+          description: "Aborted."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransactionAnswer"
+        "400":
+          $ref: "#/components/responses/InvalidSchema"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+  /api/v1/operations/{id}:
+    get:
+      operationId: getOperation
+      tags: [read]
+      summary: "The recorded answer of a command, by operation id"
+      description: "operation_id comes from data.command of the answer to a command. The record is kept for twice the time a command stays acceptable."
+      x-synwave-permission: read
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: "The status and body of the recorded answer."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/Operation"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+  /api/v1/audit/events:
+    get:
+      operationId: listAuditEvents
+      tags: [read]
+      summary: "The audit trail of commands"
+      description: "Every command, accepted or not, and every refused permission on a command route, with actor, role and outcome."
+      x-synwave-permission: audit
+      responses:
+        "200":
+          description: "The audit entries, oldest first."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/AuditList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+  /api/v1/alarms/{id}/acknowledge:
+    post:
+      operationId: acknowledgeAlarm
+      tags: [commands]
+      summary: "Record that an alarm was seen"
+      description: "Acknowledging records who saw it; the alarm stays as it is and is not cleared."
+      x-synwave-permission: acknowledge
+      x-synwave-action: alarm.acknowledge
+      x-synwave-target: "{id}"
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        $ref: "#/components/requestBodies/Command"
+      responses:
+        "200":
+          description: "Acknowledged; the resource is the alarm."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AlarmAnswer"
+        "400":
+          $ref: "#/components/responses/InvalidSchema"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+  /api/v1/maintenance/clear-fault:
+    post:
+      operationId: clearFault
+      tags: [commands]
+      summary: "Clear a latched fault"
+      description: "The authorised procedure for a fault that does not clear itself. parameters carry alarm_id, which is also the target. Refused with BUSY when there is no fresh telemetry to verify the cause, with INTERLOCK_OPEN while the cause is still there and with INVALID_STATE when the alarm is already closed. Clearing never starts a transmission: the transmitter only goes back to STOPPED."
+      x-synwave-permission: clear_fault
+      x-synwave-action: fault.clear
+      x-synwave-target: "{parameters.alarm_id}"
+      x-synwave-parameters:
+        $ref: "#/components/schemas/ClearFaultParameters"
+      requestBody:
+        $ref: "#/components/requestBodies/Command"
+      responses:
+        "200":
+          description: "Cleared; the resource is the alarm."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AlarmAnswer"
+        "400":
+          $ref: "#/components/responses/InvalidSchema"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "423":
+          $ref: "#/components/responses/InterlockOpen"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+        "503":
+          $ref: "#/components/responses/Busy"
+  /api/v1/rf/inhibit:
+    post:
+      operationId: inhibitRf
+      tags: [commands]
+      summary: "Request to mute the RF output"
+      description: "The one command that is never refused for the state of the server: it is not held back by the age of the command, by a full server or by an address with many failed authentications (as long as the token is good). The mute feedback reported by the transmitter stays the physical one: the answer is a request, not a confirmation."
+      x-synwave-permission: inhibit
+      x-synwave-action: rf.inhibit
+      x-synwave-target: rf
+      requestBody:
+        $ref: "#/components/requestBodies/Command"
+      responses:
+        "200":
+          description: "Requested; the resource is the transmitter."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransmitterAnswer"
+        "400":
+          $ref: "#/components/responses/InvalidSchema"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+  /api/v1/sim/faults:
+    post:
+      operationId: setSimulatorFault
+      tags: [simulator]
+      summary: "Switch a simulator fault on or off"
+      description: "Exists only when the server runs with SYNWAVE_SIMULATOR_CONTROL=1; otherwise the route answers NOT_FOUND. parameters carry fault and active."
+      x-synwave-permission: simulate
+      x-synwave-action: sim.fault
+      x-synwave-target: simulator
+      x-synwave-requires: simulator_control
+      x-synwave-parameters:
+        $ref: "#/components/schemas/SimulatorFaultParameters"
+      requestBody:
+        $ref: "#/components/requestBodies/Command"
+      responses:
+        "200":
+          description: "Applied; the resource lists the faults now on."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SimulatorAnswer"
+        "400":
+          $ref: "#/components/responses/InvalidSchema"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: "A long random token. The server keeps only its SHA-256 and the user and role it belongs to; there is no built-in user or password. Access is denied unless the token is known. After SYNWAVE_AUTH_FAILURES_PER_MINUTE wrong tokens an address is held back for a minute (RATE_LIMITED), except for a request to mute that brings a good token."
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      description: "Identifier of the resource."
+      schema:
+        type: string
+        minLength: 1
+  requestBodies:
+    Command:
+      required: true
+      description: "A command. actor has to be the authenticated user, and action and target have to be those of the route (x-synwave-action and x-synwave-target). The same command_id with the same content returns the first answer and does nothing twice; the same command_id with other content is an ID_CONFLICT. A command whose timestamp differs from the server clock by more than SYNWAVE_COMMAND_MAX_AGE_MS is refused as STALE_COMMAND, except a request to mute. At most 16 kB."
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/command.schema.json"
+  responses:
+    InvalidSchema:
+      description: "INVALID_SCHEMA: the body does not match its schema, or the action or target do not match the route. details.errors lists what is wrong."
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    Unauthenticated:
+      description: "UNAUTHENTICATED: no token or a wrong one."
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    PermissionDenied:
+      description: "PERMISSION_DENIED: the role may not do this, or the actor is not the authenticated user."
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    NotFound:
+      description: "NOT_FOUND: there is no such resource."
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    Conflict:
+      description: "A 409: STALE_REVISION, STALE_COMMAND, ID_CONFLICT or INVALID_STATE. For a refused command data.command says REJECTED or CONFLICT."
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    PayloadTooLarge:
+      description: "PAYLOAD_TOO_LARGE: more than 16 kB."
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    IncompatibleHardware:
+      description: "INCOMPATIBLE_HARDWARE: the validation did not pass; details.report says why."
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    InterlockOpen:
+      description: "INTERLOCK_OPEN (retryable): a safety condition does not hold; details.blockers names the guards."
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    RateLimited:
+      description: "RATE_LIMITED (retryable): too many failed authentications from this address."
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    TooManyRequests:
+      description: "RATE_LIMITED or RESOURCE_EXHAUSTED (retryable): too many failed authentications, or too many commands or transactions kept."
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    Busy:
+      description: "BUSY (retryable): the subsystem is not answering; there is no fresh telemetry."
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    InternalFault:
+      description: "INTERNAL_FAULT: nothing about the cause is revealed."
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+  schemas:
+    ServerStatus:
+      type: object
+      required: [service, version, status, transmit]
+      properties:
+        service:
+          type: string
+        version:
+          type: string
+        status:
+          type: string
+          const: ok
+        transmit:
+          type: string
+          const: inhibited
+    ServerInfo:
+      type: object
+      required: [ecosystem, name, version]
+      properties:
+        ecosystem:
+          type: string
+          const: SYNWAVE
+        name:
+          type: string
+        version:
+          type: string
+    Envelope:
+      type: object
+      description: "The wrapper of every answer of /api/v1, successful or not."
+      required: [request_id, timestamp_utc, system_boot_id, config_generation, status]
+      properties:
+        request_id:
+          type: string
+        timestamp_utc:
+          type: string
+          format: date-time
+        system_boot_id:
+          type: string
+        config_generation:
+          type: integer
+          minimum: 0
+        status:
+          type: string
+          enum: [ok, error]
+        data: {}
+        error:
+          $ref: "#/components/schemas/ApiError"
+    ErrorEnvelope:
+      allOf:
+        - $ref: "#/components/schemas/Envelope"
+        - type: object
+          required: [status, error]
+          properties:
+            status:
+              const: error
+            data:
+              description: "For a refused command, data.command holds the first answer with outcome REJECTED or CONFLICT."
+              type: object
+    ApiError:
+      type: object
+      required: [code, message, retryable, correlation_id]
+      properties:
+        code:
+          $ref: "#/components/schemas/ApiErrorCode"
+        message:
+          type: string
+        retryable:
+          type: boolean
+          description: "True when the same request may work later: INTERLOCK_OPEN, RESOURCE_EXHAUSTED, RATE_LIMITED and BUSY."
+        correlation_id:
+          type: string
+          description: "The request_id of the answer."
+        details:
+          type: object
+          description: "Safe to show, never credentials or internals. errors for INVALID_SCHEMA, report and state for INCOMPATIBLE_HARDWARE, blockers and state for INTERLOCK_OPEN on a commit."
+          properties:
+            errors:
+              type: array
+              items:
+                type: string
+            report:
+              type: array
+              items:
+                $ref: "#/components/schemas/ValidationLine"
+            state:
+              type: string
+            blockers:
+              type: array
+              description: "The commit guards that do not hold."
+              items:
+                $ref: "#/components/schemas/CommitGuard"
+    ApiErrorCode:
+      type: string
+      description: "The catalogue of the API. It is separate from the ABI codes of the hardware and software contract. x-synwave-errors gives the HTTP status and whether the error is retryable."
+      enum: [INVALID_SCHEMA, PAYLOAD_TOO_LARGE, UNAUTHENTICATED, PERMISSION_DENIED, NOT_FOUND, STALE_REVISION, STALE_COMMAND, ID_CONFLICT, INVALID_STATE, INCOMPATIBLE_HARDWARE, INTERLOCK_OPEN, RESOURCE_EXHAUSTED, RATE_LIMITED, BUSY, INTERNAL_FAULT]
+      x-synwave-errors:
+        INVALID_SCHEMA: {http: 400, retryable: false}
+        PAYLOAD_TOO_LARGE: {http: 413, retryable: false}
+        UNAUTHENTICATED: {http: 401, retryable: false}
+        PERMISSION_DENIED: {http: 403, retryable: false}
+        NOT_FOUND: {http: 404, retryable: false}
+        STALE_REVISION: {http: 409, retryable: false}
+        STALE_COMMAND: {http: 409, retryable: false}
+        ID_CONFLICT: {http: 409, retryable: false}
+        INVALID_STATE: {http: 409, retryable: false}
+        INCOMPATIBLE_HARDWARE: {http: 422, retryable: false}
+        INTERLOCK_OPEN: {http: 423, retryable: true}
+        RESOURCE_EXHAUSTED: {http: 429, retryable: true}
+        RATE_LIMITED: {http: 429, retryable: true}
+        BUSY: {http: 503, retryable: true}
+        INTERNAL_FAULT: {http: 500, retryable: false}
+    Role:
+      type: string
+      enum: [viewer, operator, engineer, administrator, service]
+    Action:
+      type: string
+      description: "What a role may be allowed. Each list is explicit and no role inherits from another."
+      enum: [read, acknowledge, configure, inhibit, clear_fault, audit, simulate]
+    Health:
+      type: string
+      enum: [UNKNOWN, STARTING, ONLINE, DEGRADED, WARNING, ERROR, CRITICAL, MAINTENANCE, OFFLINE]
+    TransmitterState:
+      type: string
+      enum: [STOPPED, VALIDATING, PREPARING, READY_MUTED, TX_ACTIVE, STOPPING, FAULT_MUTED, RECOVERY_REQUIRED]
+    RfCondition:
+      type: string
+      enum: [MUTED, ACTIVE, FAULT-MUTED, UNKNOWN]
+    TxCondition:
+      type: string
+      enum: [TX_REQUEST, SYSTEM_READY, CONFIG_VALID, FPGA_READY, DAC_READY, CLOCKS_VALID, PA_READY, COOLING_OK, RF_PATH_VALID, WATCHDOG_OK, INTERLOCK_OK, NO_LATCHED_FAULT]
+    CommitGuard:
+      type: string
+      enum: [VALIDATED_AND_PREPARED, NOT_EXPIRED, SAME_BOOT, BASE_GENERATION, TARGET_GENERATION, SAME_DIGEST, MUTE_CONFIRMED, DISARMED, HARDWARE_COMPATIBLE, NO_LATCHED_FAULT]
+    Settings:
+      type: object
+      description: "A flat object of 1 to 64 numbers, texts (up to 256 characters) and booleans. Keys are lower case letters, digits, dots and underscores. Which radio parameters exist is not defined yet, so the server does not interpret them."
+      minProperties: 1
+      maxProperties: 64
+      additionalProperties:
+        type: [string, number, boolean]
+    SimulatorFault:
+      type: string
+      enum: [link_lost, sensor_fault, critical_fault, partial_commit, readback_mismatch, mute_lost, armed, incompatible_hardware, unknown_hardware]
+    CreateTransactionParameters:
+      type: object
+      description: "The parameters of config.create."
+      required: [txn_id, base_generation, settings]
+      properties:
+        txn_id:
+          type: string
+          description: "1 to 64 letters, digits, dots, hyphens or underscores."
+        base_generation:
+          type: integer
+          minimum: 0
+        settings:
+          $ref: "#/components/schemas/Settings"
+    ClearFaultParameters:
+      type: object
+      description: "The parameters of fault.clear; alarm_id is also the target of the command."
+      required: [alarm_id]
+      properties:
+        alarm_id:
+          type: string
+    SimulatorFaultParameters:
+      type: object
+      description: "The parameters of sim.fault."
+      required: [fault, active]
+      properties:
+        fault:
+          $ref: "#/components/schemas/SimulatorFault"
+        active:
+          type: boolean
+    Me:
+      type: object
+      required: [actor, role, permissions]
+      properties:
+        actor:
+          type: string
+        role:
+          $ref: "#/components/schemas/Role"
+        permissions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Action"
+    SystemView:
+      type: object
+      required: [health, transmitter, config_generation, simulated]
+      properties:
+        health:
+          $ref: "#/components/schemas/Health"
+        transmitter:
+          $ref: "#/components/schemas/TransmitterView"
+        config_generation:
+          type: integer
+          minimum: 0
+        simulated:
+          type: boolean
+          const: true
+    Capabilities:
+      type: object
+      required: [simulated, evidence, transmit, simulator_control]
+      properties:
+        simulated:
+          type: boolean
+          const: true
+        evidence:
+          type: string
+          const: simulator
+        transmit:
+          type: string
+          const: never
+        simulator_control:
+          type: boolean
+    TransmitterView:
+      type: object
+      required: [state, rf_condition, transmit, blockers]
+      properties:
+        state:
+          $ref: "#/components/schemas/TransmitterState"
+        rf_condition:
+          $ref: "#/components/schemas/RfCondition"
+        transmit:
+          type: string
+          const: inhibited
+        blockers:
+          type: array
+          description: "The readiness conditions that are false, stale or missing. Only an empty list would permit, as far as software can tell; the hardware interlock has its own say."
+          items:
+            $ref: "#/components/schemas/TxCondition"
+    TelemetryList:
+      type: object
+      required: [readings]
+      properties:
+        readings:
+          type: array
+          items:
+            $ref: "../schemas/telemetry.schema.json"
+    AlarmList:
+      type: object
+      required: [alarms]
+      properties:
+        alarms:
+          type: array
+          items:
+            $ref: "../schemas/alarm.schema.json"
+    EventsAfter:
+      type: object
+      required: [snapshot_required, events]
+      properties:
+        snapshot_required:
+          type: boolean
+        events:
+          type: array
+          items:
+            $ref: "../schemas/event.schema.json"
+    Configs:
+      type: object
+      required: [generation, settings]
+      properties:
+        generation:
+          type: integer
+          minimum: 0
+        settings:
+          type: object
+          description: "The settings read back after the last completed transaction."
+    ValidationLine:
+      type: object
+      required: [rule, result]
+      properties:
+        rule:
+          type: string
+        result:
+          type: string
+          enum: [PASS, WARNING, BLOCK, NOT_APPLICABLE, NOT_EVALUATED]
+    TransactionView:
+      description: "The configuration transaction of SYNWAVE-CORE plus its validation report."
+      allOf:
+        - $ref: "../schemas/config-transaction.schema.json"
+        - type: object
+          required: [report]
+          properties:
+            report:
+              type: array
+              items:
+                $ref: "#/components/schemas/ValidationLine"
+    Operation:
+      type: object
+      required: [http_status, response]
+      properties:
+        http_status:
+          type: integer
+        response:
+          type: object
+          description: "The body that answered the command."
+    AuditEntry:
+      type: object
+      required: [timestamp_utc, actor, role, action, target, outcome]
+      properties:
+        timestamp_utc:
+          type: string
+          format: date-time
+        actor:
+          type: string
+        role:
+          type: string
+        action:
+          type: string
+        target:
+          type: string
+        outcome:
+          type: string
+          description: "ACCEPTED, or the error code that refused it."
+        reason:
+          type: string
+    AuditList:
+      type: object
+      required: [entries]
+      properties:
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/AuditEntry"
+    CommandOutcome:
+      type: object
+      required: [command]
+      properties:
+        command:
+          $ref: "../schemas/command-result.schema.json"
+    TransactionAnswer:
+      description: "The answer to a command that returns a configuration transaction."
+      allOf:
+        - $ref: "#/components/schemas/Envelope"
+        - type: object
+          properties:
+            data:
+              allOf:
+                - $ref: "#/components/schemas/CommandOutcome"
+                - type: object
+                  properties:
+                    resource:
+                      $ref: "#/components/schemas/TransactionView"
+    AlarmAnswer:
+      description: "The answer to a command that returns an alarm."
+      allOf:
+        - $ref: "#/components/schemas/Envelope"
+        - type: object
+          properties:
+            data:
+              allOf:
+                - $ref: "#/components/schemas/CommandOutcome"
+                - type: object
+                  properties:
+                    resource:
+                      $ref: "../schemas/alarm.schema.json"
+    TransmitterAnswer:
+      description: "The answer to a request to mute."
+      allOf:
+        - $ref: "#/components/schemas/Envelope"
+        - type: object
+          properties:
+            data:
+              allOf:
+                - $ref: "#/components/schemas/CommandOutcome"
+                - type: object
+                  properties:
+                    resource:
+                      $ref: "#/components/schemas/TransmitterView"
+    SimulatorAnswer:
+      description: "The answer to a simulator fault command."
+      allOf:
+        - $ref: "#/components/schemas/Envelope"
+        - type: object
+          properties:
+            data:
+              allOf:
+                - $ref: "#/components/schemas/CommandOutcome"
+                - type: object
+                  properties:
+                    resource:
+                      type: object
+                      required: [faults]
+                      properties:
+                        faults:
+                          type: array
+                          items:
+                            $ref: "#/components/schemas/SimulatorFault"
