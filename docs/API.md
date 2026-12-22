@@ -33,6 +33,8 @@ node -e "const c=require('node:crypto');const t=c.randomBytes(32).toString('base
 Requests carry it as `Authorization: Bearer <token>`. The file is read at start. After `SYNWAVE_AUTH_FAILURES_PER_MINUTE` wrong tokens an address is held back for a
 minute, except for a request to mute that brings a good token.
 
+Behind a TLS proxy of this computer every client has the address of the proxy. With `SYNWAVE_TRUST_PROXY=1` the server counts by the one address in `X-Forwarded-For`, only on connections from this computer; the proxy must set that header itself and drop the one a client sends.
+
 ## Roles
 
 Each action has its own list; no role inherits from another. The key `permissions` of the security file replaces the list of an action.

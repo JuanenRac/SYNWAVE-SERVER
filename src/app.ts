@@ -44,7 +44,7 @@ export function createSynwaveServer(
       url: request.originalUrl,
       authorization: request.headers.authorization,
       body: request.body as unknown,
-      address: request.socket.remoteAddress ?? "",
+      address: api.clientAddress(request),
     });
     response.status(answer.status).set("Cache-Control", "no-store").json(answer.body);
   });
@@ -69,7 +69,7 @@ function attachSockets(server: Server, api: Api): WebSocketServer {
     verifyClient: ({ origin }: { origin: string | undefined }) => !origin || api.system.config.allowedOrigins.includes(origin),
   });
   sockets.on("connection", (socket, request) => {
-    const address = request.socket.remoteAddress ?? "";
+    const address = api.clientAddress(request);
     const send = (message: unknown) => {
       if (socket.readyState !== WebSocket.OPEN) return;
       if (socket.bufferedAmount > BUFFER_MAX) socket.terminate();

@@ -7,6 +7,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import type { IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -173,4 +174,16 @@ test("a backup restores on another machine and only when it is safe", async () =
     first.close();
     second.close();
   }
+});
+
+test("the address a proxy sends is believed only when switched on and from this computer", () => {
+  const request = (peer: string, header?: string) =>
+    ({ socket: { remoteAddress: peer }, headers: header === undefined ? {} : { "x-forwarded-for": header } }) as unknown as IncomingMessage;
+  const off = build().api;
+  const on = build({ SYNWAVE_TRUST_PROXY: "1" }).api;
+  assert.equal(off.clientAddress(request("127.0.0.1", "10.0.0.7")), "127.0.0.1");
+  assert.equal(on.clientAddress(request("127.0.0.1", "10.0.0.7")), "10.0.0.7");
+  assert.equal(on.clientAddress(request("::ffff:127.0.0.1", "fe80::1")), "fe80::1");
+  assert.equal(on.clientAddress(request("10.0.0.9", "10.0.0.7")), "10.0.0.9");
+  for (const wrong of [undefined, "10.0.0.7, 10.0.0.8", "not an address"]) assert.equal(on.clientAddress(request("127.0.0.1", wrong)), "127.0.0.1");
 });

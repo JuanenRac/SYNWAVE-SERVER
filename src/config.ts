@@ -46,6 +46,8 @@ export interface Config {
   commandMaxAgeMs: number;
   /** Failed authentications from one address, per minute, before it is held back. */
   authFailuresPerMinute: number;
+  /** A proxy of this computer says in X-Forwarded-For who the client is. */
+  trustProxy: boolean;
   /** Web origins that may open the WebSocket; none by default. */
   allowedOrigins: string[];
   /** Updating the programs; every way is off unless switched on. */
@@ -122,6 +124,7 @@ export function loadConfig(env: Env = process.env): Config {
     transactionLimits: limitsFrom(env.SYNWAVE_TXN_LIMITS_FILE ?? ""),
     commandMaxAgeMs: integer(env, "SYNWAVE_COMMAND_MAX_AGE_MS", 60_000, 1000, 600_000),
     authFailuresPerMinute: integer(env, "SYNWAVE_AUTH_FAILURES_PER_MINUTE", 10, 1, 1000),
+    trustProxy: flag(env, "SYNWAVE_TRUST_PROXY"),
     allowedOrigins: (env.SYNWAVE_ALLOWED_ORIGINS ?? "").split(",").map((origin) => origin.trim()).filter(Boolean),
     update: {
       upload: flag(env, "SYNWAVE_UPDATE_UPLOAD"),

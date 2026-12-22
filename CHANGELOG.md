@@ -6,6 +6,7 @@ All notable changes to this project are documented here.
 
 ### Added
 
+- `SYNWAVE_TRUST_PROXY` (off by default): behind a proxy of this computer, failed attempts are counted by the client address it sends.
 - The configuration in force, the alarms (latched faults included), the audit and the last request to mute outlive a restart when `SYNWAVE_DATA_DIR` is set. An unreadable state is kept aside and raises `STATE_NOT_RESTORED`; a failing disk raises `STATE_NOT_SAVED`.
 - Encrypted backup and restore for an administrator (`/api/admin/backup`), restoring only with the mute confirmed and the transmitter disarmed.
 - Users with a password and a role, managed by an administrator (`/api/admin/users`), with sessions (`/api/auth`) and optional one-time codes, off until each user switches them on. Passwords are stored as scrypt hashes and code secrets encrypted.

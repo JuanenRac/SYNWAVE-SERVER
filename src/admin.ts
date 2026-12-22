@@ -50,7 +50,7 @@ export function adminRoutes(api: Api): Router {
   const route = (method: "get" | "post", path: string, action: string, who: "anyone" | "user" | "administrator",
     run: (call: Call) => unknown, parser = small) => {
     router[method](path, (request: Request, response: Response) => void send(response, async () => {
-      const address = request.socket.remoteAddress ?? "";
+      const address = api.clientAddress(request);
       const identity = api.authenticate(address, request.headers.authorization);
       const token = (request.headers.authorization ?? "").slice("Bearer ".length);
       const param = String(request.params.name ?? "");
@@ -82,7 +82,7 @@ export function adminRoutes(api: Api): Router {
     // The name is written to the audit only when it has the shape of one.
     const name = typeof fields.user === "string" && /^[a-z0-9][a-z0-9._-]{0,31}$/.test(fields.user) ? fields.user : "?";
     try {
-      const session = await accounts.login(request.socket.remoteAddress ?? "", fields.user, fields.password, fields.code);
+      const session = await accounts.login(api.clientAddress(request), fields.user, fields.password, fields.code);
       record(session.identity, "auth.login", "account", "ACCEPTED");
       return { token: session.token, expires_at: session.expiresAt, actor: session.identity.actor, role: session.identity.role };
     } catch (thrown) {
