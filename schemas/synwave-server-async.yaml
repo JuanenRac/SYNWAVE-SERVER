@@ -325,3 +325,16 @@ components:
           type: array
           items:
             type: string
+        mute_request:
+          type: object
+          required: [status, requested_at, deadline]
+          properties:
+            status:
+              type: string
+              enum: [REQUESTED, CONFIRMED, UNCONFIRMED]
+            requested_at:
+              type: string
+              format: date-time
+            deadline:
+              type: string
+              format: date-time

@@ -105,6 +105,18 @@ The answer holds `data.command` (`command_id`, `operation_id`, `outcome`: `ACCEP
 Sending the same `command_id` again returns the same answer and does nothing; the same identifier with other content is a conflict. A command whose time differs
 from the server's by more than `SYNWAVE_COMMAND_MAX_AGE_MS` is refused, except a request to mute.
 
+## Request to mute
+
+`POST /api/v1/rf/inhibit` answers **202**: the request was taken, the RF is not yet known to be silent. The transmitter (in this answer and in `GET /api/v1/transmitter`) then carries `mute_request` with `status`, `requested_at` and `deadline`:
+
+| `status` | Meaning |
+|---|---|
+| `REQUESTED` | Waiting for a mute reading |
+| `CONFIRMED` | A mute reading taken after the request says it is silent |
+| `UNCONFIRMED` | No such reading before the deadline (`SYNWAVE_MUTE_CONFIRM_MS`), or the reading was lost afterwards |
+
+A client shows the RF as silenced only on `CONFIRMED`. `UNCONFIRMED` raises the latched `CRITICAL` alarm `RF_MUTE_UNCONFIRMED`, closed like any latched alarm once the reading says silent. The server has no link to SYNWAVE-CONTROL yet: it sends nothing to a transmitter, it only watches the simulated mute reading.
+
 ## Answers and error codes
 
 Every answer of `/api/v1` has `request_id`, `timestamp_utc`, `system_boot_id`, `config_generation`, `status` and `data` or `error`

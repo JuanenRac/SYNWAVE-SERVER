@@ -64,11 +64,25 @@ interface Record_ {
   report: { rule: string; result: RuleResult }[];
 }
 
+export type MuteStatus = "REQUESTED" | "CONFIRMED" | "UNCONFIRMED";
+
+/** A request to mute and what has been read since. */
+interface MuteRequest {
+  status: MuteStatus;
+  requestedAt: string;
+  deadline: string;
+  expiresAt: number;
+  /** Only a reading taken after this one can confirm the request. */
+  afterReading: number;
+}
+
 /** Why the alarm of each code is still there; an alarm is closed only when this turns false. */
 const CONDITIONS: Record<string, { severity: Severity; latched: boolean; holds: (system: System) => boolean }> = {
   SIM_SENSOR_FAULT: { severity: "WARNING", latched: false, holds: (s) => s.simulator.faults.has("sensor_fault") },
   TELEMETRY_STALE: { severity: "ERROR", latched: false, holds: (s) => s.simulator.health() === "UNKNOWN" },
   SIM_CRITICAL_FAULT: { severity: "CRITICAL", latched: true, holds: (s) => s.simulator.faults.has("critical_fault") },
+  // A mute was asked for and no reading says that it happened.
+  RF_MUTE_UNCONFIRMED: { severity: "CRITICAL", latched: true, holds: (s) => s.muteRequest?.status === "UNCONFIRMED" },
   // What the commit left behind cannot be observed any better later: an authorised person closes it.
   CONFIG_ROLLBACK_REQUIRED: { severity: "ERROR", latched: true, holds: () => false },
 };
@@ -87,6 +101,7 @@ export class System {
   generation = 0;
   settings: Settings = {};
   transmitter: TransmitterState = "STOPPED";
+  muteRequest: MuteRequest | null = null;
   readonly alarms = new Map<string, Alarm>();
   readonly events: Event[] = [];
   readonly audit: AuditEntry[] = [];
@@ -148,6 +163,7 @@ export class System {
   tick(): void {
     this.simulator.sample();
     if (this.simulator.health() === "UNKNOWN") this.interrupt();
+    this.watchMute();
     for (const [code, condition] of Object.entries(CONDITIONS)) {
       if (condition.holds(this)) this.raise(code);
       else if (!condition.latched) this.close(code);
@@ -225,7 +241,16 @@ export class System {
 
   transmitterView() {
     const mute = this.simulator.muteConfirmed();
+    const request = this.muteRequest;
     return {
+      ...(request === null ? {} : {
+        mute_request: {
+          // A confirmation is not repeated once the reading that gave it is gone.
+          status: request.status === "CONFIRMED" && mute !== true ? "UNCONFIRMED" as const : request.status,
+          requested_at: request.requestedAt,
+          deadline: request.deadline,
+        },
+      }),
       state: this.transmitter,
       rf_condition: rfCondition(this.transmitter, mute),
       transmit: "inhibited",
@@ -377,10 +402,46 @@ export class System {
     return restored;
   }
 
-  /** A request to mute. It is never refused for the state of the server; the mute reading stays the physical one. */
+  /**
+   * A request to mute. It is never refused for the state of the server, and it is only a request: it stays REQUESTED
+   * until a later mute reading confirms it (see watchMute). The server has no link to the transmitter controller yet,
+   * so nothing is sent to it. A repeat while one is pending keeps the first deadline.
+   */
   inhibit() {
     this.emit("STOP_REQUESTED", "INFO");
+    if (this.muteRequest?.status !== "REQUESTED") {
+      const now = this.clock.wall().getTime();
+      this.muteRequest = {
+        status: "REQUESTED",
+        requestedAt: new Date(now).toISOString(),
+        deadline: new Date(now + this.config.muteConfirmMs).toISOString(),
+        expiresAt: this.clock.mono() + this.config.muteConfirmMs,
+        afterReading: this.simulator.readingNumber(),
+      };
+    }
     return this.transmitterView();
+  }
+
+  /** CONFIRMED only from a fresh mute reading taken after the request; UNCONFIRMED when the deadline passes or it is lost. */
+  private watchMute(): void {
+    const request = this.muteRequest;
+    if (request === null) return;
+    const muted = this.simulator.muteConfirmed();
+    const read = muted === true && this.simulator.readingNumber() > request.afterReading;
+    let next: MuteStatus = request.status;
+    if (request.status === "REQUESTED") {
+      if (this.clock.mono() >= request.expiresAt) next = "UNCONFIRMED";
+      else if (read) next = "CONFIRMED";
+    } else if (request.status === "UNCONFIRMED") {
+      // A late confirmation is shown, but the alarm stays until an authorised person closes it.
+      if (read) next = "CONFIRMED";
+    } else if (muted !== true) {
+      next = "UNCONFIRMED";
+    }
+    if (next === request.status) return;
+    request.status = next;
+    if (next === "CONFIRMED") this.emit("MUTE_CONFIRMED", "INFO");
+    else this.emit("MUTE_UNCONFIRMED", "ERROR");
   }
 
   setFault(fault: Fault, active: boolean): void {

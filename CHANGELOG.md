@@ -26,13 +26,14 @@ All notable changes to this project are documented here.
 
 ### Fixed
 
+- A request to mute is no longer presented as done. `POST /api/v1/rf/inhibit` answers 202 and the transmitter carries `mute_request`: `REQUESTED` until a mute reading taken afterwards makes it `CONFIRMED`; with none before the deadline (`SYNWAVE_MUTE_CONFIRM_MS`), or with the reading lost later, it is `UNCONFIRMED` and the latched critical alarm `RF_MUTE_UNCONFIRMED` is raised. New events `MUTE_CONFIRMED` and `MUTE_UNCONFIRMED`. The copies of the contracts of SYNWAVE-CORE follow. Simulated subsystem only; nothing is sent to a transmitter yet.
 - Whole-number settings read from the environment now take plain decimal digits only (1 to 15, a range check after): `0x1F90`, `1e4`, a sign, spaces and digits of other scripts are refused instead of being read as numbers by `Number()`. Test in `tests/security-config-edges.test.ts`.
 
 ### Known limitations
 
 - Everything is in memory: a restart forgets the configuration, the latched faults and the audit.
 - The freshness limit is a value for the simulator. Nothing has run on SYNWAVE hardware.
-- `POST /api/v1/rf/inhibit` only asks for the stop: it records a `STOP_REQUESTED` event and answers `ACCEPTED` with the current readings. It does not act on the subsystem, wait for it or confirm that the RF is silent; read the mute state of the transmitter for that.
+- The server has no link to SYNWAVE-CONTROL: a request to mute sends nothing to a transmitter, it only watches the simulated mute reading.
 
 ### Fixed
 

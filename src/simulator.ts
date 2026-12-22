@@ -56,6 +56,11 @@ export class Simulator {
     this.sequence += 1;
   }
 
+  /** How many readings have been taken; a later number is a newer reading. */
+  readingNumber(): number {
+    return this.sequence;
+  }
+
   ageMs(): number | null {
     return this.sampledAt === null ? null : Math.max(0, Math.round(this.clock.mono() - this.sampledAt));
   }
