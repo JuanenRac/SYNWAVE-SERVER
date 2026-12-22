@@ -62,7 +62,8 @@ These routes are not part of `/api/v1` nor of the radio contract of SYNWAVE-CORE
 | `GET /api/auth/account` | signed in | |
 | `POST /api/auth/password` | the user | `current`, `password` |
 | `POST /api/auth/two-factor/start` | the user | `password`; answers the secret, once |
-| `POST /api/auth/two-factor/confirm` | the user | `code` |
+| `POST /api/auth/two-factor/confirm` | the user | `code`; answers `recovery_codes`, once |
+| `POST /api/auth/two-factor/recovery` | the user | `password`; answers new `recovery_codes`, once, and the old ones stop working |
 | `POST /api/auth/two-factor/off` | the user | `password` |
 | `GET /api/admin/users` | administrator | |
 | `POST /api/admin/users` | administrator | `name`, `role`, `password` |
@@ -70,6 +71,10 @@ These routes are not part of `/api/v1` nor of the radio contract of SYNWAVE-CORE
 | `POST /api/admin/users/{name}/delete` | administrator | `confirm` |
 | `POST /api/admin/backup` | administrator | `passphrase` (12 characters or more); answers the backup |
 | `POST /api/admin/backup/restore` | administrator | `passphrase`, `backup`, `confirm` |
+
+### Recovery codes
+
+Switching the one-time codes on answers ten recovery codes (`XXXX-XXXX-XXXX-XXXX`). Each one signs in once, sent as `code` to `POST /api/auth/login`, when the authenticator application is lost; capitals, spaces and hyphens do not matter. The server keeps only their SHA-256 digests. A wrong one counts against the same limit of attempts as a wrong password. The answer to a login made with one, and `GET /api/auth/account`, say how many are left (`recovery_codes_left`). Using one and making new ones are written to the audit. Switching the codes off, or an administrator resetting them, removes them. A backup carries the digests, so a restore brings back the codes that were good when it was made, the used ones included: make new codes after a restore. A user who had the one-time codes on before there were recovery codes has none until they make them.
 
 ## Persistence and backups
 
