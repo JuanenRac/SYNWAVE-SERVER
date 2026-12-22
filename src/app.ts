@@ -9,6 +9,8 @@ import { WebSocket, WebSocketServer } from "ws";
 import { adminRoutes } from "./admin.ts";
 import { Api } from "./api.ts";
 import { loadConfig } from "./config.ts";
+import { LogBook } from "./logbook.ts";
+import { maintenanceRoutes, type Maintenance } from "./maintenance.ts";
 import { isObject } from "./schema.ts";
 import { authorise, emptySecurity } from "./security.ts";
 import { status, VERSION } from "./status.ts";
@@ -25,6 +27,7 @@ const AUTH_TIMEOUT_MS = 10_000;
 /** Without an API of its own there are no users: only health, information and the status channel answer. */
 export function createSynwaveServer(
   api = new Api(new System(loadConfig({})), emptySecurity()), updates = new UpdateManager(api.system.config.update),
+  maintenance: Maintenance = { log: new LogBook() },
 ): Server {
   const app = express();
   app.disable("x-powered-by");
@@ -36,6 +39,7 @@ export function createSynwaveServer(
   });
   // Before the JSON reader: these routes read their own bodies.
   app.use("/api/admin/update", updateRoutes(api, updates));
+  app.use("/api/admin/system", maintenanceRoutes(api, maintenance));
   app.use("/api", adminRoutes(api));
   app.use(express.json({ limit: "16kb" }));
   app.use((request: Request, response: Response) => {
