@@ -201,6 +201,19 @@ A release on GitHub carries `synwave-<component>-<version>.tgz`, `.sha256` and `
 
 The server only receives and checks. The installation is done by the update agent (`dist/update-agent.mjs`), started by systemd when the request file appears, with its own settings in a file only root can write: `SYNWAVE_AGENT_ENABLED=1`, `SYNWAVE_UPDATE_PUBLIC_KEY`, and optionally `SYNWAVE_AGENT_ALLOW_DOWNGRADE=1`, `SYNWAVE_UPDATE_PREFIX` (default `/opt/synwave`), `SYNWAVE_UPDATE_DIR`, `SYNWAVE_UPDATE_STATE_DIR` and `SYNWAVE_AGENT_HEALTH_URL`. It installs into `<prefix>/releases` and switches the link `<prefix>/<component>`; the previous version is kept.
 
+## The server program
+
+For an administrator only, apart from `/api/v1`. Nothing here touches the transmitter.
+
+| Route | Content |
+|---|---|
+| `GET /api/admin/system` | Version, health, alarm counts, Node, platform, uptime, memory, load, data folder and disk, broker, whether a restart is offered |
+| `GET /api/admin/system/logs` | The last 500 lines of the console of the server, kept in memory since its start, with secrets removed |
+| `GET /api/admin/system/diagnostics` | One document to hand over when there is a problem: the above, the switches, alarms, events, audit and log. No path, broker address, key, token or password; people by role, settings by name only. Written to the audit |
+| `POST /api/admin/system/restart` | `{"confirm": true}`: the process ends with status 75 and the service manager starts it again. Off unless `SYNWAVE_RESTART_ENABLED=1`. Written to the audit |
+
+A refused restart carries `details.reason`: `restart_disabled`, `restart_unavailable` or `confirmation_missing`.
+
 ## WebSocket `/ws`
 
 On connection the server sends its status. To receive more, the first message has to be `{"type": "auth", "token": "<token>"}` within ten seconds;
