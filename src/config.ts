@@ -43,6 +43,10 @@ type Env = Record<string, string | undefined>;
 
 function integer(env: Env, name: string, fallback: number, min: number, max: number): number {
   const raw = env[name];
+  // Plain decimal digits only: `Number()` would also take 0x1F90, 1e4, signs, spaces and a blank as 0.
+  if (raw !== undefined && raw !== "" && !/^[0-9]{1,15}$/.test(raw)) {
+    throw new Error(`${name} must be a whole number from ${min} to ${max}`);
+  }
   const value = raw === undefined || raw === "" ? fallback : Number(raw);
   if (!Number.isInteger(value) || value < min || value > max) {
     throw new Error(`${name} must be a whole number from ${min} to ${max}`);

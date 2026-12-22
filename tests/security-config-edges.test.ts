@@ -228,3 +228,18 @@ test("the schema checker reads dates and required fields strictly", () => {
   assert.throws(() => schemaErrors(1, { type: "number", pattern: "x" }), /unsupported keywords: pattern/);
   assert.throws(() => schemaErrors("x", { type: "string", format: "uri" }), /unsupported format/);
 });
+
+test("whole-number settings are plain decimal digits: no hexadecimal, exponent, sign, spaces or other scripts", () => {
+  const names = [
+    "SYNWAVE_PORT", "SYNWAVE_SAMPLE_PERIOD_MS", "SYNWAVE_FRESHNESS_MS", "SYNWAVE_TXN_TTL_MS", "SYNWAVE_TXN_MAX_SETTINGS",
+    "SYNWAVE_TXN_MAX_OPEN", "SYNWAVE_COMMAND_MAX_AGE_MS", "SYNWAVE_AUTH_FAILURES_PER_MINUTE",
+  ];
+  for (const name of names) {
+    for (const bad of ["0x1F90", "0b101", "0o17", "1e4", "1E3", "+1000", " 1000", "1000 ", "\t1000", "1000\n", " ", "1_000", "1,000", "1000.", "１０００", "٣٠٠٠"]) {
+      assert.throws(() => loadConfig({ [name]: bad }), new RegExp(name), `${name}=${JSON.stringify(bad)}`);
+    }
+  }
+  assert.equal(loadConfig({ SYNWAVE_PORT: "8470" }).port, 8470);
+  assert.equal(loadConfig({ SYNWAVE_PORT: "08470" }).port, 8470);
+  assert.throws(() => loadConfig({ SYNWAVE_PORT: "9".repeat(400) }), /SYNWAVE_PORT/);
+});
