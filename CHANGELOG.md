@@ -20,11 +20,16 @@ All notable changes to this project are documented here.
 - Optional revert of a failed commit (`SYNWAVE_TXN_AUTO_REVERT`, off by default): the settings in force before are put back and read back, a `CONFIG_REVERTED` event says whether it worked, and the `CONFIG_ROLLBACK_REQUIRED` alarm is raised only when the old settings cannot be read back. The transaction itself stays `ROLLBACK_REQUIRED`. Tests in `tests/transactions.test.ts` run on the simulator without a network.
 - `tests/failures.test.ts`: limits of every field (identifiers, settings, base generation, ages of a command), hostile bodies and keys, the error and status of each kind of refusal, strict reading of paths and of the events query, and simple concurrency over the network (the same command sent at once happens once). No production code changed.
 - `tests/transaction-gaps.test.ts`: the edges of the limits of a transaction (largest set, one more, open transactions that free a place), values that are not finite as they arrive on the wire, all or nothing on every way to fail (abort, expiry, rejection, blocked commit, readback mismatch), the generation after a completed one, and the trail in the events and in the audit. Simulator only; no production code changed.
+- `tests/security-config-edges.test.ts`: the edges of the security file (lists and objects that are not, actors, digests of 63 and 65 characters, upper case, a line break, permissions that never change the defaults), of the bearer token (1 to 512 characters, spaces, tabs, a line break), of the settings read from the environment (each minimum and maximum, one outside, a fraction, not finite, a switch that is not 0 or 1, hosts, web origins), of the limits file (a final line break, a byte order mark, empty) and of the schema checker (numbers that are not finite, booleans, things that are not objects, dates). No production code changed.
 
 ### Known limits
 
 - Everything is in memory: a restart forgets the configuration, the latched faults and the audit.
 - The freshness limit is a value for the simulator. Nothing has run on SYNWAVE hardware.
+
+### Fixed
+
+- The limits file is read strictly in each rule: a field the rule does not know (for example `mn` for `min`) is now an error that stops the start, instead of being ignored and leaving the limit out. A rule or a setting called `__proto__` is kept as an ordinary name, a setting called like a property of every object no longer finds a rule by inheritance, and a number that is not finite (not a number, plus or minus infinity) is reported as `not a finite number` instead of passing a range. Tests in `tests/limits-strict.test.ts`.
 
 ### Changed
 
