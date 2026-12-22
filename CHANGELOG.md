@@ -28,10 +28,11 @@ All notable changes to this project are documented here.
 
 - Whole-number settings read from the environment now take plain decimal digits only (1 to 15, a range check after): `0x1F90`, `1e4`, a sign, spaces and digits of other scripts are refused instead of being read as numbers by `Number()`. Test in `tests/security-config-edges.test.ts`.
 
-### Known limits
+### Known limitations
 
 - Everything is in memory: a restart forgets the configuration, the latched faults and the audit.
 - The freshness limit is a value for the simulator. Nothing has run on SYNWAVE hardware.
+- `POST /api/v1/rf/inhibit` only asks for the stop: it records a `STOP_REQUESTED` event and answers `ACCEPTED` with the current readings. It does not act on the subsystem, wait for it or confirm that the RF is silent; read the mute state of the transmitter for that.
 
 ### Fixed
 
