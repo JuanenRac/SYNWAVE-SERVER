@@ -6,6 +6,7 @@ All notable changes to this project are documented here.
 
 ### Added
 
+- Manual package build (`package-build.yml`, started by hand): a package of the built server, with `SHA256SUMS` and a build-provenance attestation. The files are not signed and no release is published by it.
 - First server on the contracts of SYNWAVE-CORE, over a simulated subsystem: state, telemetry with quality and freshness, alarms that acknowledging does not clear, events with a sequence, audit and a configuration transaction with idempotency, commit guards and readback. It never arms and no route leads to transmission.
 - Roles viewer, operator, engineer, service and administrator with explicit lists of actions, tokens from a file outside the repository stored as digests, and nobody allowed in without it.
 - Draft API, its own error catalogue, WebSocket messages and MQTT topics, described in `docs/API.md`.
