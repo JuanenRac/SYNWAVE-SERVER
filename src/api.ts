@@ -161,7 +161,12 @@ export class Api {
     return { status: API_ERRORS[code].http, body: this.envelope(undefined, error) };
   }
 
-  private refusal(thrown: unknown, data?: unknown): Response {
+  /** An answer with the envelope of the API, for routes served apart from this class. */
+  reply(data: unknown): Response {
+    return { status: 200, body: this.envelope(data) };
+  }
+
+  refusal(thrown: unknown, data?: unknown): Response {
     if (!(thrown instanceof ApiError)) console.error(thrown);
     const error = thrown instanceof ApiError ? thrown : new ApiError("INTERNAL_FAULT");
     return { status: API_ERRORS[error.code].http, body: this.envelope(data, error) };

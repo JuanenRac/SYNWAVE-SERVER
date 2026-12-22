@@ -12,6 +12,8 @@ import { isObject } from "./schema.ts";
 import { authorise, emptySecurity } from "./security.ts";
 import { status, VERSION } from "./status.ts";
 import { System } from "./system.ts";
+import { UpdateManager } from "./update/manager.ts";
+import { updateRoutes } from "./update/routes.ts";
 
 export { status, VERSION };
 
@@ -20,7 +22,9 @@ const BUFFER_MAX = 1_000_000;
 const AUTH_TIMEOUT_MS = 10_000;
 
 /** Without an API of its own there are no users: only health, information and the status channel answer. */
-export function createSynwaveServer(api = new Api(new System(loadConfig({})), emptySecurity())): Server {
+export function createSynwaveServer(
+  api = new Api(new System(loadConfig({})), emptySecurity()), updates = new UpdateManager(api.system.config.update),
+): Server {
   const app = express();
   app.disable("x-powered-by");
   app.get("/api/health", (_request, response) => {
@@ -29,6 +33,8 @@ export function createSynwaveServer(api = new Api(new System(loadConfig({})), em
   app.get("/api/info", (_request, response) => {
     response.json({ ecosystem: "SYNWAVE", name: "SYNWAVE-SERVER", version: VERSION });
   });
+  // Before the JSON reader: these routes read their own bodies.
+  app.use("/api/admin/update", updateRoutes(api, updates));
   app.use(express.json({ limit: "16kb" }));
   app.use((request: Request, response: Response) => {
     const answer = api.handle({
