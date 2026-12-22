@@ -267,6 +267,16 @@ export class Api {
     return list;
   }
 
+  /** The routes of /api/v1 as they are answered now, with `{id}` for a parameter; tests/openapi.test.ts compares them with the contract. */
+  routeTable(): { method: "GET" | "POST"; path: string; permission: Action; action?: string }[] {
+    return this.routes().map((route) => ({
+      method: route.method,
+      path: route.path.replaceAll(":id", "{id}"),
+      permission: route.permission,
+      ...("action" in route ? { action: route.action } : {}),
+    }));
+  }
+
   private match(method: string, path: string): { route: Query | Order; params: string[] } | null {
     const parts = path.split("/");
     for (const route of this.routes()) {

@@ -12,6 +12,8 @@ All notable changes to this project are documented here.
 - Copies of the schemas and conformance vectors of SYNWAVE-CORE in `schemas/`, with `tools/sync_contracts.py` and a test against editing them here.
 - Settings for the security file, simulator control, sampling, freshness, deadlines, failed authentications and web origins.
 - `GET /api/v1/me`: the user, the role and the permissions of the caller, with the lists of the security file applied.
+- A copy of the OpenAPI contract of SYNWAVE-CORE in `schemas/synwave-server.yaml`, kept by `tools/sync_contracts.py`, and `tests/openapi.test.ts`: it fails when a route of the server is not in the contract or the other way round, when a permission, a command action or an error code differs, when a refusal is not documented, and when any route could arm or transmit.
+- `Api.routeTable()` lists the routes as they are answered.
 
 ### Known limits
 
