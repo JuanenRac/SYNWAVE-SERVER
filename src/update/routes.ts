@@ -28,7 +28,7 @@ export function updateRoutes(api: Api, updates: UpdateManager): Router {
   const json = express.json({ limit: "4kb" });
 
   const administrator = (request: Request, action: string): Identity => {
-    const identity = api.authenticate(request.socket.remoteAddress ?? "", request.headers.authorization);
+    const identity = api.authenticate(api.clientAddress(request), request.headers.authorization);
     if (identity.role !== "administrator") {
       if (request.method === "POST") api.system.record({ actor: identity.actor, role: identity.role, action, target: "update", outcome: "PERMISSION_DENIED" });
       throw new ApiError("PERMISSION_DENIED");

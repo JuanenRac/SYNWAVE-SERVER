@@ -6,6 +6,7 @@
 import { createServer, type Server } from "node:http";
 import express, { type NextFunction, type Request, type Response } from "express";
 import { WebSocket, WebSocketServer } from "ws";
+import { adminRoutes } from "./admin.ts";
 import { Api } from "./api.ts";
 import { loadConfig } from "./config.ts";
 import { isObject } from "./schema.ts";
@@ -35,6 +36,7 @@ export function createSynwaveServer(
   });
   // Before the JSON reader: these routes read their own bodies.
   app.use("/api/admin/update", updateRoutes(api, updates));
+  app.use("/api", adminRoutes(api));
   app.use(express.json({ limit: "16kb" }));
   app.use((request: Request, response: Response) => {
     const answer = api.handle({
@@ -42,7 +44,7 @@ export function createSynwaveServer(
       url: request.originalUrl,
       authorization: request.headers.authorization,
       body: request.body as unknown,
-      address: request.socket.remoteAddress ?? "",
+      address: api.clientAddress(request),
     });
     response.status(answer.status).set("Cache-Control", "no-store").json(answer.body);
   });
@@ -67,13 +69,14 @@ function attachSockets(server: Server, api: Api): WebSocketServer {
     verifyClient: ({ origin }: { origin: string | undefined }) => !origin || api.system.config.allowedOrigins.includes(origin),
   });
   sockets.on("connection", (socket, request) => {
-    const address = request.socket.remoteAddress ?? "";
+    const address = api.clientAddress(request);
     const send = (message: unknown) => {
       if (socket.readyState !== WebSocket.OPEN) return;
       if (socket.bufferedAmount > BUFFER_MAX) socket.terminate();
       else socket.send(JSON.stringify(message));
     };
     let release: (() => void) | null = null;
+    let authorization = "";
     const timeout = setTimeout(() => socket.close(1008, "authentication expected"), AUTH_TIMEOUT_MS);
     socket.on("error", () => socket.terminate());
     socket.on("close", () => {
@@ -85,14 +88,24 @@ function attachSockets(server: Server, api: Api): WebSocketServer {
       try {
         const message = JSON.parse(data.toString()) as unknown;
         const token = isObject(message) && message.type === "auth" && typeof message.token === "string" ? message.token : "";
-        authorise(api.security, api.authenticate(address, `Bearer ${token}`), "read");
+        authorization = `Bearer ${token}`;
+        authorise(api.security, api.authenticate(address, authorization), "read");
       } catch {
         socket.close(1008, "authentication failed");
         return;
       }
       clearTimeout(timeout);
       const events = api.system.subscribe((event) => send({ type: "event", event }));
-      const ticks = api.system.onTick(() => send({ type: "telemetry", readings: api.system.simulator.telemetry() }));
+      const ticks = api.system.onTick(() => {
+        // A session that was closed, expired or revoked stops receiving.
+        try {
+          api.authenticate(address, authorization);
+        } catch {
+          socket.close(1008, "session ended");
+          return;
+        }
+        send({ type: "telemetry", readings: api.system.simulator.telemetry() });
+      });
       release = () => {
         events();
         ticks();

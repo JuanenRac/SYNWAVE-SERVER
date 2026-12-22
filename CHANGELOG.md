@@ -6,6 +6,10 @@ All notable changes to this project are documented here.
 
 ### Added
 
+- `SYNWAVE_TRUST_PROXY` (off by default): behind a proxy of this computer, failed attempts are counted by the client address it sends.
+- The configuration in force, the alarms (latched faults included), the audit and the last request to mute outlive a restart when `SYNWAVE_DATA_DIR` is set. An unreadable state is kept aside and raises `STATE_NOT_RESTORED`; a failing disk raises `STATE_NOT_SAVED`.
+- Encrypted backup and restore for an administrator (`/api/admin/backup`), restoring only with the mute confirmed and the transmitter disarmed.
+- Users with a password and a role, managed by an administrator (`/api/admin/users`), with sessions (`/api/auth`) and optional one-time codes, off until each user switches them on. Passwords are stored as scrypt hashes and code secrets encrypted.
 - Updates of the programs for an administrator, in two ways: from the newest release of the repository on GitHub (`SYNWAVE_UPDATE_GITHUB`) and from a package uploaded directly (`SYNWAVE_UPDATE_UPLOAD`). Both are off by default. Routes under `/api/admin/update`, described in `docs/API.md`; every order is in the audit.
 - Nothing is accepted without an Ed25519 signature that binds component, version and SHA-256, checked with a public key set on the machine (`SYNWAVE_UPDATE_PUBLIC_KEY`); no key is in the repository. The archive may hold plain files only.
 - Update agent (`dist/update-agent.mjs`): runs apart from the server, checks the package again, installs beside the version in place, restarts the service, asks whether it is well and puts the previous one back when it is not or when a run was cut. Off unless `SYNWAVE_AGENT_ENABLED=1`.
