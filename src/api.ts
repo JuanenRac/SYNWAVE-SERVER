@@ -211,8 +211,9 @@ export class Api {
       {
         method: "GET", path: "/api/v1/events", permission: "read",
         run: ({ query }) => {
-          const sequence = Number(query.get("sequence") ?? "");
-          return system.eventsAfter(query.get("boot_id"), query.get("sequence") && Number.isInteger(sequence) ? sequence : null);
+          // Plain ASCII decimal digits only (1 to 15, so always a safe integer): no sign, space, hex, exponent or other script.
+          const raw = query.get("sequence") ?? "";
+          return system.eventsAfter(query.get("boot_id"), /^[0-9]{1,15}$/.test(raw) ? Number(raw) : null);
         },
       },
       { method: "GET", path: "/api/v1/configs", permission: "read", run: () => ({ generation: system.generation, settings: system.settings }) },

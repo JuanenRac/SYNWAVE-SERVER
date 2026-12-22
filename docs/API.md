@@ -83,7 +83,7 @@ Each action has its own list; no role inherits from another. The key `permission
 
 A client uses it to name the `actor` of its commands and to offer only what the role may do. The server still checks every command.
 
-`GET /api/v1/events?boot_id=<boot>&sequence=<last seen>` gives the events after that one, or `snapshot_required` when the server cannot give all of them.
+`GET /api/v1/events?boot_id=<boot>&sequence=<last seen>` gives the events after that one (the sequence is 1 to 15 plain decimal digits), or `snapshot_required` when the server cannot give all of them.
 
 ## Commands
 
