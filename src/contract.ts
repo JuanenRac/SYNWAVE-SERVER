@@ -95,6 +95,17 @@ export function rfCondition(state: TransmitterState | null, muteFeedback: boolea
   return state === "FAULT_MUTED" ? "FAULT-MUTED" : "MUTED";
 }
 
+/**
+ * Whether a mute is confirmed by its three readings: the mute command held by the FPGA, the permit feedback of the inhibit
+ * circuit (true while it still permits RF) and the RF detector after the switch (true when it measures silence). True only
+ * when the three agree; false when a reading that exists contradicts the mute; null when one is missing and none does.
+ */
+export function muteConfirmation(commandMute: boolean | null, rfPermit: boolean | null, rfSilent: boolean | null): boolean | null {
+  const readings = [commandMute, rfPermit === null ? null : !rfPermit, rfSilent];
+  if (readings.includes(false)) return false;
+  return readings.every((reading) => reading === true) ? true : null;
+}
+
 export const TX_CONDITIONS = [
   "TX_REQUEST", "SYSTEM_READY", "CONFIG_VALID", "FPGA_READY", "DAC_READY", "CLOCKS_VALID", "PA_READY", "COOLING_OK", "RF_PATH_VALID",
   "WATCHDOG_OK", "INTERLOCK_OK", "NO_LATCHED_FAULT",

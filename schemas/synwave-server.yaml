@@ -662,15 +662,15 @@ paths:
       operationId: inhibitRf
       tags: [commands]
       summary: "Request to mute the RF output"
-      description: "The one command that is never refused for the state of the server: it is not held back by the age of the command, by a full server or by an address with many failed authentications (as long as the token is good). The mute feedback reported by the transmitter stays the physical one: the answer is a request, not a confirmation."
+      description: "The one command that is never refused for the state of the server: it is not held back by the age of the command, by a full server or by an address with many failed authentications (as long as the token is good). The mute feedback reported by the transmitter stays the physical one: the answer is a request, not a confirmation. It answers 202 with mute_request.status REQUESTED; only readings taken after the request turn it CONFIRMED, and only when the three of MuteFeedback agree. If they do not before the deadline it turns UNCONFIRMED and a latched CRITICAL alarm is raised: RF_MUTE_FEEDBACK_MISMATCH when a reading contradicts the mute, RF_MUTE_UNCONFIRMED when readings are missing or none is new. A client shows the RF as silenced only when the status is CONFIRMED."
       x-synwave-permission: inhibit
       x-synwave-action: rf.inhibit
       x-synwave-target: rf
       requestBody:
         $ref: "#/components/requestBodies/Command"
       responses:
-        "200":
-          description: "Requested; the resource is the transmitter."
+        "202":
+          description: "Requested, not yet confirmed; the resource is the transmitter."
           content:
             application/json:
               schema:
@@ -962,7 +962,7 @@ components:
         type: [string, number, boolean]
     SimulatorFault:
       type: string
-      enum: [link_lost, sensor_fault, critical_fault, partial_commit, readback_mismatch, mute_lost, armed, incompatible_hardware, unknown_hardware]
+      enum: [link_lost, sensor_fault, critical_fault, partial_commit, readback_mismatch, mute_lost, mute_command_lost, rf_permit_stuck, armed, incompatible_hardware, unknown_hardware]
     CreateTransactionParameters:
       type: object
       description: "The parameters of config.create."
@@ -1049,6 +1049,38 @@ components:
           description: "The readiness conditions that are false, stale or missing. Only an empty list would permit, as far as software can tell; the hardware interlock has its own say."
           items:
             $ref: "#/components/schemas/TxCondition"
+        mute_request:
+          $ref: "#/components/schemas/MuteRequest"
+        mute_feedback:
+          $ref: "#/components/schemas/MuteFeedback"
+    MuteFeedback:
+      type: object
+      description: "The three readings a mute is confirmed with; null is a missing or old reading. A mute is confirmed only with command_mute true, rf_permit false and rf_silent true."
+      required: [command_mute, rf_permit, rf_silent]
+      properties:
+        command_mute:
+          type: [boolean, "null"]
+          description: "The mute command as the FPGA holds it."
+        rf_permit:
+          type: [boolean, "null"]
+          description: "The permit feedback of the inhibit circuit (RF_PERMIT_FB): true while it still permits RF."
+        rf_silent:
+          type: [boolean, "null"]
+          description: "The RF detector after the switch (MUTE_FB): true when it measures silence."
+    MuteRequest:
+      type: object
+      description: "The last request to mute; absent when none has been made since the server started."
+      required: [status, requested_at, deadline]
+      properties:
+        status:
+          type: string
+          enum: [REQUESTED, CONFIRMED, UNCONFIRMED]
+        requested_at:
+          type: string
+          format: date-time
+        deadline:
+          type: string
+          format: date-time
     TelemetryList:
       type: object
       required: [readings]

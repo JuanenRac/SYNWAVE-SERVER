@@ -105,6 +105,26 @@ The answer holds `data.command` (`command_id`, `operation_id`, `outcome`: `ACCEP
 Sending the same `command_id` again returns the same answer and does nothing; the same identifier with other content is a conflict. A command whose time differs
 from the server's by more than `SYNWAVE_COMMAND_MAX_AGE_MS` is refused, except a request to mute.
 
+## Request to mute
+
+`POST /api/v1/rf/inhibit` answers **202**: the request was taken, the RF is not yet known to be silent. The transmitter (in this answer and in `GET /api/v1/transmitter`) then carries `mute_request` with `status`, `requested_at` and `deadline`:
+
+| `status` | Meaning |
+|---|---|
+| `REQUESTED` | Waiting for a mute reading |
+| `CONFIRMED` | The three readings of `mute_feedback`, taken after the request, agree that it is silent |
+| `UNCONFIRMED` | They did not agree before the deadline (`SYNWAVE_MUTE_CONFIRM_MS`), or the agreement was lost afterwards |
+
+The transmitter also carries `mute_feedback`, the three readings (`null`: missing or old):
+
+| Field | Reading | Agrees with a mute when |
+|---|---|---|
+| `command_mute` | Mute command held by the FPGA | `true` |
+| `rf_permit` | Permit feedback of the inhibit circuit (`RF_PERMIT_FB`) | `false` |
+| `rf_silent` | RF detector after the switch (`MUTE_FB`) | `true` |
+
+A client shows the RF as silenced only on `CONFIRMED`. `UNCONFIRMED` raises a latched `CRITICAL` alarm: `RF_MUTE_FEEDBACK_MISMATCH` when a reading contradicts the mute, `RF_MUTE_UNCONFIRMED` when readings are missing or none is new. Each is closed like any latched alarm, by an authorised person. Asking again while the request is pending or unconfirmed, or while one of these alarms is open, does not start a new one: the deadline does not move and the alarm cannot be closed by repeating the request. The server has no link to SYNWAVE-CONTROL yet: it sends nothing to a transmitter, it only watches the three simulated readings.
+
 ## Answers and error codes
 
 Every answer of `/api/v1` has `request_id`, `timestamp_utc`, `system_boot_id`, `config_generation`, `status` and `data` or `error`

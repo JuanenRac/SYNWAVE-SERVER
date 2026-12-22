@@ -131,7 +131,7 @@ test("an old command is refused and cannot be replayed once forgotten; a mute is
   bench.advance(10 * 60_000);
   bench.post("/api/v1/rf/inhibit", "operator", bench.command("operator", "rf.inhibit", "rf"));
   assert.equal(error(bench.post("/api/v1/config-transactions", "engineer", create)).code, "STALE_COMMAND");
-  assert.equal(bench.post("/api/v1/rf/inhibit", "operator", mute).status, 200);
+  assert.equal(bench.post("/api/v1/rf/inhibit", "operator", mute).status, 202);
 });
 
 test("a transaction completes only after a matching readback and never arms", () => {
@@ -300,9 +300,9 @@ test("repeated wrong tokens hold an address back, except to ask for a mute with 
   wrong();
   assert.equal(wrong().status, 429);
   assert.equal(bench.post("/api/v1/config-transactions", "engineer", {}, "a").status, 429);
-  assert.equal(bench.post("/api/v1/rf/inhibit", "operator", bench.command("operator", "rf.inhibit", "rf"), "a").status, 200);
+  assert.equal(bench.post("/api/v1/rf/inhibit", "operator", bench.command("operator", "rf.inhibit", "rf"), "a").status, 202);
   bench.advance(60_000);
-  assert.equal(bench.post("/api/v1/rf/inhibit", "operator", bench.command("operator", "rf.inhibit", "rf"), "a").status, 200);
+  assert.equal(bench.post("/api/v1/rf/inhibit", "operator", bench.command("operator", "rf.inhibit", "rf"), "a").status, 202);
   assert.equal(wrong().status, 401);
 });
 

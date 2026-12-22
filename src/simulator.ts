@@ -5,10 +5,11 @@
 // =============================================================================
 // A pretend subsystem, so that the server can be exercised without hardware.
 // Its values are made up: nothing here says how a real exciter behaves.
-import { healthAt, qualityAt, type Health, type Quality } from "./contract.ts";
+import { healthAt, muteConfirmation, qualityAt, type Health, type Quality } from "./contract.ts";
 
 export const FAULTS = [
-  "link_lost", "sensor_fault", "critical_fault", "partial_commit", "readback_mismatch", "mute_lost", "armed", "incompatible_hardware",
+  "link_lost", "sensor_fault", "critical_fault", "partial_commit", "readback_mismatch", "mute_lost", "mute_command_lost",
+  "rf_permit_stuck", "armed", "incompatible_hardware",
   "unknown_hardware",
 ] as const;
 export type Fault = (typeof FAULTS)[number];
@@ -56,6 +57,11 @@ export class Simulator {
     this.sequence += 1;
   }
 
+  /** How many readings have been taken; a later number is a newer reading. */
+  readingNumber(): number {
+    return this.sequence;
+  }
+
   ageMs(): number | null {
     return this.sampledAt === null ? null : Math.max(0, Math.round(this.clock.mono() - this.sampledAt));
   }
@@ -95,8 +101,19 @@ export class Simulator {
     return age === null || age > this.freshnessMs ? null : value;
   }
 
+  /** The three readings of a mute. The pretend subsystem rests muted; each fault turns one of them against it. */
+  muteReadings() {
+    return {
+      command_mute: this.fresh(!this.faults.has("mute_command_lost")),
+      rf_permit: this.fresh(this.faults.has("rf_permit_stuck")),
+      rf_silent: this.fresh(!this.faults.has("mute_lost")),
+    };
+  }
+
+  /** True only when the three readings agree on silence (see muteConfirmation). */
   muteConfirmed(): boolean | null {
-    return this.fresh(!this.faults.has("mute_lost"));
+    const { command_mute, rf_permit, rf_silent } = this.muteReadings();
+    return muteConfirmation(command_mute, rf_permit, rf_silent);
   }
 
   disarmed(): boolean | null {

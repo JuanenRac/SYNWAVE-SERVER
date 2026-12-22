@@ -222,5 +222,169 @@
       ],
       "ARCHIVED": []
     }
-  }
+  },
+  "mute_confirmation": [
+    {
+      "command_mute": true,
+      "rf_permit": true,
+      "rf_silent": true,
+      "confirmed": false
+    },
+    {
+      "command_mute": true,
+      "rf_permit": true,
+      "rf_silent": false,
+      "confirmed": false
+    },
+    {
+      "command_mute": true,
+      "rf_permit": true,
+      "rf_silent": null,
+      "confirmed": false
+    },
+    {
+      "command_mute": true,
+      "rf_permit": false,
+      "rf_silent": true,
+      "confirmed": true
+    },
+    {
+      "command_mute": true,
+      "rf_permit": false,
+      "rf_silent": false,
+      "confirmed": false
+    },
+    {
+      "command_mute": true,
+      "rf_permit": false,
+      "rf_silent": null,
+      "confirmed": null
+    },
+    {
+      "command_mute": true,
+      "rf_permit": null,
+      "rf_silent": true,
+      "confirmed": null
+    },
+    {
+      "command_mute": true,
+      "rf_permit": null,
+      "rf_silent": false,
+      "confirmed": false
+    },
+    {
+      "command_mute": true,
+      "rf_permit": null,
+      "rf_silent": null,
+      "confirmed": null
+    },
+    {
+      "command_mute": false,
+      "rf_permit": true,
+      "rf_silent": true,
+      "confirmed": false
+    },
+    {
+      "command_mute": false,
+      "rf_permit": true,
+      "rf_silent": false,
+      "confirmed": false
+    },
+    {
+      "command_mute": false,
+      "rf_permit": true,
+      "rf_silent": null,
+      "confirmed": false
+    },
+    {
+      "command_mute": false,
+      "rf_permit": false,
+      "rf_silent": true,
+      "confirmed": false
+    },
+    {
+      "command_mute": false,
+      "rf_permit": false,
+      "rf_silent": false,
+      "confirmed": false
+    },
+    {
+      "command_mute": false,
+      "rf_permit": false,
+      "rf_silent": null,
+      "confirmed": false
+    },
+    {
+      "command_mute": false,
+      "rf_permit": null,
+      "rf_silent": true,
+      "confirmed": false
+    },
+    {
+      "command_mute": false,
+      "rf_permit": null,
+      "rf_silent": false,
+      "confirmed": false
+    },
+    {
+      "command_mute": false,
+      "rf_permit": null,
+      "rf_silent": null,
+      "confirmed": false
+    },
+    {
+      "command_mute": null,
+      "rf_permit": true,
+      "rf_silent": true,
+      "confirmed": false
+    },
+    {
+      "command_mute": null,
+      "rf_permit": true,
+      "rf_silent": false,
+      "confirmed": false
+    },
+    {
+      "command_mute": null,
+      "rf_permit": true,
+      "rf_silent": null,
+      "confirmed": false
+    },
+    {
+      "command_mute": null,
+      "rf_permit": false,
+      "rf_silent": true,
+      "confirmed": null
+    },
+    {
+      "command_mute": null,
+      "rf_permit": false,
+      "rf_silent": false,
+      "confirmed": false
+    },
+    {
+      "command_mute": null,
+      "rf_permit": false,
+      "rf_silent": null,
+      "confirmed": null
+    },
+    {
+      "command_mute": null,
+      "rf_permit": null,
+      "rf_silent": true,
+      "confirmed": null
+    },
+    {
+      "command_mute": null,
+      "rf_permit": null,
+      "rf_silent": false,
+      "confirmed": false
+    },
+    {
+      "command_mute": null,
+      "rf_permit": null,
+      "rf_silent": null,
+      "confirmed": null
+    }
+  ]
 }

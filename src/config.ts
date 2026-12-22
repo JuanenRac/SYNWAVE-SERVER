@@ -31,6 +31,8 @@ export interface Config {
   transactionAutoRevert: boolean;
   /** Limits the settings are checked against before a transaction is prepared; null: no limits file. */
   transactionLimits: Limits | null;
+  /** Time a request to mute has to be confirmed by a mute reading before the alarm. A simulator value. */
+  muteConfirmMs: number;
   /** A command whose time differs more than this from the server's is refused. */
   commandMaxAgeMs: number;
   /** Failed authentications from one address, per minute, before it is held back. */
@@ -96,6 +98,7 @@ export function loadConfig(env: Env = process.env): Config {
     simulatorControl: flag(env, "SYNWAVE_SIMULATOR_CONTROL"),
     samplePeriodMs,
     freshnessMs,
+    muteConfirmMs: integer(env, "SYNWAVE_MUTE_CONFIRM_MS", Math.max(3000, 2 * samplePeriodMs), samplePeriodMs, 600_000),
     transactionTtlMs: integer(env, "SYNWAVE_TXN_TTL_MS", 60_000, 1000, 3_600_000),
     transactionsEnabled: (env.SYNWAVE_TXN_ENABLED ?? "") === "" ? true : flag(env, "SYNWAVE_TXN_ENABLED"),
     transactionMaxSettings: integer(env, "SYNWAVE_TXN_MAX_SETTINGS", 64, 1, 64),
