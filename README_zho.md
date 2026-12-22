@@ -64,6 +64,28 @@ SYNWAVE 是一个数字 FM（87-108 MHz）与 DAB（174-230 MHz）发射机/激�
 
 基于模拟子系统的首个 TypeScript 服务器：状态、带质量和时效的遥测、告警、事件、配置事务以及五种用户角色，并附测试。它会告诉每个调用方其身份及角色所允许的操作；当路由、权限、错误码或消息与 SYNWAVE-CORE 的 OpenAPI 和 AsyncAPI 契约不一致时，测试会失败。在提供用户文件之前任何人都无法登录，它只在本机监听，任何请求都无法让它发射。API 草案见 docs/API.md。
 
+## 📸 屏幕截图
+
+所示命令的真实输出，由 `tools/screenshots.py`（工作流 `Screenshots`）绘制成图片。所有数值均为模拟值，并非硬件测量结果。
+
+<p align="center">
+  <img src="docs/screenshots/health-and-system.png" alt="健康检查与系统状态" width="90%">
+  <br>
+  <sub>健康检查与系统状态</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/telemetry.png" alt="遥测读数" width="90%">
+  <br>
+  <sub>遥测读数</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/fault-and-alarms.png" alt="模拟故障及其触发的报警" width="90%">
+  <br>
+  <sub>模拟故障及其触发的报警</sub>
+</p>
+
 ## 📊 项目状态
 
 | 项目 | 状态 |

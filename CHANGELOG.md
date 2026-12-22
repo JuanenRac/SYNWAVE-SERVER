@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- Screenshots in the README files (`docs/screenshots`), with `tools/screenshots.py` and the `Screenshots` workflow that take them again. The data shown is simulated.
+
 ### Fixed
 
 - A request to mute is no longer presented as done. `POST /api/v1/rf/inhibit` answers 202 and the transmitter carries `mute_request`: `REQUESTED` until three readings taken afterwards agree (FPGA mute command, inhibit circuit permit feedback, RF detector after the switch) and make it `CONFIRMED`; with no agreement before the deadline (`SYNWAVE_MUTE_CONFIRM_MS`), or with it lost later, it is `UNCONFIRMED` and a latched critical alarm is raised: `RF_MUTE_FEEDBACK_MISMATCH` when a reading contradicts the mute, `RF_MUTE_UNCONFIRMED` when readings are missing. The transmitter carries the readings in `mute_feedback`; the simulator adds the faults `mute_command_lost` and `rf_permit_stuck`. A repeated request while one is pending or unconfirmed does not move the deadline and does not let the alarm be closed. New events `MUTE_CONFIRMED` and `MUTE_UNCONFIRMED`. The copies of the contracts of SYNWAVE-CORE follow. Simulated subsystem only; nothing is sent to a transmitter yet.
