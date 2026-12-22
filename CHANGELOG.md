@@ -30,7 +30,7 @@ All notable changes to this project are documented here.
 
 ### Changed
 
-- README (eight languages) and architecture page brought up to date from the shared sources: the request to mute RF is told apart from a confirmed mute, and program updates from GitHub or a package are described as off by default.
+- README (eight languages) and architecture page brought up to date from the shared sources: persistence, users and backups, the request to mute RF is told apart from a confirmed mute, and program updates from GitHub or a package are described as off by default.
 
 ## [0.0.2] - First release
 
