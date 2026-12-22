@@ -6,6 +6,9 @@
 // The routes of the API (draft, described in docs/API.md), without the HTTP
 // framework: authentication, roles, commands and their idempotency.
 import { createHash, randomUUID } from "node:crypto";
+import type { IncomingMessage } from "node:http";
+import { isIP } from "node:net";
+import { Accounts } from "./accounts.ts";
 import { API_ERRORS, ApiError, type ApiErrorCode } from "./errors.ts";
 import { ACTIONS, authorise, identify, type Action, type Identity, type Security } from "./security.ts";
 import { checkSchema, isObject } from "./schema.ts";
@@ -102,6 +105,8 @@ function settingsOf(value: unknown): Settings {
 export class Api {
   readonly system: System;
   readonly security: Security;
+  /** The users with a password; the tokens of the security file work beside them. */
+  readonly accounts: Accounts;
   private readonly operations = new Map<string, Operation>();
   private readonly byOperationId = new Map<string, Response>();
   private readonly failures = new Map<string, { count: number; since: number }>();
@@ -109,6 +114,7 @@ export class Api {
   constructor(system: System, security: Security) {
     this.system = system;
     this.security = security;
+    this.accounts = new Accounts(system.config, system.clock, security.users.map((user) => user.actor));
   }
 
   private heldBack(address: string): boolean {
@@ -126,9 +132,21 @@ export class Api {
     else entry.count += 1;
   }
 
+  /**
+   * Who failed attempts are counted against. The header is believed only when switched on, from a proxy of this computer,
+   * and when it holds exactly one address.
+   */
+  clientAddress(request: IncomingMessage): string {
+    const peer = request.socket.remoteAddress ?? "";
+    const given = request.headers["x-forwarded-for"];
+    const local = peer === "::1" || peer.startsWith("127.") || peer.startsWith("::ffff:127.");
+    return this.system.config.trustProxy && local && typeof given === "string" && isIP(given) !== 0 ? given : peer;
+  }
+
   /** The user behind a request. An address with too many failures is held back, except to ask for a mute. */
   authenticate(address: string, authorization: string | undefined, muteRequest = false): Identity {
-    const identity = identify(this.security, authorization);
+    const identity = identify(this.security, authorization) ??
+      this.accounts.session(/^Bearer (\S{1,512})$/.exec(authorization ?? "")?.[1] ?? "");
     if (this.heldBack(address) && !(muteRequest && identity !== null)) throw new ApiError("RATE_LIMITED");
     if (identity === null) {
       if (authorization !== undefined) this.countFailure(address);

@@ -33,6 +33,8 @@ node -e "const c=require('node:crypto');const t=c.randomBytes(32).toString('base
 Requests carry it as `Authorization: Bearer <token>`. The file is read at start. After `SYNWAVE_AUTH_FAILURES_PER_MINUTE` wrong tokens an address is held back for a
 minute, except for a request to mute that brings a good token.
 
+Behind a TLS proxy of this computer every client has the address of the proxy. With `SYNWAVE_TRUST_PROXY=1` the server counts by the one address in `X-Forwarded-For`, only on connections from this computer; the proxy must set that header itself and drop the one a client sends.
+
 ## Roles
 
 Each action has its own list; no role inherits from another. The key `permissions` of the security file replaces the list of an action.
@@ -46,6 +48,34 @@ Each action has its own list; no role inherits from another. The key `permission
 | `clear_fault` | no | no | no | yes | yes |
 | `audit` | no | no | yes | no | yes |
 | `simulate` | no | no | yes | yes | no |
+
+## Users with a password
+
+With `SYNWAVE_DATA_DIR` set, an administrator (at first with a token of the security file) creates users with one of the five roles. A user signs in and gets a session token, used as `Authorization: Bearer <token>` like any other, until it is closed, expires (`SYNWAVE_SESSION_TTL_MS`), the server restarts or the user is changed. Passwords have at least 10 characters and are stored only as salted scrypt hashes. The one-time codes (TOTP, 6 digits, 30 s) are off until a user switches them on for their own account; their secrets are stored encrypted with the key of `SYNWAVE_SECRET_KEY_FILE`.
+
+These routes are not part of `/api/v1` nor of the radio contract of SYNWAVE-CORE. Every `POST` is written to the audit.
+
+| Route | Who | Body |
+|---|---|---|
+| `POST /api/auth/login` | anyone | `user`, `password`, and `code` when asked (`details.reason` = `code_required`) |
+| `POST /api/auth/logout` | signed in | |
+| `GET /api/auth/account` | signed in | |
+| `POST /api/auth/password` | the user | `current`, `password` |
+| `POST /api/auth/two-factor/start` | the user | `password`; answers the secret, once |
+| `POST /api/auth/two-factor/confirm` | the user | `code` |
+| `POST /api/auth/two-factor/off` | the user | `password` |
+| `GET /api/admin/users` | administrator | |
+| `POST /api/admin/users` | administrator | `name`, `role`, `password` |
+| `POST /api/admin/users/{name}` | administrator | any of `role`, `disabled`, `password`, `reset_two_factor`; not on oneself |
+| `POST /api/admin/users/{name}/delete` | administrator | `confirm` |
+| `POST /api/admin/backup` | administrator | `passphrase` (12 characters or more); answers the backup |
+| `POST /api/admin/backup/restore` | administrator | `passphrase`, `backup`, `confirm` |
+
+## Persistence and backups
+
+With a data folder, the configuration in force and its generation, the alarms (latched faults included), the audit and the last request to mute outlive a restart. A state that cannot be read is kept aside (`state.json.bad-...`) and raises the latched alarm `STATE_NOT_RESTORED`; a state that cannot be written raises `STATE_NOT_SAVED` and never stops an order.
+
+A backup is encrypted (AES-256-GCM, key by scrypt from the passphrase) and holds that state and the users, but not the security file, the key file or sessions. Restoring needs the mute confirmed and the transmitter disarmed; it replaces settings and users, takes a new configuration generation, closes no active alarm, keeps both audits and ends every session.
 
 ## Routes
 
@@ -185,6 +215,6 @@ Off unless `SYNWAVE_MQTT_URL` is set. The server publishes and subscribes to not
 
 ## Limits of this version
 
-- Everything is kept in memory. A restart forgets the configuration, the alarms (latched faults included), the events, the audit and the known commands.
+- Without `SYNWAVE_DATA_DIR` everything is kept in memory. With it, events, open transactions and known commands are still forgotten on restart.
 - The subsystem is simulated. The freshness limit (`SYNWAVE_FRESHNESS_MS`, 3 s) is a value for the simulator, not a figure from measurement or safety analysis.
 - The server speaks plain HTTP. It listens on this computer only unless `SYNWAVE_ALLOW_PLAINTEXT_REMOTE=1`, which is meant for use behind a TLS proxy.
