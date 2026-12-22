@@ -72,11 +72,13 @@ test("the API and the event channel work over the network", async () => {
     socket.send(JSON.stringify({ type: "auth", token: TOKENS.viewer }));
     assert.equal((await next()).type, "snapshot");
     const answer = await post(JSON.stringify(bench.command("operator", "rf.inhibit", "rf")));
-    assert.equal(answer.status, 200);
+    assert.equal(answer.status, 202);
     assert.equal(answer.headers.get("cache-control"), "no-store");
     const message = (await next()) as { type: string; event: { event_type: string } };
     assert.equal(message.event.event_type, "STOP_REQUESTED");
     bench.advance(1000);
+    const confirmed = (await next()) as { type: string; event: { event_type: string } };
+    assert.equal(confirmed.event.event_type, "MUTE_CONFIRMED");
     assert.equal((await next()).type, "telemetry");
     socket.terminate();
     assert.equal((await post("{")).status, 400);

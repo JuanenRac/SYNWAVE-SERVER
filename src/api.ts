@@ -323,7 +323,8 @@ export class Api {
       if (!mute && Math.abs(this.system.clock.wall().getTime() - Date.parse(timestamp)) > maxAge) throw new ApiError("STALE_COMMAND");
       if (!mute && this.operations.size >= COMMANDS_KEPT) throw new ApiError("RESOURCE_EXHAUSTED");
       const resource = structuredClone(route.run(command, context));
-      response = { status: route.action === "config.create" ? 201 : 200, body: this.envelope({ command: result, resource }) };
+      const status = route.action === "config.create" ? 201 : mute ? 202 : 200;
+      response = { status, body: this.envelope({ command: result, resource }) };
     } catch (thrown) {
       const code = thrown instanceof ApiError ? thrown.code : "INTERNAL_FAULT";
       result.outcome = API_ERRORS[code].http === 409 ? "CONFLICT" : "REJECTED";

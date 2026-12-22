@@ -105,8 +105,8 @@ test("the identifier of a command has 1 to 64 safe characters", () => {
   for (const id of ["has space", "semi;colon", "slash/id", "new\nline", "ñandú", "\u0000"]) {
     assert.equal(error(send(id)).code, "INVALID_SCHEMA", JSON.stringify(id));
   }
-  assert.equal(send("a".repeat(64)).status, 200);
-  assert.equal(send("x").status, 200);
+  assert.equal(send("a".repeat(64)).status, 202);
+  assert.equal(send("x").status, 202);
 });
 
 test("the limits of a transaction: identifier, base generation and the number and size of the settings", () => {
@@ -247,7 +247,7 @@ test("a command that fails is looked up by its operation and keeps its outcome",
 test("many different commands in a row are all answered and audited, and the log of audit stays bounded", () => {
   const bench = build();
   for (let index = 0; index < 1200; index += 1) {
-    assert.equal(bench.post("/api/v1/rf/inhibit", "operator", bench.command("operator", "rf.inhibit", "rf", undefined, `c${index}`)).status, 200);
+    assert.equal(bench.post("/api/v1/rf/inhibit", "operator", bench.command("operator", "rf.inhibit", "rf", undefined, `c${index}`)).status, 202);
   }
   assert.ok(bench.system.audit.length <= 1000);
   assert.ok(bench.system.events.length <= 1000);
@@ -319,7 +319,7 @@ test("over the network the same command sent many times at once happens once", a
     });
     const answers = await Promise.all(Array.from({ length: 12 }, call));
     const bodies = await Promise.all(answers.map(async (answer) => ({ status: answer.status, json: (await answer.json()) as Record<string, any> })));
-    assert.ok(bodies.every((answer) => answer.status === 200));
+    assert.ok(bodies.every((answer) => answer.status === 202));
     assert.equal(new Set(bodies.map((answer) => answer.json.data.command.operation_id)).size, 1);
     assert.equal(bench.system.audit.filter((entry) => entry.action === "rf.inhibit").length, 1);
   });
@@ -333,7 +333,7 @@ test("over the network different commands in parallel each get their own answer 
       body: JSON.stringify(bench.command("operator", "rf.inhibit", "rf", undefined, `p${index}`)),
     });
     const answers = await Promise.all(Array.from({ length: 25 }, (_value, index) => call(index)));
-    assert.ok(answers.every((answer) => answer.status === 200));
+    assert.ok(answers.every((answer) => answer.status === 202));
     const ids = await Promise.all(answers.map(async (answer) => ((await answer.json()) as { request_id: string }).request_id));
     assert.equal(new Set(ids).size, 25);
     assert.equal(bench.system.audit.filter((entry) => entry.action === "rf.inhibit").length, 25);
