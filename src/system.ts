@@ -3,8 +3,8 @@
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
-// The state the server holds for one boot: alarms, events, audit, the
-// configuration transaction and the transmitter. It lives in memory only.
+// The state of the server: alarms, events, audit, the configuration transaction
+// and the transmitter. With a data folder, what state.ts names outlives a restart.
 // There is no path to transmission: nothing here moves the transmitter towards
 // TX_ACTIVE, and a completed transaction changes parameters only.
 import { createHash, randomUUID } from "node:crypto";
@@ -14,11 +14,12 @@ import {
   type AbiError, type ConfigState, type RuleResult, type Severity, type Transaction, type TransmitterState,
 } from "./contract.ts";
 import { ApiError } from "./errors.ts";
+import { parseState, type SavedState } from "./state.ts";
+import { JsonFile } from "./store.ts";
 import { violations } from "./limits.ts";
 import { Simulator, SOURCE_ID, systemClock, type Clock, type Fault, type Settings } from "./simulator.ts";
 
 const EVENTS_KEPT = 1000;
-const AUDIT_KEPT = 1000;
 const TRANSACTIONS_KEPT = 1000;
 export const SETTINGS_MAX = 64;
 
@@ -93,6 +94,10 @@ const CONDITIONS: Record<string, { severity: Severity; latched: boolean; holds: 
   },
   // What the commit left behind cannot be observed any better later: an authorised person closes it.
   CONFIG_ROLLBACK_REQUIRED: { severity: "ERROR", latched: true, holds: () => false },
+  // The saved state could not be read at start: what it held is not in force, and somebody has to look at it.
+  STATE_NOT_RESTORED: { severity: "ERROR", latched: true, holds: () => false },
+  // The disk does not take the state: a restart now would lose the last changes.
+  STATE_NOT_SAVED: { severity: "ERROR", latched: false, holds: (s) => s.saveFailed },
 };
 
 /** Objects with their keys sorted, so that the same settings always give the same digest. */
@@ -117,12 +122,97 @@ export class System {
   private readonly transactions = new Map<string, Record_>();
   private readonly listeners = new Set<(event: Event) => void>();
   private readonly tickListeners = new Set<() => void>();
+  private readonly file: JsonFile | null;
+  private saving = false;
+  saveFailed = false;
 
   constructor(config: Config, clock: Clock = systemClock) {
     this.config = config;
     this.clock = clock;
     this.simulator = new Simulator(clock, config.freshnessMs, config.samplePeriodMs);
+    this.file = config.dataDir === "" ? null : new JsonFile(config.dataDir, "state.json");
+    const restored = this.load();
     this.tick();
+    if (!restored) this.raise("STATE_NOT_RESTORED");
+  }
+
+  /** false when there was a saved state and it could not be used; the file is kept aside. */
+  private load(): boolean {
+    if (this.file === null) return true;
+    try {
+      const document = this.file.read();
+      if (document !== null) this.apply(parseState(document));
+      return true;
+    } catch (error) {
+      console.error("the saved state cannot be used:", (error as Error).message);
+      this.file.setAside(this.clock.wall().getTime());
+      return false;
+    }
+  }
+
+  private apply(saved: SavedState): void {
+    this.generation = saved.generation;
+    this.settings = { ...saved.settings };
+    this.simulator.restore(this.settings);
+    this.alarms.clear();
+    for (const alarm of saved.alarms) this.alarms.set(alarm.alarm_id, { ...alarm });
+    this.audit.length = 0;
+    this.audit.push(...saved.audit.slice(-this.config.auditKept));
+    // A request that was pending has to be confirmed again: its deadline is over.
+    this.muteRequest = saved.mute === null ? null : { ...saved.mute, expiresAt: this.clock.mono(), afterReading: this.simulator.readingNumber() };
+    if ([...this.alarms.values()].some((alarm) => alarm.active && alarm.severity === "CRITICAL")) this.moveTransmitter("FAULT_MUTED");
+  }
+
+  savedState(): SavedState {
+    const mute = this.muteRequest;
+    return {
+      version: 1, generation: this.generation, settings: { ...this.settings },
+      alarms: [...this.alarms.values()].map((alarm) => ({ ...alarm })), audit: [...this.audit],
+      mute: mute === null ? null : { status: mute.status, requestedAt: mute.requestedAt, deadline: mute.deadline, mismatch: mute.mismatch },
+    };
+  }
+
+  /** Writes the state; a disk that fails never stops an order, it raises an alarm. */
+  private save(): void {
+    if (this.file === null || this.saving) return;
+    this.saving = true;
+    try {
+      this.file.write(this.savedState());
+      this.saveFailed = false;
+    } catch (error) {
+      if (!this.saveFailed) console.error("the state cannot be saved:", (error as Error).message);
+      this.saveFailed = true;
+    } finally {
+      this.saving = false;
+    }
+  }
+
+  /**
+   * Takes the configuration, the alarms and the audit of a backup. Settings are changed only with the transmitter muted and
+   * disarmed. No alarm that is active here is closed, and the audit of both is kept.
+   */
+  restoreBackup(saved: SavedState): void {
+    if (this.simulator.muteConfirmed() !== true || this.simulator.disarmed() !== true) {
+      throw new ApiError("INTERLOCK_OPEN", "A backup is restored only with the transmitter muted and disarmed.");
+    }
+    const limits = this.config.transactionLimits;
+    const broken = limits === null || Object.keys(saved.settings).length === 0 ? [] : violations(saved.settings, limits);
+    if (broken.length > 0) throw new ApiError("INCOMPATIBLE_HARDWARE", undefined, { violations: broken });
+    for (const record of this.transactions.values()) {
+      if (UNCOMMITTED.includes(record.txn.state)) this.move(record, "ABORTED");
+    }
+    for (const alarm of saved.alarms) {
+      if (alarm.active && alarm.latched && !this.activeAlarm(alarm.code)) this.alarms.set(alarm.alarm_id, { ...alarm });
+    }
+    const audit = new Map([...saved.audit, ...this.audit].map((entry) => [JSON.stringify(entry), entry]));
+    this.audit.length = 0;
+    this.audit.push(...[...audit.values()].sort((a, b) => a.timestamp_utc.localeCompare(b.timestamp_utc)).slice(-this.config.auditKept));
+    this.settings = { ...saved.settings };
+    this.simulator.restore(this.settings);
+    // A new generation, so that anything built on the old configuration is refused.
+    this.generation = Math.max(this.generation, saved.generation) + 1;
+    if ([...this.alarms.values()].some((alarm) => alarm.active && alarm.severity === "CRITICAL")) this.moveTransmitter("FAULT_MUTED");
+    this.emit("CONFIG_RESTORED", "WARNING", { generation: this.generation });
   }
 
   subscribe(listener: (event: Event) => void): () => void {
@@ -151,6 +241,8 @@ export class System {
     if (correlation !== undefined) event.correlation_id = correlation;
     this.events.push(event);
     if (this.events.length > EVENTS_KEPT) this.events.shift();
+    // Every change of alarms or configuration announces itself here.
+    if (type !== "STOP_REQUESTED") this.save();
     for (const listener of this.listeners) listener(event);
   }
 
@@ -164,7 +256,8 @@ export class System {
 
   record(entry: Omit<AuditEntry, "timestamp_utc">): void {
     this.audit.push({ timestamp_utc: this.clock.wall().toISOString(), ...entry });
-    if (this.audit.length > AUDIT_KEPT) this.audit.shift();
+    if (this.audit.length > this.config.auditKept) this.audit.shift();
+    this.save();
   }
 
   /** One reading of the subsystem, and what follows from it: alarms, expiry and the loss of the link. */

@@ -1,0 +1,142 @@
+// =============================================================================
+// SYNWAVE - src/admin.ts
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
+// Signing in, the account of whoever asks, users and backups. They are apart
+// from /api/v1: they are about the machine and its users, not about the radio.
+// No password, code, passphrase or token is written to the audit or the log.
+import express, { type Request, type Response, type Router } from "express";
+import { refuse } from "./accounts.ts";
+import type { Api } from "./api.ts";
+import { makeBackup, restoreBackup } from "./backup.ts";
+import { ApiError } from "./errors.ts";
+import type { Identity } from "./security.ts";
+
+interface Call {
+  identity: Identity;
+  token: string;
+  fields: Record<string, unknown>;
+  param: string;
+  address: string;
+}
+
+export function adminRoutes(api: Api): Router {
+  const router = express.Router();
+  const accounts = api.accounts;
+  const small = express.json({ limit: "4kb" });
+  const large = express.json({ limit: "8mb" });
+
+  const record = (identity: { actor: string; role: string }, action: string, target: string, outcome: string) =>
+    api.system.record({ actor: identity.actor, role: identity.role, action, target, outcome });
+
+  const read = (parser: typeof small, request: Request, response: Response) =>
+    new Promise<Record<string, unknown>>((done, fail) => parser(request, response, (error?: unknown) => {
+      if (error) fail(new ApiError((error as { status?: number }).status === 413 ? "PAYLOAD_TOO_LARGE" : "INVALID_SCHEMA"));
+      else done(typeof request.body === "object" && request.body !== null ? (request.body as Record<string, unknown>) : {});
+    }));
+
+  const send = async (response: Response, run: () => unknown) => {
+    let answer;
+    try {
+      answer = api.reply(await run());
+    } catch (thrown) {
+      answer = api.refusal(thrown);
+    }
+    response.status(answer.status).set("Cache-Control", "no-store").json(answer.body);
+  };
+
+  /** A route for somebody who is signed in; every POST is written to the audit. */
+  const route = (method: "get" | "post", path: string, action: string, who: "anyone" | "user" | "administrator",
+    run: (call: Call) => unknown, parser = small) => {
+    router[method](path, (request: Request, response: Response) => void send(response, async () => {
+      const address = request.socket.remoteAddress ?? "";
+      const identity = api.authenticate(address, request.headers.authorization);
+      const token = (request.headers.authorization ?? "").slice("Bearer ".length);
+      const param = String(request.params.name ?? "");
+      const target = param || "account";
+      try {
+        if (who === "administrator" && identity.role !== "administrator") throw new ApiError("PERMISSION_DENIED");
+        // A token of the security file has no account of its own to change.
+        if (who === "user" && accounts.session(token) === null) throw refuse("INVALID_STATE", "not_a_user");
+        const fields = method === "post" ? await read(parser, request, response) : {};
+        const result = await run({ identity, token, fields, param, address });
+        if (method === "post") record(identity, action, param || String(fields.name ?? target), "ACCEPTED");
+        return result;
+      } catch (thrown) {
+        if (method === "post") {
+          const refused = thrown as ApiError;
+          record(identity, action, target, String(refused.details?.reason ?? refused.code ?? "INTERNAL_FAULT"));
+        }
+        throw thrown;
+      }
+    }));
+  };
+
+  const confirmed = (fields: Record<string, unknown>) => {
+    if (fields.confirm !== true) throw refuse("INVALID_SCHEMA", "confirmation_missing");
+  };
+
+  router.post("/auth/login", (request: Request, response: Response) => void send(response, async () => {
+    const fields = await read(small, request, response);
+    // The name is written to the audit only when it has the shape of one.
+    const name = typeof fields.user === "string" && /^[a-z0-9][a-z0-9._-]{0,31}$/.test(fields.user) ? fields.user : "?";
+    try {
+      const session = await accounts.login(request.socket.remoteAddress ?? "", fields.user, fields.password, fields.code);
+      record(session.identity, "auth.login", "account", "ACCEPTED");
+      return { token: session.token, expires_at: session.expiresAt, actor: session.identity.actor, role: session.identity.role };
+    } catch (thrown) {
+      const reason = String((thrown as ApiError).details?.reason ?? "INTERNAL_FAULT");
+      // Asking for the code is not a failure, and held back attempts would only fill the audit.
+      if (reason !== "code_required" && reason !== "too_many_attempts") record({ actor: name, role: "none" }, "auth.login", "account", reason);
+      throw thrown;
+    }
+  }));
+
+  route("post", "/auth/logout", "auth.logout", "anyone", ({ token }) => {
+    accounts.logout(token);
+    return {};
+  });
+  route("get", "/auth/account", "auth.account", "anyone", ({ identity, token }) => {
+    const session = accounts.session(token) !== null;
+    return { actor: identity.actor, role: identity.role, kind: session ? "user" : "token", two_factor: session && accounts.twoFactor(identity.actor) };
+  });
+  route("post", "/auth/password", "auth.password", "user", async ({ identity, token, fields }) => {
+    await accounts.changePassword(identity.actor, fields.current, fields.password, token);
+    return {};
+  });
+  route("post", "/auth/two-factor/start", "auth.two_factor_start", "user", ({ identity, fields }) => accounts.startTwoFactor(identity.actor, fields.password));
+  route("post", "/auth/two-factor/confirm", "auth.two_factor_on", "user", ({ identity, token, fields }) => {
+    accounts.confirmTwoFactor(identity.actor, fields.code, token);
+    return {};
+  });
+  route("post", "/auth/two-factor/off", "auth.two_factor_off", "user", async ({ identity, fields }) => {
+    await accounts.stopTwoFactor(identity.actor, fields.password);
+    return {};
+  });
+
+  const users = () => ({ available: accounts.available, users: accounts.list() });
+  route("get", "/admin/users", "user.view", "administrator", users);
+  route("post", "/admin/users", "user.create", "administrator", async ({ fields }) => {
+    await accounts.create(fields.name, fields.role, fields.password);
+    return users();
+  });
+  route("post", "/admin/users/:name", "user.change", "administrator", async ({ identity, param, fields }) => {
+    await accounts.change(identity.actor, param, fields);
+    return users();
+  });
+  route("post", "/admin/users/:name/delete", "user.delete", "administrator", ({ identity, param, fields }) => {
+    confirmed(fields);
+    accounts.remove(identity.actor, param);
+    return users();
+  });
+
+  route("post", "/admin/backup", "backup.create", "administrator", ({ fields }) => makeBackup(api.system, accounts, fields.passphrase));
+  route("post", "/admin/backup/restore", "backup.restore", "administrator", async ({ fields }) => {
+    confirmed(fields);
+    await restoreBackup(api.system, accounts, fields.passphrase, fields.backup);
+    return { config_generation: api.system.generation };
+  }, large);
+
+  return router;
+}

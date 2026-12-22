@@ -1,0 +1,70 @@
+// =============================================================================
+// SYNWAVE - src/backup.ts
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
+// A backup is one small file, always encrypted: AES-256-GCM with a key made
+// from a passphrase (scrypt). It holds the configuration, the alarms, the audit
+// and the users. It does not hold the security file, the key file or sessions.
+import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
+import { derive, parseUser, refuse, type Accounts, type ExportedUser } from "./accounts.ts";
+import { isObject } from "./schema.ts";
+import { parseState } from "./state.ts";
+import type { System } from "./system.ts";
+
+export const PASSPHRASE_MIN = 12;
+const FORMAT = "synwave-backup";
+
+export interface BackupDocument {
+  format: typeof FORMAT;
+  version: 1;
+  salt: string;
+  iv: string;
+  tag: string;
+  data: string;
+}
+
+function passphraseOf(value: unknown): string {
+  if (typeof value !== "string" || value.length < PASSPHRASE_MIN || value.length > 256) throw refuse("INVALID_SCHEMA", "weak_passphrase");
+  return value;
+}
+
+export async function makeBackup(system: System, accounts: Accounts, passphrase: unknown): Promise<BackupDocument> {
+  const secret = passphraseOf(passphrase);
+  const salt = randomBytes(16);
+  const iv = randomBytes(12);
+  const key = await derive(secret, salt);
+  const plain = JSON.stringify({ state: system.savedState(), users: accounts.exportUsers() });
+  const cipher = createCipheriv("aes-256-gcm", key, iv).setAAD(Buffer.from(`${FORMAT}/1`));
+  const data = Buffer.concat([cipher.update(plain, "utf8"), cipher.final()]);
+  return { format: FORMAT, version: 1, salt: salt.toString("hex"), iv: iv.toString("hex"), tag: cipher.getAuthTag().toString("hex"), data: data.toString("base64") };
+}
+
+/** All or nothing: everything is read and checked before anything changes. */
+export async function restoreBackup(system: System, accounts: Accounts, passphrase: unknown, document: unknown): Promise<void> {
+  const secret = passphraseOf(passphrase);
+  if (!isObject(document) || document.format !== FORMAT || document.version !== 1 ||
+    !["salt", "iv", "tag", "data"].every((key) => typeof document[key] === "string")) throw refuse("INVALID_SCHEMA", "bad_backup");
+  const { salt, iv, tag, data } = document as unknown as BackupDocument;
+  const key = await derive(secret, Buffer.from(salt, "hex"));
+  let content: unknown;
+  try {
+    const decipher = createDecipheriv("aes-256-gcm", key, Buffer.from(iv, "hex"), { authTagLength: 16 });
+    decipher.setAAD(Buffer.from(`${FORMAT}/1`)).setAuthTag(Buffer.from(tag, "hex"));
+    content = JSON.parse(Buffer.concat([decipher.update(Buffer.from(data, "base64")), decipher.final()]).toString("utf8"));
+  } catch {
+    throw refuse("INVALID_SCHEMA", "wrong_passphrase");
+  }
+  let state;
+  let users: ExportedUser[];
+  try {
+    const parts = content as { state: unknown; users: unknown[] };
+    state = parseState(parts.state);
+    users = parts.users.map(parseUser);
+  } catch {
+    throw refuse("INVALID_SCHEMA", "bad_backup");
+  }
+  const takeUsers = accounts.prepareImport(users);
+  system.restoreBackup(state);
+  takeUsers();
+}

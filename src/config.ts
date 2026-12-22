@@ -14,6 +14,14 @@ export interface Config {
   mqttUrl: string;
   /** Empty: there are no users, so only health and information answer. */
   securityFile: string;
+  /** Folder for the state and the users; empty: everything is kept in memory and there are no users with a password. */
+  dataDir: string;
+  /** Key that encrypts the secrets of the one-time codes; empty: secret.key in the data folder. */
+  secretKeyFile: string;
+  /** How long a session lasts after signing in with a password. */
+  sessionTtlMs: number;
+  /** Entries of the audit that are kept. */
+  auditKept: number;
   /** Lets an authorised user inject faults into the simulator. */
   simulatorControl: boolean;
   /** How often the simulator takes a reading. */
@@ -98,6 +106,10 @@ export function loadConfig(env: Env = process.env): Config {
     port: integer(env, "SYNWAVE_PORT", 8470, 1, 65535),
     mqttUrl: env.SYNWAVE_MQTT_URL ?? "",
     securityFile: env.SYNWAVE_SECURITY_FILE ?? "",
+    dataDir: env.SYNWAVE_DATA_DIR ?? "",
+    secretKeyFile: env.SYNWAVE_SECRET_KEY_FILE ?? "",
+    sessionTtlMs: integer(env, "SYNWAVE_SESSION_TTL_MS", 43_200_000, 60_000, 604_800_000),
+    auditKept: integer(env, "SYNWAVE_AUDIT_KEPT", 1000, 100, 10_000),
     simulatorControl: flag(env, "SYNWAVE_SIMULATOR_CONTROL"),
     samplePeriodMs,
     freshnessMs,
