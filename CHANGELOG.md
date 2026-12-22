@@ -29,6 +29,10 @@ All notable changes to this project are documented here.
 
 - The server has no link to SYNWAVE-CONTROL: a request to mute sends nothing to a transmitter, it only watches the three simulated readings. This replaces the limitation of 0.0.2 about `POST /api/v1/rf/inhibit`.
 
+### Changed
+
+- README (eight languages) and architecture page brought up to date from the shared sources: persistence, users and backups, the request to mute RF is told apart from a confirmed mute, and program updates from GitHub or a package are described as off by default.
+
 ## [0.0.2] - First release
 
 ### Added
