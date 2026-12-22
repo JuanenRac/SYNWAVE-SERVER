@@ -3,6 +3,9 @@
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
+import { readFileSync } from "node:fs";
+import { parseLimits, type Limits } from "./limits.ts";
+
 export interface Config {
   host: string;
   port: number;
@@ -18,6 +21,16 @@ export interface Config {
   freshnessMs: number;
   /** Time a configuration transaction has to be committed. */
   transactionTtlMs: number;
+  /** Switch of the configuration transactions; off, none can be created. */
+  transactionsEnabled: boolean;
+  /** Most settings one transaction may carry. */
+  transactionMaxSettings: number;
+  /** Most transactions that may be open (not yet committed or ended) at once. */
+  transactionMaxOpen: number;
+  /** After a commit that failed, put the settings that were in force back and read them back. */
+  transactionAutoRevert: boolean;
+  /** Limits the settings are checked against before a transaction is prepared; null: no limits file. */
+  transactionLimits: Limits | null;
   /** A command whose time differs more than this from the server's is refused. */
   commandMaxAgeMs: number;
   /** Failed authentications from one address, per minute, before it is held back. */
@@ -43,6 +56,22 @@ function flag(env: Env, name: string): boolean {
   return raw === "1";
 }
 
+/** Reads the limits file; a file that is missing or not understood stops the start, so no change goes unchecked. */
+function limitsFrom(path: string): Limits | null {
+  if (path === "") return null;
+  let text: string;
+  try {
+    text = readFileSync(path, "utf8");
+  } catch {
+    throw new Error("SYNWAVE_TXN_LIMITS_FILE cannot be read");
+  }
+  try {
+    return parseLimits(JSON.parse(text));
+  } catch (error) {
+    throw new Error(error instanceof SyntaxError ? "SYNWAVE_TXN_LIMITS_FILE is not valid JSON" : (error as Error).message);
+  }
+}
+
 const LOOPBACK = new Set(["127.0.0.1", "::1", "localhost"]);
 
 /** The settings come from the environment; the defaults listen on this computer only and connect to no broker. */
@@ -64,6 +93,11 @@ export function loadConfig(env: Env = process.env): Config {
     samplePeriodMs,
     freshnessMs,
     transactionTtlMs: integer(env, "SYNWAVE_TXN_TTL_MS", 60_000, 1000, 3_600_000),
+    transactionsEnabled: (env.SYNWAVE_TXN_ENABLED ?? "") === "" ? true : flag(env, "SYNWAVE_TXN_ENABLED"),
+    transactionMaxSettings: integer(env, "SYNWAVE_TXN_MAX_SETTINGS", 64, 1, 64),
+    transactionMaxOpen: integer(env, "SYNWAVE_TXN_MAX_OPEN", 8, 1, 1000),
+    transactionAutoRevert: flag(env, "SYNWAVE_TXN_AUTO_REVERT"),
+    transactionLimits: limitsFrom(env.SYNWAVE_TXN_LIMITS_FILE ?? ""),
     commandMaxAgeMs: integer(env, "SYNWAVE_COMMAND_MAX_AGE_MS", 60_000, 1000, 600_000),
     authFailuresPerMinute: integer(env, "SYNWAVE_AUTH_FAILURES_PER_MINUTE", 10, 1, 1000),
     allowedOrigins: (env.SYNWAVE_ALLOWED_ORIGINS ?? "").split(",").map((origin) => origin.trim()).filter(Boolean),

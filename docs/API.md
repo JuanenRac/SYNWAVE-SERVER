@@ -4,6 +4,8 @@
 
 No route, message or command leads to transmission. A completed configuration transaction changes parameters only and never arms.
 
+Configuration transactions are set in the environment (see `.env.example`): `SYNWAVE_TXN_ENABLED` switches them, `SYNWAVE_TXN_MAX_SETTINGS` and `SYNWAVE_TXN_MAX_OPEN` limit them, `SYNWAVE_TXN_LIMITS_FILE` names a JSON file with a rule for each setting that validation checks, and `SYNWAVE_TXN_AUTO_REVERT` puts the old settings back after a failed commit.
+
 ## Contract
 
 The routes, schemas, error catalogue and safety rules are described in OpenAPI in SYNWAVE-CORE (`openapi/synwave-server.yaml`), which is the reference. `schemas/synwave-server.yaml` is a copy made by `tools/sync_contracts.py`, and `tests/openapi.test.ts` fails when a route of the server is not in it, when a route of it is not answered, or when a permission, a command action or an error code differs.
