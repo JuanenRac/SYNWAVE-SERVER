@@ -14,6 +14,7 @@ import {
   type AbiError, type ConfigState, type RuleResult, type Severity, type Transaction, type TransmitterState,
 } from "./contract.ts";
 import { ApiError } from "./errors.ts";
+import { violations } from "./limits.ts";
 import { Simulator, SOURCE_ID, systemClock, type Clock, type Fault, type Settings } from "./simulator.ts";
 
 const EVENTS_KEPT = 1000;
@@ -274,7 +275,13 @@ export class System {
       if (known.txn.payload_digest !== digest) throw new ApiError("ID_CONFLICT");
       return this.view(txnId);
     }
+    if (!this.config.transactionsEnabled) throw new ApiError("INVALID_STATE", "Configuration transactions are switched off.");
+    if (Object.keys(settings).length > this.config.transactionMaxSettings) {
+      throw new ApiError("INVALID_SCHEMA", `A transaction may carry at most ${this.config.transactionMaxSettings} settings.`);
+    }
     if (baseGeneration !== this.generation) throw new ApiError("STALE_REVISION");
+    const open = [...this.transactions.values()].filter((record) => UNCOMMITTED.includes(record.txn.state)).length;
+    if (open >= this.config.transactionMaxOpen) throw new ApiError("RESOURCE_EXHAUSTED", "Too many transactions are open.");
     if (this.transactions.size >= TRANSACTIONS_KEPT) throw new ApiError("RESOURCE_EXHAUSTED");
     const expiresAt = this.clock.mono() + this.config.transactionTtlMs;
     this.transactions.set(txnId, {
@@ -300,14 +307,21 @@ export class System {
     const record = this.transaction(id);
     if (record.txn.state !== "STAGED") throw new ApiError("INVALID_STATE", "Only a staged transaction is validated.");
     const compatible = this.simulator.hardwareCompatible();
+    const limits = this.config.transactionLimits;
+    const broken = limits === null ? [] : violations(record.settings, limits);
     record.report = [
       { rule: "settings_shape", result: "PASS" },
+      { rule: "settings_limits", result: broken.length === 0 ? "PASS" : "BLOCK" },
       { rule: "hardware_compatibility", result: compatible === null ? "NOT_EVALUATED" : compatible ? "PASS" : "BLOCK" },
     ];
     const results = record.report.map((line) => line.result);
     if (passes(results)) this.move(record, "VALIDATED");
-    else if (results.includes("BLOCK")) this.move(record, "REJECTED", "HW_PROFILE_MISMATCH");
-    if (!passes(results)) throw new ApiError("INCOMPATIBLE_HARDWARE", undefined, { report: record.report, state: record.txn.state });
+    else if (results.includes("BLOCK")) this.move(record, "REJECTED", broken.length > 0 ? "OUT_OF_RANGE" : "HW_PROFILE_MISMATCH");
+    if (!passes(results)) {
+      throw new ApiError("INCOMPATIBLE_HARDWARE", undefined, {
+        report: record.report, state: record.txn.state, ...(broken.length > 0 ? { violations: broken } : {}),
+      });
+    }
     return this.view(id);
   }
 
@@ -339,6 +353,7 @@ export class System {
       throw new ApiError(code, "The commit is blocked.", { blockers, state: record.txn.state });
     }
     this.move(record, "COMMITTED");
+    const before = { ...this.settings };
     this.simulator.apply(record.settings);
     const read = this.simulator.readback();
     if (read !== null && digestOf(read) === record.txn.payload_digest) {
@@ -347,9 +362,19 @@ export class System {
       this.move(record, "COMPLETE");
     } else {
       this.move(record, "ROLLBACK_REQUIRED", "READBACK_MISMATCH");
-      this.raise("CONFIG_ROLLBACK_REQUIRED");
+      // Without the switch, or when the old settings cannot be read back either, an authorised person has to close it.
+      if (!(this.config.transactionAutoRevert && this.revert(before, record.txn.txn_id))) this.raise("CONFIG_ROLLBACK_REQUIRED");
     }
     return this.view(id);
+  }
+
+  /** Puts the settings in force before the commit back and reads them back; true only when what is read is what was there. */
+  private revert(before: Settings, correlation: string): boolean {
+    this.simulator.restore(before);
+    const read = this.simulator.readback();
+    const restored = read !== null && digestOf(read) === digestOf(before);
+    this.emit("CONFIG_REVERTED", restored ? "WARNING" : "ERROR", { txn_id: correlation, restored }, correlation);
+    return restored;
   }
 
   /** A request to mute. It is never refused for the state of the server; the mute reading stays the physical one. */

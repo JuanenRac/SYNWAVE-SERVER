@@ -113,6 +113,11 @@ export class Simulator {
     this.settings = Object.fromEntries(this.faults.has("partial_commit") ? entries.slice(0, Math.floor(entries.length / 2)) : entries);
   }
 
+  /** Puts back settings known to have been in force. Unlike a new change it is not cut short by a partial commit. */
+  restore(settings: Settings): void {
+    this.settings = { ...settings };
+  }
+
   readback(): Settings | null {
     if (this.faults.has("link_lost")) return null;
     return this.faults.has("readback_mismatch") ? { ...this.settings, sim_unexpected: true } : { ...this.settings };

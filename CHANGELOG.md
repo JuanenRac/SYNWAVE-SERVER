@@ -16,6 +16,9 @@ All notable changes to this project are documented here.
 - `Api.routeTable()` lists the routes as they are answered.
 - A copy of the AsyncAPI contract of SYNWAVE-CORE in `schemas/synwave-server-async.yaml`, kept by `tools/sync_contracts.py`, and `tests/asyncapi.test.ts`: it fails when a topic, its quality of service or its retention, a message type of the WebSocket or a field of a message differs from what the server sends, and when the server would subscribe to anything.
 
+- Configuration transactions are now checked and can be undone: a switch (`SYNWAVE_TXN_ENABLED`, on by default; off, none can be created), limits on the settings per transaction and on the transactions open at once (`SYNWAVE_TXN_MAX_SETTINGS`, `SYNWAVE_TXN_MAX_OPEN`), and an optional limits file (`SYNWAVE_TXN_LIMITS_FILE`) with a rule per setting (number range, allowed texts, boolean). Validation reports `settings_limits`; a change outside the limits is rejected with `OUT_OF_RANGE`, lists the settings that broke a rule and nothing is applied. A limits file that is missing or not understood stops the start.
+- Optional revert of a failed commit (`SYNWAVE_TXN_AUTO_REVERT`, off by default): the settings in force before are put back and read back, a `CONFIG_REVERTED` event says whether it worked, and the `CONFIG_ROLLBACK_REQUIRED` alarm is raised only when the old settings cannot be read back. The transaction itself stays `ROLLBACK_REQUIRED`. Tests in `tests/transactions.test.ts` run on the simulator without a network.
+
 ### Known limits
 
 - Everything is in memory: a restart forgets the configuration, the latched faults and the audit.
