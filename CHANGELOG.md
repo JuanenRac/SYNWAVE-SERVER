@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.0.2] - First release
+
 ### Added
 
 - Manual package build (`package-build.yml`, started by hand): a package of the built server, with `SHA256SUMS` and a build-provenance attestation. The files are not signed and no release is published by it.
