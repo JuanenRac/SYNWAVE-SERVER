@@ -4,9 +4,9 @@
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
 // Users with a password, managed by an administrator. They live in the data
-// folder: the password only as a salted scrypt hash, and the secret of the
-// one-time codes encrypted with a key kept in its own file. Sessions are kept
-// in memory, by digest. There is no built-in user: the first one is created
+// folder: the password only as a salted scrypt hash, the secret of the
+// one-time codes encrypted with a key kept in its own file and the recovery
+// codes only as digests. Sessions are kept in memory, by digest. There is no built-in user: the first one is created
 // with an administrator token of the security file.
 import { createCipheriv, createDecipheriv, createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { mkdirSync, readFileSync } from "node:fs";
@@ -14,6 +14,7 @@ import { dirname, join } from "node:path";
 import type { Config } from "./config.ts";
 import { ROLES, type Role } from "./contract.ts";
 import { ApiError, type ApiErrorCode } from "./errors.ts";
+import { newRecoveryCodes, RECOVERY_CODES, recoveryCode, recoveryDigest } from "./recovery.ts";
 import { isObject } from "./schema.ts";
 import type { Identity } from "./security.ts";
 import type { Clock } from "./simulator.ts";
@@ -44,6 +45,8 @@ export interface User {
   salt: string;
   hash: string;
   totp: Sealed | null;
+  /** Digests of the recovery codes not used yet; a file from before them has none. */
+  recovery?: string[];
 }
 
 /** A user as a backup carries it: the secret of the codes is readable only inside the encrypted backup. */
@@ -69,7 +72,9 @@ export function parseUser(value: unknown): ExportedUser {
   if (!isObject(value) || typeof value.name !== "string" || !NAME.test(value.name) || !ROLES.includes(value.role as Role) ||
     typeof value.disabled !== "boolean" || typeof value.salt !== "string" || !/^[0-9a-f]{32}$/.test(value.salt) ||
     typeof value.hash !== "string" || !/^[0-9a-f]{64}$/.test(value.hash) ||
-    !(value.totp_secret === null || (typeof value.totp_secret === "string" && /^[0-9a-f]{40}$/.test(value.totp_secret)))) {
+    !(value.totp_secret === null || (typeof value.totp_secret === "string" && /^[0-9a-f]{40}$/.test(value.totp_secret))) ||
+    !(value.recovery === undefined || (Array.isArray(value.recovery) && value.recovery.length <= RECOVERY_CODES &&
+      value.recovery.every((item) => typeof item === "string" && /^[0-9a-f]{64}$/.test(item))))) {
     throw refuse("INVALID_SCHEMA", "bad_backup");
   }
   return value as unknown as ExportedUser;
@@ -169,6 +174,23 @@ export class Accounts {
     return true;
   }
 
+  /** Takes a recovery code: true once for each code of the user. */
+  private useRecovery(user: User, given: unknown): boolean {
+    const code = recoveryCode(given);
+    const at = code === null ? -1 : (user.recovery ?? []).indexOf(recoveryDigest(user.name, code));
+    if (at < 0) return false;
+    user.recovery?.splice(at, 1);
+    this.save();
+    return true;
+  }
+
+  /** New codes in place of the old ones; they are returned here and nowhere else. */
+  private issueRecovery(user: User): string[] {
+    const codes = newRecoveryCodes();
+    user.recovery = codes.map((code) => recoveryDigest(user.name, code));
+    return codes;
+  }
+
   private attempts(who: string): { count: number; since: number } {
     const now = this.clock.mono();
     if (this.failures.size >= 1000) {
@@ -184,7 +206,7 @@ export class Accounts {
    * A new session. The failures are counted by name and address apart from those of the tokens, so that guessing at a
    * password never holds back somebody who is already in.
    */
-  async login(address: string, name: unknown, password: unknown, given: unknown): Promise<{ token: string; identity: Identity; expiresAt: string }> {
+  async login(address: string, name: unknown, password: unknown, given: unknown): Promise<{ token: string; identity: Identity; expiresAt: string; recoveryLeft?: number }> {
     if (typeof name !== "string" || !NAME.test(name)) throw refuse("UNAUTHENTICATED", "bad_credentials");
     const attempts = this.attempts(`${address} ${name}`);
     if (attempts.count >= this.config.authFailuresPerMinute) throw refuse("RATE_LIMITED", "too_many_attempts");
@@ -193,12 +215,17 @@ export class Accounts {
     const user = this.users.get(name);
     const good = await this.matches(user, password);
     if (!good || user === undefined || user.disabled || this.users.get(name) !== user) throw refuse("UNAUTHENTICATED", "bad_credentials");
+    let recoveryLeft: number | undefined;
     if (user.totp !== null) {
       if (given === undefined || given === "") {
         attempts.count -= 1;
         throw refuse("UNAUTHENTICATED", "code_required");
       }
-      if (!this.useCode(user, this.unseal(user.totp, name), given)) throw refuse("UNAUTHENTICATED", "bad_code");
+      // A recovery code takes the place of the code of the application, under the same limit of attempts.
+      if (recoveryCode(given) !== null) {
+        if (!this.useRecovery(user, given)) throw refuse("UNAUTHENTICATED", "bad_code");
+        recoveryLeft = user.recovery?.length ?? 0;
+      } else if (!this.useCode(user, this.unseal(user.totp, name), given)) throw refuse("UNAUTHENTICATED", "bad_code");
     }
     attempts.count -= 1;
     const now = this.clock.mono();
@@ -206,7 +233,8 @@ export class Accounts {
     if (this.sessions.size >= SESSIONS_MAX) this.sessions.delete(this.sessions.keys().next().value as string);
     const token = `s.${randomBytes(32).toString("base64url")}`;
     this.sessions.set(digest(token), { name, expiresAt: now + this.config.sessionTtlMs });
-    return { token, identity: { actor: name, role: user.role }, expiresAt: new Date(this.clock.wall().getTime() + this.config.sessionTtlMs).toISOString() };
+    const expiresAt = new Date(this.clock.wall().getTime() + this.config.sessionTtlMs).toISOString();
+    return { token, identity: { actor: name, role: user.role }, expiresAt, ...(recoveryLeft === undefined ? {} : { recoveryLeft }) };
   }
 
   /** The user of a session token, with the role it has now. */
@@ -245,6 +273,12 @@ export class Accounts {
     return this.user(name).totp !== null;
   }
 
+  /** How many recovery codes of a user are still good. */
+  recoveryLeft(name: string): number {
+    const user = this.user(name);
+    return user.totp === null ? 0 : (user.recovery?.length ?? 0);
+  }
+
   async create(name: unknown, role: unknown, password: unknown): Promise<void> {
     this.writable();
     if (typeof name !== "string" || !NAME.test(name)) throw refuse("INVALID_SCHEMA", "bad_name");
@@ -270,7 +304,10 @@ export class Accounts {
     if (wanted !== undefined) user.role = wanted;
     if (disabled !== undefined) user.disabled = disabled as boolean;
     if (secret !== undefined) Object.assign(user, secret);
-    if (reset === true) user.totp = null;
+    if (reset === true) {
+      user.totp = null;
+      delete user.recovery;
+    }
     this.save();
     this.revoke(name);
   }
@@ -314,20 +351,33 @@ export class Accounts {
     return { secret: text, uri: `otpauth://totp/SYNWAVE:${encodeURIComponent(name)}?secret=${text}&issuer=SYNWAVE` };
   }
 
-  confirmTwoFactor(name: string, given: unknown, token: string): void {
+  /** Switches the codes on and answers the recovery codes, shown only now. */
+  confirmTwoFactor(name: string, given: unknown, token: string): string[] {
     const user = this.user(name);
     const secret = this.pending.get(name);
     if (secret === undefined) throw refuse("INVALID_STATE", "not_started");
     if (!this.useCode(user, secret, given)) throw refuse("PERMISSION_DENIED", "bad_code");
     user.totp = this.seal(secret, name);
+    const codes = this.issueRecovery(user);
     this.pending.delete(name);
     this.save();
     this.revoke(name, token);
+    return codes;
+  }
+
+  /** Other recovery codes, for who has the password: the old ones stop working. */
+  async renewRecovery(name: string, password: unknown): Promise<string[]> {
+    const user = await this.own(name, password);
+    if (user.totp === null) throw refuse("INVALID_STATE", "two_factor_off");
+    const codes = this.issueRecovery(user);
+    this.save();
+    return codes;
   }
 
   async stopTwoFactor(name: string, password: unknown): Promise<void> {
     const user = await this.own(name, password);
     user.totp = null;
+    delete user.recovery;
     this.save();
   }
 
@@ -339,11 +389,12 @@ export class Accounts {
   prepareImport(exported: ExportedUser[]): () => void {
     if (exported.length > 0) this.writable();
     const next = new Map<string, User>();
-    for (const { totp_secret: secret, ...user } of exported.map(parseUser)) {
+    for (const { totp_secret: secret, recovery, ...user } of exported.map(parseUser)) {
       if (next.has(user.name) || this.reserved.has(user.name)) throw refuse("ID_CONFLICT", "name_taken");
       next.set(user.name, {
         name: user.name, role: user.role, disabled: user.disabled, salt: user.salt, hash: user.hash,
         totp: secret === null ? null : this.seal(Buffer.from(secret, "hex"), user.name),
+        ...(recovery === undefined ? {} : { recovery: [...recovery] }),
       });
     }
     if (next.size > USERS_MAX) throw refuse("RESOURCE_EXHAUSTED", "too_many_users");

@@ -84,7 +84,12 @@ export function adminRoutes(api: Api): Router {
     try {
       const session = await accounts.login(api.clientAddress(request), fields.user, fields.password, fields.code);
       record(session.identity, "auth.login", "account", "ACCEPTED");
-      return { token: session.token, expires_at: session.expiresAt, actor: session.identity.actor, role: session.identity.role };
+      const left = session.recoveryLeft;
+      if (left !== undefined) record(session.identity, "auth.recovery_code_used", "account", "ACCEPTED");
+      return {
+        token: session.token, expires_at: session.expiresAt, actor: session.identity.actor, role: session.identity.role,
+        ...(left === undefined ? {} : { recovery_codes_left: left }),
+      };
     } catch (thrown) {
       const reason = String((thrown as ApiError).details?.reason ?? "INTERNAL_FAULT");
       // Asking for the code is not a failure, and held back attempts would only fill the audit.
@@ -99,7 +104,11 @@ export function adminRoutes(api: Api): Router {
   });
   route("get", "/auth/account", "auth.account", "anyone", ({ identity, token }) => {
     const session = accounts.session(token) !== null;
-    return { actor: identity.actor, role: identity.role, kind: session ? "user" : "token", two_factor: session && accounts.twoFactor(identity.actor) };
+    return {
+      actor: identity.actor, role: identity.role, kind: session ? "user" : "token",
+      two_factor: session && accounts.twoFactor(identity.actor),
+      recovery_codes_left: session ? accounts.recoveryLeft(identity.actor) : 0,
+    };
   });
   route("post", "/auth/password", "auth.password", "user", async ({ identity, token, fields }) => {
     await accounts.changePassword(identity.actor, fields.current, fields.password, token);
@@ -107,9 +116,10 @@ export function adminRoutes(api: Api): Router {
   });
   route("post", "/auth/two-factor/start", "auth.two_factor_start", "user", ({ identity, fields }) => accounts.startTwoFactor(identity.actor, fields.password));
   route("post", "/auth/two-factor/confirm", "auth.two_factor_on", "user", ({ identity, token, fields }) => {
-    accounts.confirmTwoFactor(identity.actor, fields.code, token);
-    return {};
+    return { recovery_codes: accounts.confirmTwoFactor(identity.actor, fields.code, token) };
   });
+  route("post", "/auth/two-factor/recovery", "auth.recovery_codes_renew", "user", async ({ identity, fields }) =>
+    ({ recovery_codes: await accounts.renewRecovery(identity.actor, fields.password) }));
   route("post", "/auth/two-factor/off", "auth.two_factor_off", "user", async ({ identity, fields }) => {
     await accounts.stopTwoFactor(identity.actor, fields.password);
     return {};

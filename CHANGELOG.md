@@ -6,6 +6,7 @@ All notable changes to this project are documented here.
 
 ### Added
 
+- Recovery codes for the one-time codes: ten single-use codes answered when they are switched on, kept only as digests, accepted at sign-in in place of the code under the same limit of attempts, renewable with the password (`POST /api/auth/two-factor/recovery`) and written to the audit.
 - `SYNWAVE_TRUST_PROXY` (off by default): behind a proxy of this computer, failed attempts are counted by the client address it sends.
 - The configuration in force, the alarms (latched faults included), the audit and the last request to mute outlive a restart when `SYNWAVE_DATA_DIR` is set. An unreadable state is kept aside and raises `STATE_NOT_RESTORED`; a failing disk raises `STATE_NOT_SAVED`.
 - Encrypted backup and restore for an administrator (`/api/admin/backup`), restoring only with the mute confirmed and the transmitter disarmed.
