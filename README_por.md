@@ -62,7 +62,7 @@ Disponibiliza HTTP, WebSocket e MQTT, vai buscar os contratos ao SYNWAVE-CORE e 
 
 ## 🔧 O que existe hoje
 
-Um primeiro servidor TypeScript sobre um subsistema simulado: estado, telemetria com qualidade e frescura, alarmes, eventos, transações de configuração e cinco funções de utilizador, com testes. Ninguém consegue entrar sem um ficheiro de utilizadores, só escuta no próprio computador e nenhum pedido o faz emitir. A API, em rascunho, está em docs/API.md.
+Um primeiro servidor TypeScript sobre um subsistema simulado: estado, telemetria com qualidade e frescura, alarmes, eventos, transações de configuração e cinco funções de utilizador, com testes. Diz a cada chamador quem é e o que a sua função permite, e os testes falham quando uma rota, uma permissão, um código de erro ou uma mensagem difere dos contratos OpenAPI e AsyncAPI do SYNWAVE-CORE. Ninguém consegue entrar sem um ficheiro de utilizadores, só escuta no próprio computador e nenhum pedido o faz emitir. A API, em rascunho, está em docs/API.md.
 
 ## 📊 Estado do projeto
 
