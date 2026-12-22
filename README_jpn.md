@@ -64,6 +64,28 @@ HTTP、WebSocket、MQTT を提供し、契約は SYNWAVE-CORE から取り、ハ
 
 シミュレーションしたサブシステム上で動く最初の TypeScript サーバーです。状態、品質と鮮度を持つテレメトリ、アラーム、イベント、設定トランザクション、5 つのユーザーロール、テストがあります。呼び出し元に本人とロールで許可される操作を返し、ルート、権限、エラーコード、メッセージが SYNWAVE-CORE の OpenAPI・AsyncAPI 契約と食い違うとテストが失敗します。ユーザーファイルを与えるまで誰もログインできず、待ち受けは自機のみで、どの要求でも送信させることはできません。API の草案は docs/API.md にあります。
 
+## 📸 スクリーンショット
+
+表示されているコマンドの実際の出力を `tools/screenshots.py`（ワークフロー `Screenshots`）が画像にしたものです。値はすべてシミュレーションであり、ハードウェアの測定値ではありません。
+
+<p align="center">
+  <img src="docs/screenshots/health-and-system.png" alt="ヘルスとシステム状態" width="90%">
+  <br>
+  <sub>ヘルスとシステム状態</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/telemetry.png" alt="テレメトリの読み取り値" width="90%">
+  <br>
+  <sub>テレメトリの読み取り値</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/fault-and-alarms.png" alt="模擬障害とそれによるアラーム" width="90%">
+  <br>
+  <sub>模擬障害とそれによるアラーム</sub>
+</p>
+
 ## 📊 プロジェクトの状況
 
 | 項目 | 状態 |

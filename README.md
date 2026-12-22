@@ -64,6 +64,28 @@ It offers HTTP, WebSocket and MQTT, takes its contracts from SYNWAVE-CORE and ne
 
 A first TypeScript server over a simulated subsystem: state, telemetry with quality and freshness, alarms, events, configuration transactions and five user roles, with tests. It tells each caller who they are and what the role allows, and tests fail when a route, a permission, an error code or a message differs from the OpenAPI and AsyncAPI contracts of SYNWAVE-CORE. Nobody can log in until a user file is given, it listens on the local computer only and no request can make it transmit. The draft API is in docs/API.md.
 
+## 📸 Screenshots
+
+Real output of the commands shown, drawn as pictures by `tools/screenshots.py` (workflow `Screenshots`). Every value is simulated, not a measurement of hardware.
+
+<p align="center">
+  <img src="docs/screenshots/health-and-system.png" alt="Health and system state" width="90%">
+  <br>
+  <sub>Health and system state</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/telemetry.png" alt="Telemetry readings" width="90%">
+  <br>
+  <sub>Telemetry readings</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/fault-and-alarms.png" alt="A simulated fault and the alarm it raises" width="90%">
+  <br>
+  <sub>A simulated fault and the alarm it raises</sub>
+</p>
+
 ## 📊 Project status
 
 | Item | State |
