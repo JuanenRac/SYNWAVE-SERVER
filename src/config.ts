@@ -137,6 +137,7 @@ export function loadConfig(env: Env = process.env): Config {
       stateDir: env.SYNWAVE_UPDATE_STATE_DIR ?? "",
       publicKey: env.SYNWAVE_UPDATE_PUBLIC_KEY ?? "",
       maxBytes: integer(env, "SYNWAVE_UPDATE_MAX_MB", 50, 1, 200) * 1024 * 1024,
+      checkHours: integer(env, "SYNWAVE_UPDATE_CHECK_HOURS", 24, 0, 168),
     },
   };
 }
