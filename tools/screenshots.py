@@ -8,12 +8,12 @@ import base64
 import hashlib
 import json
 import os
-import secrets
 import subprocess
 import sys
 import tempfile
 import time
 import urllib.request
+import uuid
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -46,7 +46,7 @@ def fault_file(folder: Path, name: str) -> Path:
     """The body of the command that switches a simulated fault on."""
     path = folder / f"{name}.json"
     stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-    path.write_text(json.dumps({"command_id": secrets.token_hex(16), "actor": "demo-engineer", "target": "simulator", "action": "sim.fault",
+    path.write_text(json.dumps({"command_id": str(uuid.uuid4()), "actor": "demo-engineer", "target": "simulator", "action": "sim.fault",
                                 "timestamp_utc": stamp, "parameters": {"fault": name, "active": True}}), encoding="utf-8")
     return path
 
