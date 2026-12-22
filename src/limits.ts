@@ -34,6 +34,12 @@ function optionalNumber(value: unknown, name: string): number | undefined {
 }
 
 /** Reads the document of the limits file; a document that is not fully understood is an error, never ignored. */
+const RULE_FIELDS: Record<string, readonly string[]> = {
+  number: ["type", "min", "max"],
+  string: ["type", "values", "max_length"],
+  boolean: ["type"],
+};
+
 export function parseLimits(document: unknown): Limits {
   if (!isObject(document)) bad("the file must hold an object");
   for (const key of Object.keys(document)) if (!["allow_unknown", "rules"].includes(key)) bad(`unknown field ${key}`);
@@ -42,22 +48,25 @@ export function parseLimits(document: unknown): Limits {
   const rules: Record<string, Rule> = {};
   for (const [name, raw] of Object.entries(document.rules)) {
     if (!isObject(raw)) bad(`the rule of ${name} must be an object`);
+    const known = typeof raw.type === "string" && Object.hasOwn(RULE_FIELDS, raw.type) ? RULE_FIELDS[raw.type] : undefined;
+    for (const key of Object.keys(raw)) if (known !== undefined && !known.includes(key)) bad(`the rule of ${name} has an unknown field ${key}`);
+    const set = (rule: Rule) => Object.defineProperty(rules, name, { value: rule, enumerable: true, writable: true, configurable: true });
     if (raw.type === "number") {
       const min = optionalNumber(raw.min, `${name}.min`);
       const max = optionalNumber(raw.max, `${name}.max`);
       if (min !== undefined && max !== undefined && min > max) bad(`${name}: min is above max`);
-      rules[name] = { type: "number", ...(min === undefined ? {} : { min }), ...(max === undefined ? {} : { max }) };
+      set({ type: "number", ...(min === undefined ? {} : { min }), ...(max === undefined ? {} : { max }) });
     } else if (raw.type === "string") {
       const maxLength = optionalNumber(raw.max_length, `${name}.max_length`);
       if (raw.values !== undefined && (!Array.isArray(raw.values) || raw.values.length === 0 || !raw.values.every((v) => typeof v === "string"))) {
         bad(`${name}.values must be a list of texts`);
       }
-      rules[name] = {
+      set({
         type: "string", ...(raw.values === undefined ? {} : { values: raw.values as string[] }),
         ...(maxLength === undefined ? {} : { max_length: maxLength }),
-      };
+      });
     } else if (raw.type === "boolean") {
-      rules[name] = { type: "boolean" };
+      set({ type: "boolean" });
     } else {
       bad(`the rule of ${name} needs a type: number, string or boolean`);
     }
@@ -69,14 +78,15 @@ export function parseLimits(document: unknown): Limits {
 export function violations(settings: Settings, limits: Limits): { setting: string; reason: string }[] {
   const found: { setting: string; reason: string }[] = [];
   for (const [name, value] of Object.entries(settings)) {
-    const rule = limits.rules[name];
+    const rule = Object.hasOwn(limits.rules, name) ? limits.rules[name] : undefined;
     if (rule === undefined) {
       if (!limits.allowUnknown) found.push({ setting: name, reason: "no rule for this setting" });
     } else if (typeof value !== rule.type) {
       found.push({ setting: name, reason: `expected ${rule.type}` });
     } else if (rule.type === "number") {
       const n = value as number;
-      if (rule.min !== undefined && n < rule.min) found.push({ setting: name, reason: "below the minimum" });
+      if (!Number.isFinite(n)) found.push({ setting: name, reason: "not a finite number" });
+      else if (rule.min !== undefined && n < rule.min) found.push({ setting: name, reason: "below the minimum" });
       else if (rule.max !== undefined && n > rule.max) found.push({ setting: name, reason: "above the maximum" });
     } else if (rule.type === "string") {
       const s = value as string;

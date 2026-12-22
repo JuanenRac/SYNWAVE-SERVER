@@ -27,6 +27,10 @@ All notable changes to this project are documented here.
 - Everything is in memory: a restart forgets the configuration, the latched faults and the audit.
 - The freshness limit is a value for the simulator. Nothing has run on SYNWAVE hardware.
 
+### Fixed
+
+- The limits file is read strictly in each rule: a field the rule does not know (for example `mn` for `min`) is now an error that stops the start, instead of being ignored and leaving the limit out. A rule or a setting called `__proto__` is kept as an ordinary name, a setting called like a property of every object no longer finds a rule by inheritance, and a number that is not finite (not a number, plus or minus infinity) is reported as `not a finite number` instead of passing a range. Tests in `tests/limits-strict.test.ts`.
+
 ### Changed
 
 - READMEs regenerated from the shared source.
