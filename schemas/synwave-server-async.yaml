@@ -338,3 +338,13 @@ components:
             deadline:
               type: string
               format: date-time
+        mute_feedback:
+          type: object
+          required: [command_mute, rf_permit, rf_silent]
+          properties:
+            command_mute:
+              type: [boolean, "null"]
+            rf_permit:
+              type: [boolean, "null"]
+            rf_silent:
+              type: [boolean, "null"]
