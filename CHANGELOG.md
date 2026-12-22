@@ -34,6 +34,7 @@ All notable changes to this project are documented here.
 ### Fixed
 
 - The limits file is read strictly in each rule: a field the rule does not know (for example `mn` for `min`) is now an error that stops the start, instead of being ignored and leaving the limit out. A rule or a setting called `__proto__` is kept as an ordinary name, a setting called like a property of every object no longer finds a rule by inheritance, and a number that is not finite (not a number, plus or minus infinity) is reported as `not a finite number` instead of passing a range. Tests in `tests/limits-strict.test.ts`.
+- The `sequence` of `GET /api/v1/events` is read as plain ASCII decimal digits (1 to 15) and nothing else. Before, it was read with `Number()`, which also took hexadecimal (`0x10`), an exponent (`1e3`), a sign, spaces and a final line break; any of those, full-width or Arabic digits, and more than 15 digits now ask for a snapshot, as a number that is not understood already did. A negative sequence no longer means "everything kept". Tests in `tests/query-digits.test.ts`.
 
 ### Changed
 
