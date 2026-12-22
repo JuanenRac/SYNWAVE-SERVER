@@ -6,6 +6,14 @@ All notable changes to this project are documented here.
 
 ### Added
 
+- Updates of the programs for an administrator, in two ways: from the newest release of the repository on GitHub (`SYNWAVE_UPDATE_GITHUB`) and from a package uploaded directly (`SYNWAVE_UPDATE_UPLOAD`). Both are off by default. Routes under `/api/admin/update`, described in `docs/API.md`; every order is in the audit.
+- Nothing is accepted without an Ed25519 signature that binds component, version and SHA-256, checked with a public key set on the machine (`SYNWAVE_UPDATE_PUBLIC_KEY`); no key is in the repository. The archive may hold plain files only.
+- Update agent (`dist/update-agent.mjs`): runs apart from the server, checks the package again, installs beside the version in place, restarts the service, asks whether it is well and puts the previous one back when it is not or when a run was cut. Off unless `SYNWAVE_AGENT_ENABLED=1`.
+- Return to the previous version on request, and a simulator of the whole flow (`SYNWAVE_UPDATE_SIMULATE`).
+- `tools/sign_package.mjs` writes the `.sha256` and `.sig` of a package with a private key kept outside the repository.
+
+### Added
+
 - Screenshots in the README files (`docs/screenshots`), with `tools/screenshots.py` and the `Screenshots` workflow that take them again. The data shown is simulated.
 
 ### Fixed

@@ -148,6 +148,24 @@ Every answer of `/api/v1` has `request_id`, `timestamp_utc`, `system_boot_id`, `
 | `BUSY` | 503 | No fresh telemetry from the subsystem |
 | `INTERNAL_FAULT` | 500 | Internal fault |
 
+## Updates of the programs
+
+Only the role `administrator`, with the same `Authorization` header. These routes are not part of `/api/v1` nor of the radio contract of SYNWAVE-CORE. Both ways are off unless switched on (`SYNWAVE_UPDATE_GITHUB`, `SYNWAVE_UPDATE_UPLOAD`).
+
+| Route | What it does |
+|---|---|
+| `GET /api/admin/update` | switches, installed versions, the package waiting for a decision and the last report |
+| `POST /api/admin/update/github` | `{"component": "server" or "studio"}`: downloads the newest release and checks it; installs nothing |
+| `POST /api/admin/update/upload` | the package as `application/octet-stream`, its name in `X-Synwave-File` and its signature in `X-Synwave-Signature`; installs nothing |
+| `POST /api/admin/update/install` | `{"plan_id": ..., "confirm": true}`, with `"downgrade": true` for an older version |
+| `POST /api/admin/update/rollback` | `{"component": ..., "confirm": true}`: back to the previous version |
+
+A refusal carries the usual error code and `details.reason`: `disabled`, `unavailable`, `no_key`, `busy`, `bad_name`, `bad_signature`, `bad_hash`, `bad_archive`, `unsafe_path`, `wrong_content`, `too_large`, `no_release`, `incomplete_release`, `github_unreachable`, `plan_changed`, `already_installed`, `downgrade_unconfirmed`, `nothing_to_restore`, `confirmation_missing`, `bad_request`.
+
+A release on GitHub carries `synwave-<component>-<version>.tgz`, `.sha256` and `.sig`. The signature is Ed25519, 128 hexadecimal digits, over `synwave-pkg/1|<component>|<version>|<sha256>`; `tools/sign_package.mjs` writes both files.
+
+The server only receives and checks. The installation is done by the update agent (`dist/update-agent.mjs`), started by systemd when the request file appears, with its own settings in a file only root can write: `SYNWAVE_AGENT_ENABLED=1`, `SYNWAVE_UPDATE_PUBLIC_KEY`, and optionally `SYNWAVE_AGENT_ALLOW_DOWNGRADE=1`, `SYNWAVE_UPDATE_PREFIX` (default `/opt/synwave`), `SYNWAVE_UPDATE_DIR`, `SYNWAVE_UPDATE_STATE_DIR` and `SYNWAVE_AGENT_HEALTH_URL`. It installs into `<prefix>/releases` and switches the link `<prefix>/<component>`; the previous version is kept.
+
 ## WebSocket `/ws`
 
 On connection the server sends its status. To receive more, the first message has to be `{"type": "auth", "token": "<token>"}` within ten seconds;

@@ -5,6 +5,7 @@
 // =============================================================================
 import { readFileSync } from "node:fs";
 import { parseLimits, type Limits } from "./limits.ts";
+import type { UpdateConfig } from "./update/manager.ts";
 
 export interface Config {
   host: string;
@@ -39,6 +40,8 @@ export interface Config {
   authFailuresPerMinute: number;
   /** Web origins that may open the WebSocket; none by default. */
   allowedOrigins: string[];
+  /** Updating the programs; every way is off unless switched on. */
+  update: UpdateConfig;
 }
 
 type Env = Record<string, string | undefined>;
@@ -108,5 +111,14 @@ export function loadConfig(env: Env = process.env): Config {
     commandMaxAgeMs: integer(env, "SYNWAVE_COMMAND_MAX_AGE_MS", 60_000, 1000, 600_000),
     authFailuresPerMinute: integer(env, "SYNWAVE_AUTH_FAILURES_PER_MINUTE", 10, 1, 1000),
     allowedOrigins: (env.SYNWAVE_ALLOWED_ORIGINS ?? "").split(",").map((origin) => origin.trim()).filter(Boolean),
+    update: {
+      upload: flag(env, "SYNWAVE_UPDATE_UPLOAD"),
+      github: flag(env, "SYNWAVE_UPDATE_GITHUB"),
+      simulate: flag(env, "SYNWAVE_UPDATE_SIMULATE"),
+      dir: env.SYNWAVE_UPDATE_DIR ?? "",
+      stateDir: env.SYNWAVE_UPDATE_STATE_DIR ?? "",
+      publicKey: env.SYNWAVE_UPDATE_PUBLIC_KEY ?? "",
+      maxBytes: integer(env, "SYNWAVE_UPDATE_MAX_MB", 50, 1, 200) * 1024 * 1024,
+    },
   };
 }

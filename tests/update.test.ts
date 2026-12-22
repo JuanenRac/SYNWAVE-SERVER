@@ -1,0 +1,244 @@
+// =============================================================================
+// SYNWAVE - tests/update.test.ts
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
+// The updates of the programs: the checks of a package, the two ways in over
+// HTTP and the update agent on a throwaway folder. The keys are made for each
+// run and no network is used.
+import assert from "node:assert/strict";
+import { generateKeyPairSync, sign } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { gzipSync } from "node:zlib";
+import { createSynwaveServer } from "../src/app.ts";
+import { loadConfig } from "../src/config.ts";
+import { VERSION } from "../src/status.ts";
+import { latestPackage } from "../src/update/github.ts";
+import { Installer, type AgentOptions } from "../src/update/installer.ts";
+import { UpdateManager, type UpdateConfig } from "../src/update/manager.ts";
+import { compareVersions, PackageError, readArchive, sha256, signedText, verifyPackage, type Component } from "../src/update/package.ts";
+import { build, TOKENS } from "./helpers.ts";
+
+const pair = generateKeyPairSync("ed25519");
+const KEY = pair.publicKey.export({ format: "der", type: "spki" }).subarray(-32).toString("hex");
+
+function tar(files: [string, string, string?][]): Buffer {
+  const blocks: Buffer[] = [];
+  for (const [name, content, type = "0"] of files) {
+    const header = Buffer.alloc(512);
+    header.write(name, 0);
+    header.write(content.length.toString(8).padStart(11, "0"), 124);
+    header.write(type, 156);
+    const data = Buffer.alloc(Math.ceil(content.length / 512) * 512);
+    data.write(content);
+    blocks.push(header, data);
+  }
+  return gzipSync(Buffer.concat([...blocks, Buffer.alloc(1024)]));
+}
+
+function packed(component: Component, version: string) {
+  const archive = component === "server"
+    ? tar([["dist/server.mjs", `// ${version}`], ["package.json", JSON.stringify({ version })], ["package-lock.json", "{}"]])
+    : tar([["dist/index.html", version]]);
+  const signature = sign(null, signedText(component, version, sha256(archive)), pair.privateKey).toString("hex");
+  return { name: `synwave-${component}-${version}.tgz`, archive, signature };
+}
+
+const reason = (expected: string) => (error: unknown) => error instanceof PackageError && error.reason === expected;
+
+test("a package is accepted only with its name, its signature and its content", () => {
+  const good = packed("server", "9.0.0");
+  assert.equal(verifyPackage(good.name, good.archive, good.signature, KEY).version, "9.0.0");
+  assert.throws(() => verifyPackage("synwave-server-9.0.1.tgz", good.archive, good.signature, KEY), reason("bad_signature"));
+  assert.throws(() => verifyPackage(good.name, good.archive, "0".repeat(128), KEY), reason("bad_signature"));
+  assert.throws(() => verifyPackage(good.name, good.archive, good.signature, ""), reason("no_key"));
+  assert.throws(() => verifyPackage("../synwave-server-9.0.0.tgz", good.archive, good.signature, KEY), reason("bad_name"));
+  const other = generateKeyPairSync("ed25519").privateKey;
+  const forged = sign(null, signedText("server", "9.0.0", sha256(good.archive)), other).toString("hex");
+  assert.throws(() => verifyPackage(good.name, good.archive, forged, KEY), reason("bad_signature"));
+  assert.equal(compareVersions("1.10.0", "1.9.9"), 1);
+  assert.equal(compareVersions("1.0.0", "1.0.0.1"), -1);
+});
+
+test("an archive that leaves its folder, holds a link or is cut is refused", () => {
+  assert.throws(() => readArchive(tar([["../etc/passwd", "x"]])), reason("unsafe_path"));
+  assert.throws(() => readArchive(tar([["/etc/passwd", "x"]])), reason("unsafe_path"));
+  assert.throws(() => readArchive(tar([["dist/link", "", "2"]])), reason("unsafe_path"));
+  assert.throws(() => readArchive(tar([["a", "1"], ["a", "2"]])), reason("bad_archive"));
+  assert.throws(() => readArchive(Buffer.from("not a package")), reason("bad_archive"));
+});
+
+test("the GitHub way follows only the release of its repository and checks the published hash", async () => {
+  const good = packed("studio", "9.0.0");
+  const base = "https://github.com/JuanenRac/SYNWAVE-STUDIO/releases/download/v9.0.0/";
+  const transport = (hash: string, host = base) => (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.endsWith("/releases/latest")) {
+      const assets = ["", ".sha256", ".sig"].map((end) => ({ name: good.name + end, browser_download_url: host + good.name + end }));
+      return new Response(JSON.stringify({ tag_name: "v9.0.0", assets }));
+    }
+    return new Response(url.endsWith(".sha256") ? `${hash}  ${good.name}\n` : url.endsWith(".sig") ? `${good.signature}\n` : new Uint8Array(good.archive));
+  }) as typeof fetch;
+  const found = await latestPackage(transport(sha256(good.archive)), "studio", 1024 * 1024);
+  assert.equal(found.name, good.name);
+  assert.equal(found.signature, good.signature);
+  await assert.rejects(latestPackage(transport("0".repeat(64)), "studio", 1024 * 1024), reason("bad_hash"));
+  await assert.rejects(latestPackage(transport(sha256(good.archive), "https://example.invalid/"), "studio", 1024 * 1024), reason("incomplete_release"));
+  await assert.rejects(latestPackage(transport(sha256(good.archive)), "studio", 10), reason("too_large"));
+  await assert.rejects(latestPackage((async () => new Response("", { status: 404 })) as typeof fetch, "studio", 10), reason("no_release"));
+});
+
+test("both ways are off by default", () => {
+  const { update } = loadConfig({});
+  assert.deepEqual([update.upload, update.github, update.simulate, update.publicKey], [false, false, false, ""]);
+});
+
+async function served(env: Record<string, string>, run: (call: (path: string, init?: RequestInit, role?: keyof typeof TOKENS) => Promise<{ status: number; data: any; error: any }>, audit: () => string[]) => Promise<void>) {
+  const bench = build(env);
+  const server = createSynwaveServer(bench.api);
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/admin/update`;
+  try {
+    await run(async (path, init = {}, role = "administrator") => {
+      const response = await fetch(base + path, { ...init, headers: { Authorization: `Bearer ${TOKENS[role]}`, ...(init.headers as Record<string, string> | undefined) } });
+      const body = (await response.json()) as { data?: unknown; error?: unknown };
+      return { status: response.status, data: body.data as any, error: body.error as any };
+    }, () => bench.system.audit.map((entry) => `${entry.action} ${entry.outcome}`));
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+}
+
+const json = (body: unknown): RequestInit => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+const upload = (item: { name: string; archive: Buffer; signature: string }): RequestInit => ({
+  method: "POST", body: new Uint8Array(item.archive),
+  headers: { "Content-Type": "application/octet-stream", "X-Synwave-File": item.name, "X-Synwave-Signature": item.signature },
+});
+
+test("only an administrator reaches the updates, and a way that is off refuses", async () => {
+  await served({}, async (call, audit) => {
+    for (const role of ["viewer", "operator", "engineer", "service"] as const) {
+      assert.equal((await call("", {}, role)).status, 403, role);
+      assert.equal((await call("/upload", upload(packed("server", "9.0.0")), role)).status, 403, role);
+    }
+    assert.equal((await call("", { headers: { Authorization: "Bearer nobody" } })).status, 401);
+    const view = (await call("")).data;
+    assert.deepEqual([view.upload, view.github, view.plan], [false, false, null]);
+    assert.equal((await call("/upload", upload(packed("server", "9.0.0")))).error.details.reason, "disabled");
+    assert.equal((await call("/github", json({ component: "server" }))).error.details.reason, "disabled");
+    assert.equal((await call("/rollback", json({ component: "server", confirm: true }))).error.details.reason, "disabled");
+    assert.ok(audit().includes("update.upload PERMISSION_DENIED"));
+    assert.ok(audit().includes("update.upload disabled"));
+  });
+});
+
+test("upload, install and go back on the simulator", async () => {
+  await served({ SYNWAVE_UPDATE_UPLOAD: "1", SYNWAVE_UPDATE_SIMULATE: "1", SYNWAVE_UPDATE_PUBLIC_KEY: KEY, SYNWAVE_UPDATE_MAX_MB: "1" }, async (call, audit) => {
+    const good = packed("server", "9.0.0");
+    assert.equal((await call("/upload", upload({ ...good, signature: "f".repeat(128) }))).error.details.reason, "bad_signature");
+    assert.equal((await call("/upload", upload({ ...good, archive: Buffer.alloc(1024 * 1024 + 1) }))).status, 413);
+    const plan = (await call("/upload", upload(good))).data.plan;
+    assert.deepEqual([plan.component, plan.version, plan.installed, plan.change, plan.source], ["server", "9.0.0", VERSION, "upgrade", "upload"]);
+    assert.equal(plan.signature, undefined);
+    assert.equal((await call("/install", json({ plan_id: plan.plan_id }))).error.details.reason, "confirmation_missing");
+    assert.equal((await call("/install", json({ plan_id: "other", confirm: true }))).error.details.reason, "plan_changed");
+    const done = (await call("/install", json({ plan_id: plan.plan_id, confirm: true }))).data;
+    assert.equal(done.report.state, "done");
+    assert.equal(done.components[0].installed, "9.0.0");
+    const older = (await call("/upload", upload(packed("server", "8.0.0")))).data.plan;
+    assert.equal((await call("/install", json({ plan_id: older.plan_id, confirm: true }))).error.details.reason, "downgrade_unconfirmed");
+    const back = (await call("/rollback", json({ component: "server", confirm: true }))).data;
+    assert.equal(back.components[0].installed, VERSION);
+    assert.ok(audit().includes("update.install ACCEPTED"));
+  });
+});
+
+function folders() {
+  const root = mkdtempSync(join(tmpdir(), "synwave-update-"));
+  const options: AgentOptions = {
+    enabled: true, allowDowngrade: false, publicKey: KEY, maxBytes: 1024 * 1024,
+    spool: join(root, "spool"), state: join(root, "state"), prefix: join(root, "opt"),
+  };
+  mkdirSync(join(options.prefix, "server", "dist"), { recursive: true });
+  writeFileSync(join(options.prefix, "server", "package.json"), JSON.stringify({ version: "1.0.0" }));
+  writeFileSync(join(options.prefix, "server", "dist", "server.mjs"), "// 1.0.0");
+  const config: UpdateConfig = { upload: true, github: false, simulate: false, dir: options.spool, stateDir: options.state, publicKey: KEY, maxBytes: options.maxBytes };
+  const calls: string[] = [];
+  const agent = (well: (version: string) => boolean, change: Partial<AgentOptions> = {}) => new Installer({ ...options, ...change }, {
+    installDependencies: async () => void calls.push("npm"),
+    restart: async () => void calls.push("restart"),
+    healthy: async (_component, version) => well(version),
+  });
+  const running = () => readFileSync(join(options.prefix, "server", "dist", "server.mjs"), "utf8");
+  const ask = (version: string) => {
+    const manager = new UpdateManager(config);
+    const item = packed("server", version);
+    const view = manager.upload(item.name, item.archive, item.signature) as { plan: { plan_id: string } };
+    manager.install(view.plan.plan_id, true);
+    return manager;
+  };
+  return { root, options, config, calls, agent, running, ask };
+}
+
+test("the agent installs beside the old version and goes back on request", async () => {
+  const bench = folders();
+  try {
+    const manager = bench.ask("9.0.0");
+    assert.throws(() => manager.upload("a", Buffer.alloc(0), ""), /refused/);
+    assert.equal((await bench.agent(() => true).run())?.state, "done");
+    assert.equal(bench.running(), "// 9.0.0");
+    assert.equal(existsSync(join(bench.options.spool, "request.json")), false);
+    assert.deepEqual(bench.calls, ["npm", "restart"]);
+    new UpdateManager(bench.config).rollback("server");
+    assert.equal((await bench.agent(() => true).run())?.state, "done");
+    assert.equal(bench.running(), "// 1.0.0");
+    assert.equal(await bench.agent(() => true).run(), null);
+  } finally {
+    rmSync(bench.root, { recursive: true, force: true });
+  }
+});
+
+test("the agent puts the old version back when the new one is not well, and finishes a cut run", async () => {
+  const bench = folders();
+  try {
+    bench.ask("9.0.0");
+    const report = await bench.agent((version) => version !== "9.0.0").run();
+    assert.deepEqual([report?.state, report?.error], ["rolled_back", "not_healthy"]);
+    assert.equal(bench.running(), "// 1.0.0");
+    writeFileSync(join(bench.options.state, "journal.json"), JSON.stringify({ action: "install", component: "server", folder: "server-initial", version: "1.0.0" }));
+    assert.equal(await bench.agent(() => true).recover(), true);
+    assert.equal(bench.running(), "// 1.0.0");
+  } finally {
+    rmSync(bench.root, { recursive: true, force: true });
+  }
+});
+
+test("the agent decides with its own switch and its own key, whatever the server asked", async () => {
+  const bench = folders();
+  try {
+    bench.ask("9.0.0");
+    assert.equal((await bench.agent(() => true, { enabled: false }).run())?.error, "agent_disabled");
+    bench.ask("9.0.0");
+    assert.equal((await bench.agent(() => true, { publicKey: "1".repeat(64) }).run())?.error, "bad_signature");
+    bench.ask("9.0.0");
+    writeFileSync(join(bench.options.spool, "staged", "synwave-server-9.0.0.tgz"), "swapped after the check");
+    assert.equal((await bench.agent(() => true).run())?.error, "bad_signature");
+    assert.equal(bench.running(), "// 1.0.0");
+    bench.ask("9.0.0");
+    await bench.agent(() => true).run();
+    const manager = new UpdateManager(bench.config);
+    const old = packed("server", "0.0.1");
+    const view = manager.upload(old.name, old.archive, old.signature) as { plan: { plan_id: string } };
+    manager.install(view.plan.plan_id, true);
+    // The server already runs VERSION in this test, so the agent is the one that knows 9.0.0 is in place.
+    assert.equal((await bench.agent(() => true).run())?.error, "downgrade_refused");
+    assert.equal(bench.running(), "// 9.0.0");
+  } finally {
+    rmSync(bench.root, { recursive: true, force: true });
+  }
+});
