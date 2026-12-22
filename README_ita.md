@@ -62,7 +62,7 @@ Offre HTTP, WebSocket e MQTT, prende i contratti da SYNWAVE-CORE e non accede ma
 
 ## 🔧 Cosa c'è oggi
 
-Un primo server TypeScript su un sottosistema simulato: stato, telemetria con qualità e attualità, allarmi, eventi, transazioni di configurazione e cinque ruoli utente, con test. Dice a ogni chiamante chi è e cosa permette il suo ruolo, e i test falliscono quando un percorso, un permesso, un codice di errore o un messaggio differisce dai contratti OpenAPI e AsyncAPI di SYNWAVE-CORE. Nessuno può accedere finché non gli si dà un file degli utenti, ascolta solo sul computer locale e nessuna richiesta può farlo trasmettere. L'API, in bozza, è in docs/API.md.
+Un primo server TypeScript su un sottosistema simulato: stato, telemetria con qualità e attualità, allarmi, eventi, transazioni di configurazione e cinque ruoli utente, con test. Dice a ogni chiamante chi è e cosa permette il suo ruolo, e i test falliscono quando un percorso, un permesso, un codice di errore o un messaggio differisce dai contratti OpenAPI e AsyncAPI di SYNWAVE-CORE. Nessuno può accedere finché non gli si dà un file degli utenti, ascolta solo sul computer locale e nessuna richiesta può farlo trasmettere. L'API, in bozza, è in docs/API.md. Una richiesta di silenziamento RF è data per eseguita solo quando tre letture simulate concordano; fino ad allora risulta richiesta e, scaduto un termine, non confermata, con un allarme critico. Un amministratore può aggiornare i programmi dall'ultima release di GitHub o da un pacchetto caricato, e viene accettato solo ciò che è firmato; entrambe le vie sono disattivate per impostazione predefinita e nulla è stato provato su una macchina reale.
 
 ## 📸 Schermate
 
