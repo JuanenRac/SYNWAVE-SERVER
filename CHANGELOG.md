@@ -6,6 +6,14 @@ All notable changes to this project are documented here.
 
 - The list of characters that RDS can carry is written as plain ranges; the set is the same.
 
+### Added
+
+- The public key that verifies the signed release packages (`docs/synwave-update-key.pem`) and how to check a download (`docs/VERIFYING_DOWNLOADS.md`).
+
+### Changed
+
+- README (eight languages) and architecture page: how to check a download.
+
 ## [0.0.4] - Accounts, contents, nodes and release public key
 
 ### Added
