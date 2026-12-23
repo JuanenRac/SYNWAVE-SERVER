@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.0.4] - Accounts, contents, nodes and release public key
+
 ### Added
 
 - The lists of states, codes and permissions come from the generated file of SYNWAVE-CORE (`src/shared.ts`, copied by `tools/sync_contracts.py` and checked against its digest); the server no longer writes its own, and a test fails when a source writes one of them again. The API catalogue now holds every code of the single list; the new ones are not given by any route yet.
