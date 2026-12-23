@@ -282,6 +282,17 @@ export class Api {
         method: "POST", path: "/api/v1/programme/release", permission: "programme", action: "programme.release",
         target: () => "programme", run: () => system.programme.release(),
       },
+      { method: "GET", path: "/api/v1/rds", permission: "read", run: () => system.rds.view() },
+      {
+        method: "POST", path: "/api/v1/rds/settings", permission: "configure", action: "rds.settings",
+        target: () => "rds",
+        run: (command) => system.rds.replace(command.parameters?.base_revision, command.parameters?.settings),
+      },
+      {
+        method: "POST", path: "/api/v1/rds/traffic", permission: "programme", action: "rds.traffic",
+        target: () => "rds",
+        run: (command) => system.rds.announce(command.actor, command.parameters?.on, command.parameters?.minutes, command.parameters?.station),
+      },
       { method: "GET", path: "/api/v1/audit/events", permission: "audit", run: () => ({ entries: system.audit }) },
       {
         method: "POST", path: "/api/v1/config-transactions", permission: "configure", action: "config.create",

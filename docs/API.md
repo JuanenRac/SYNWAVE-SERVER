@@ -177,6 +177,18 @@ A timetable is `time_zone` (a name such as `Europe/Madrid`, or `UTC`), `defaults
 
 Events: `PROGRAMME_CHANGED` (`programme`, `sources`), `TIMETABLE_CHANGED` (`revision`) and `PROGRAMME_OVERRIDE` (`active`). With `SYNWAVE_DATA_DIR` the timetable and the override are kept in `programme.json` and a backup carries the timetable.
 
+## RDS
+
+The RDS data of the FM signal: PI, PS (8 characters), radio text (64), PTY, TP, TA, music or speech, alternative frequencies (at most 25, 87.6 to 107.9 MHz), clock-time and up to 4 other stations (EON: PI, PS, PTY, TP and frequencies). It is switched off until it is set on, which needs a PI. **No route of it reaches the transmitter, and no program takes these settings to an encoder yet** (`encoder_connected` is `false`): `encoder_settings` is the text that SYNWAVE-MUX reads, to be carried over by hand.
+
+| Route | Who | What |
+|---|---|---|
+| `GET /api/v1/rds` | `read` | `revision`, `settings`, `effective` (what would be on air), `announcements`, `encoder_settings` |
+| `POST /api/v1/rds/settings` | `configure` | Command `rds.settings`, target `rds`: `base_revision`, `settings` (all of them) |
+| `POST /api/v1/rds/traffic` | `programme` | Command `rds.traffic`: `on`, `minutes` (1 to 60, needed to switch on) and `station` (the PI of another station; the own one when absent) |
+
+With `follow_programme`, the `short_label` of the programme in force is the PS, its `radiotext` is the radio text and `road_traffic` among its `announcements` sets TA. TA is only set for a station with TP. Accents of a programme text are dropped and what RDS cannot carry becomes `?`; `effective.altered` names the fields changed that way. An announcement switched on by hand is not kept over a restart. With `SYNWAVE_DATA_DIR` the settings are kept in `rds.json` and a backup carries them. No event is sent for a change of RDS: clients read the route again. Nothing of this has been checked on a receiver.
+
 ## Request to mute
 
 `POST /api/v1/rf/inhibit` answers **202**: the request was taken, the RF is not yet known to be silent. The transmitter (in this answer and in `GET /api/v1/transmitter`) then carries `mute_request` with `status`, `requested_at` and `deadline`:

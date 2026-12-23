@@ -6,6 +6,7 @@ All notable changes to this project are documented here.
 
 ### Added
 
+- RDS settings (`GET /api/v1/rds`, `POST /api/v1/rds/settings` and `/api/v1/rds/traffic`): PI, PS, radio text, PTY, TP/TA, alternative frequencies, clock-time and other stations, fed by the programme in force, with a traffic announcement that ends by itself and the settings text of SYNWAVE-MUX. Nothing is sent to an encoder yet and nothing has been checked on a receiver.
 - Raise and clear delays for the alarms that do not protect the RF, from a file (`SYNWAVE_ALARM_DELAYS_FILE`); without it nothing waits, and critical and latched alarms never do.
 - Notices of alarms raised and closed by a signed webhook (`SYNWAVE_NOTICE_WEBHOOK_URL`, off by default), with retries and the alarm `NOTIFY_CHANNEL_FAILED` after an hour of failures. The queue is in memory.
 
