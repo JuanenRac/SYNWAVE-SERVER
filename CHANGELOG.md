@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- README (eight languages) brought up to date from the shared sources: what is here today and the features row of the status table now say what is in the repository.
+
 ### Security
 
 - Failed sign-ins with a password are also limited per address over all names (`SYNWAVE_LOGIN_FAILURES_PER_ADDRESS`, 30), so that one address trying name after name is held back. A full list of failures no longer refuses a name that is already counted.
