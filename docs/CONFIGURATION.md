@@ -1,0 +1,46 @@
+# Configuration of SYNWAVE-SERVER
+
+The server reads the environment; it does not load a file by itself (`.env.example` is a template). A value that is not understood stops the start. Flags are `0` or `1`; numbers are plain digits inside the range.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `SYNWAVE_HOST` | `127.0.0.1` | Address to listen on. Outside this computer it also needs the next flag |
+| `SYNWAVE_ALLOW_PLAINTEXT_REMOTE` | 0 | Accept plain HTTP from the network; only behind a TLS proxy |
+| `SYNWAVE_PORT` | 8470 | 1 to 65535 |
+| `SYNWAVE_SECURITY_FILE` | empty | Token digests and permissions; empty: nobody can sign in with a token |
+| `SYNWAVE_DATA_DIR` | empty | State and users on disk; empty: in memory, no users with a password |
+| `SYNWAVE_SECRET_KEY_FILE` | empty | Key of the one-time code secrets; empty: `secret.key` in the data folder |
+| `SYNWAVE_SESSION_TTL_MS` | 43200000 | 60000 to 604800000 |
+| `SYNWAVE_AUTH_FAILURES_PER_MINUTE` | 10 | 1 to 1000, per address |
+| `SYNWAVE_TRUST_PROXY` | 0 | Count failures by `X-Forwarded-For` of a proxy of this computer |
+| `SYNWAVE_ALLOWED_ORIGINS` | empty | Web origins that may open `/ws`, separated by commas |
+| `SYNWAVE_AUDIT_KEPT` | 1000 | Audit entries kept, 100 to 10000 |
+| `SYNWAVE_COMMAND_MAX_AGE_MS` | 60000 | A command further from the server's time is refused; 1000 to 600000 |
+| `SYNWAVE_RESTART_ENABLED` | 0 | Lets an administrator restart the server; needs a service manager |
+| `SYNWAVE_MQTT_URL` | empty | Empty: no broker |
+| `SYNWAVE_SAMPLE_PERIOD_MS` | 1000 | Simulator reading period, 100 to 60000 |
+| `SYNWAVE_FRESHNESS_MS` | 3000 | Older readings are STALE; not shorter than the sample period. A simulator value |
+| `SYNWAVE_MUTE_CONFIRM_MS` | 3000 or twice the sample period | Time to confirm a mute before the alarm. A simulator value |
+| `SYNWAVE_SIMULATOR_CONTROL` | 0 | Lets a permitted user inject faults |
+| `SYNWAVE_TXN_ENABLED` | 1 | Configuration transactions |
+| `SYNWAVE_TXN_TTL_MS` | 60000 | Time to commit, 1000 to 3600000 |
+| `SYNWAVE_TXN_MAX_SETTINGS` | 64 | 1 to 64 |
+| `SYNWAVE_TXN_MAX_OPEN` | 8 | 1 to 1000 |
+| `SYNWAVE_TXN_AUTO_REVERT` | 0 | Put the old settings back after a failed commit |
+| `SYNWAVE_TXN_LIMITS_FILE` | empty | Rules of the settings; a missing or wrong file stops the start |
+
+## Updates
+
+All off by default.
+
+| Variable | Read by | Meaning |
+|---|---|---|
+| `SYNWAVE_UPDATE_UPLOAD`, `SYNWAVE_UPDATE_GITHUB` | server | The two ways of bringing a package |
+| `SYNWAVE_UPDATE_SIMULATE` | server | Plays the installation in memory |
+| `SYNWAVE_UPDATE_DIR`, `SYNWAVE_UPDATE_STATE_DIR` | server, agent | Where the package waits and where the agent reports |
+| `SYNWAVE_UPDATE_PUBLIC_KEY` | server, agent | Public Ed25519 key, 64 hexadecimal digits; empty: no package is accepted |
+| `SYNWAVE_UPDATE_MAX_MB` | server, agent | Largest package (50; the server accepts 1 to 200) |
+| `SYNWAVE_AGENT_ENABLED` | agent | The agent installs nothing without it |
+| `SYNWAVE_AGENT_ALLOW_DOWNGRADE` | agent | Accept an older version |
+| `SYNWAVE_UPDATE_PREFIX` | agent | Where the programs live (`/opt/synwave`) |
+| `SYNWAVE_AGENT_HEALTH_URL` | agent | Health address asked after a restart |
