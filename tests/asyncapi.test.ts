@@ -13,7 +13,7 @@ import type { AddressInfo } from "node:net";
 import { test } from "node:test";
 import { WebSocket } from "ws";
 import { createSynwaveServer } from "../src/app.ts";
-import { TOPICS } from "../src/mqtt.ts";
+import { MQTT_CONTRACT, mqttStatus, TOPICS } from "../src/mqtt.ts";
 import { checkSchema } from "../src/schema.ts";
 import { status } from "../src/status.ts";
 import { build, TOKENS } from "./helpers.ts";
@@ -144,6 +144,8 @@ test("the fields of the MQTT messages are those of the contract", () => {
   assert.deepEqual(publishing("telemetry"), required("MqttTelemetryPayload"));
   assert.deepEqual(publishing("alarms"), required("MqttAlarmsPayload"));
   assert.deepEqual(required("ServerStatus").sort(), Object.keys(status()).sort());
+  assert.deepEqual(required("MqttStatusPayload").sort(), Object.keys(mqttStatus()).sort());
+  assert.ok(under("MqttStatusPayload", 4).includes(`          const: "${MQTT_CONTRACT}"`));
 });
 
 test("the WebSocket sends the messages of the contract, in its order, with the fields it lists", async () => {

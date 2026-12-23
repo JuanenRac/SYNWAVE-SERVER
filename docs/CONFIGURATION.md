@@ -22,7 +22,11 @@ The server reads the environment; it does not load a file by itself (`.env.examp
 | `SYNWAVE_AUDIT_KEPT` | 1000 | Audit entries kept, 100 to 10000 |
 | `SYNWAVE_COMMAND_MAX_AGE_MS` | 60000 | A command further from the server's time is refused; 1000 to 600000 |
 | `SYNWAVE_RESTART_ENABLED` | 0 | Lets an administrator restart the server; needs a service manager |
-| `SYNWAVE_MQTT_URL` | empty | Empty: no broker |
+| `SYNWAVE_MQTT_URL` | empty | Empty: no broker. `mqtts://` encrypts the link; `mqtt://` to another computer needs the switch below |
+| `SYNWAVE_MQTT_USERNAME` | empty | User of the broker |
+| `SYNWAVE_MQTT_PASSWORD` | empty | Password of the broker; needs a user |
+| `SYNWAVE_MQTT_CA_FILE` | empty | PEM file of the authority trusted for an `mqtts://` broker, and the only one; a file that cannot be used stops the start |
+| `SYNWAVE_MQTT_ALLOW_PLAINTEXT` | 0 | Lets `mqtt://` reach a broker on another computer |
 | `SYNWAVE_SAMPLE_PERIOD_MS` | 1000 | Simulator reading period, 100 to 60000 |
 | `SYNWAVE_FRESHNESS_MS` | 3000 | Older readings are STALE; not shorter than the sample period. A simulator value |
 | `SYNWAVE_MUTE_CONFIRM_MS` | 3000 or twice the sample period | Time to confirm a mute before the alarm. A simulator value |
