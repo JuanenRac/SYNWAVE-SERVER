@@ -6,6 +6,10 @@ All notable changes to this project are documented here.
 
 ## [0.0.3] - Users, updates, backups and server maintenance
 
+### Added
+
+- Programme timetable: a weekly grid and one-off events that set the service and short labels, RadioText, DLS, audio source and announcements, with a time zone and daylight saving rules, conflict checks, revisions, a preview of the coming changes and a manual override (`/api/v1/programme`). It never arms, enables or unmutes the transmitter. Kept in `programme.json` and in backups. New permission `programme` (operator, engineer) for the override; editing the timetable needs `configure`. The copy of the OpenAPI contract of SYNWAVE-CORE follows.
+
 ### Changed
 
 - The transmitter shows the time reference in use with the time left without it (`reference`) and the "local only" lock (`local_only`; unreadable is taken as set). The start of the count outlives a restart and the durations come from a private file (`SYNWAVE_TIMING_FILE`). Events `REFERENCE_LOST` and `REFERENCE_RECOVERED`; simulator faults `reference_lost` and `local_only`. Contracts of SYNWAVE-CORE copied, with the transmit condition `REFERENCE_OK`. Simulated subsystem only.

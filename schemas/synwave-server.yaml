@@ -20,6 +20,8 @@ tags:
     description: "Configuration transactions. A completed transaction changes parameters only."
   - name: commands
     description: "Commands on alarms, faults and the RF mute."
+  - name: programme
+    description: "Timetable of labels, texts, audio source and announcements. It never touches the transmitter."
   - name: simulator
     description: "Exists only when the server runs with simulator control on."
 paths:
@@ -724,6 +726,204 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/InternalFault"
+  /api/v1/programme:
+    get:
+      operationId: getProgramme
+      tags: [programme]
+      summary: "The programme in force and the next change"
+      description: "Labels, texts, audio source and announcements as the timetable and a manual override give them at this time. Nothing here arms, enables or mutes the transmitter."
+      x-synwave-permission: read
+      responses:
+        "200":
+          description: "The programme in force and the next change."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/Programme"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+  /api/v1/programme/timetable:
+    get:
+      operationId: getTimetable
+      tags: [programme]
+      summary: "The timetable and its revision"
+      description: "The weekly grid, the one-off events, the defaults and the time zone."
+      x-synwave-permission: read
+      responses:
+        "200":
+          description: "The timetable and its revision."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/StoredTimetable"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+    post:
+      operationId: setTimetable
+      tags: [programme]
+      summary: "Replace the timetable"
+      description: "parameters carry base_revision and timetable. The whole timetable is checked: a refusal is INVALID_SCHEMA with details.problems and nothing changes. A base_revision that is not the one in force is STALE_REVISION. This body may be up to 256 kB."
+      x-synwave-permission: configure
+      x-synwave-action: programme.timetable
+      x-synwave-target: programme
+      x-synwave-parameters:
+        $ref: "#/components/schemas/SetTimetableParameters"
+      requestBody:
+        $ref: "#/components/requestBodies/Command"
+      responses:
+        "200":
+          description: "Done; the resource is the programme in force."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProgrammeAnswer"
+        "400":
+          $ref: "#/components/responses/InvalidSchema"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+  /api/v1/programme/preview:
+    get:
+      operationId: previewProgramme
+      tags: [programme]
+      summary: "The changes that are coming"
+      description: "Every change of the programme in the days asked for, at most 200, and the runs that do not happen because the clock skips them."
+      x-synwave-permission: read
+      parameters:
+        - name: days
+          in: query
+          required: false
+          description: "Days to look ahead, 7 when absent."
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 31
+        - name: from
+          in: query
+          required: false
+          description: "UTC time to start from, now when absent."
+          schema:
+            type: string
+            format: date-time
+      responses:
+        "200":
+          description: "The changes that are coming."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/ProgrammePreview"
+        "400":
+          $ref: "#/components/responses/InvalidSchema"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+  /api/v1/programme/override:
+    post:
+      operationId: overrideProgramme
+      tags: [programme]
+      summary: "Override the programme by hand"
+      description: "parameters carry changes and, optionally, minutes; without minutes the override holds until it is released. It replaces an override in force."
+      x-synwave-permission: programme
+      x-synwave-action: programme.override
+      x-synwave-target: programme
+      x-synwave-parameters:
+        $ref: "#/components/schemas/OverrideParameters"
+      requestBody:
+        $ref: "#/components/requestBodies/Command"
+      responses:
+        "200":
+          description: "Done; the resource is the programme in force."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProgrammeAnswer"
+        "400":
+          $ref: "#/components/responses/InvalidSchema"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+  /api/v1/programme/release:
+    post:
+      operationId: releaseProgramme
+      tags: [programme]
+      summary: "Release the manual override"
+      description: "The timetable is in force again. INVALID_STATE when there is no override."
+      x-synwave-permission: programme
+      x-synwave-action: programme.release
+      x-synwave-target: programme
+      requestBody:
+        $ref: "#/components/requestBodies/Command"
+      responses:
+        "200":
+          description: "Done; the resource is the programme in force."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProgrammeAnswer"
+        "400":
+          $ref: "#/components/responses/InvalidSchema"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalFault"
 components:
   securitySchemes:
     bearerAuth:
@@ -937,7 +1137,7 @@ components:
     Action:
       type: string
       description: "What a role may be allowed. Each list is explicit and no role inherits from another."
-      enum: [read, acknowledge, configure, inhibit, clear_fault, audit, simulate]
+      enum: [read, acknowledge, configure, inhibit, clear_fault, audit, simulate, programme]
     Health:
       type: string
       enum: [UNKNOWN, STARTING, ONLINE, DEGRADED, WARNING, ERROR, CRITICAL, MAINTENANCE, OFFLINE]
@@ -992,6 +1192,250 @@ components:
           $ref: "#/components/schemas/SimulatorFault"
         active:
           type: boolean
+    ProgrammeFields:
+      type: object
+      description: "Programme information. A field that is absent is not set. dls is limited to 128 bytes of UTF-8."
+      properties:
+        service_label:
+          type: string
+          minLength: 1
+          maxLength: 16
+        short_label:
+          type: string
+          minLength: 1
+          maxLength: 8
+        radiotext:
+          type: string
+          maxLength: 64
+        dls:
+          type: string
+          maxLength: 128
+        audio_source:
+          type: string
+          minLength: 1
+          maxLength: 32
+        announcements:
+          type: array
+          items:
+            $ref: "#/components/schemas/AnnouncementKind"
+    AnnouncementKind:
+      type: string
+      enum: [road_traffic, transport, warning, news, weather, event, special_event, programme_information, sport, financial]
+    WeeklyEntry:
+      type: object
+      description: "Runs on the days listed (1 is Monday). An end that is not after the start is on the next day."
+      required: [id, name, days, start, end, changes]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+          minLength: 1
+          maxLength: 64
+        days:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+            maximum: 7
+        start:
+          type: string
+        end:
+          type: string
+        changes:
+          $ref: "#/components/schemas/ProgrammeFields"
+    EventEntry:
+      type: object
+      description: "A one-off event in local time of the zone, YYYY-MM-DDTHH:MM."
+      required: [id, name, start, end, changes]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+          minLength: 1
+          maxLength: 64
+        start:
+          type: string
+        end:
+          type: string
+        changes:
+          $ref: "#/components/schemas/ProgrammeFields"
+    Timetable:
+      type: object
+      description: "A local time that the clock skips is taken as the instant of the jump; one that happens twice as the first."
+      required: [time_zone, defaults, weekly, events]
+      properties:
+        time_zone:
+          type: string
+        defaults:
+          $ref: "#/components/schemas/ProgrammeFields"
+        weekly:
+          type: array
+          items:
+            $ref: "#/components/schemas/WeeklyEntry"
+        events:
+          type: array
+          items:
+            $ref: "#/components/schemas/EventEntry"
+    StoredTimetable:
+      type: object
+      required: [revision, timetable]
+      properties:
+        revision:
+          type: integer
+          minimum: 0
+        timetable:
+          $ref: "#/components/schemas/Timetable"
+    SetTimetableParameters:
+      type: object
+      description: "The parameters of programme.timetable."
+      required: [base_revision, timetable]
+      properties:
+        base_revision:
+          type: integer
+          minimum: 0
+        timetable:
+          $ref: "#/components/schemas/Timetable"
+    OverrideParameters:
+      type: object
+      description: "The parameters of programme.override."
+      required: [changes]
+      properties:
+        changes:
+          $ref: "#/components/schemas/ProgrammeFields"
+        minutes:
+          type: integer
+          minimum: 1
+          maximum: 10080
+    FieldSources:
+      type: object
+      description: "For each field set: default, override or the identifier of an entry."
+      properties:
+        service_label:
+          type: string
+        short_label:
+          type: string
+        radiotext:
+          type: string
+        dls:
+          type: string
+        audio_source:
+          type: string
+        announcements:
+          type: string
+    ProgrammeChange:
+      type: object
+      required: [at_utc, local, programme, sources]
+      properties:
+        at_utc:
+          type: string
+          format: date-time
+        local:
+          type: string
+        programme:
+          $ref: "#/components/schemas/ProgrammeFields"
+        sources:
+          $ref: "#/components/schemas/FieldSources"
+    Override:
+      type: object
+      required: [changes, actor, since, until]
+      properties:
+        changes:
+          $ref: "#/components/schemas/ProgrammeFields"
+        actor:
+          type: string
+        since:
+          type: string
+          format: date-time
+        until:
+          type: [string, "null"]
+    EntryName:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+    Programme:
+      type: object
+      required: [time_zone, revision, now_utc, now_local, programme, sources, entries, override, next]
+      properties:
+        time_zone:
+          type: string
+        revision:
+          type: integer
+          minimum: 0
+        now_utc:
+          type: string
+          format: date-time
+        now_local:
+          type: string
+        programme:
+          $ref: "#/components/schemas/ProgrammeFields"
+        sources:
+          $ref: "#/components/schemas/FieldSources"
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/EntryName"
+        override:
+          oneOf:
+            - $ref: "#/components/schemas/Override"
+            - type: "null"
+        next:
+          oneOf:
+            - $ref: "#/components/schemas/ProgrammeChange"
+            - type: "null"
+    SkippedRun:
+      type: object
+      required: [entry, name, at_utc, reason]
+      properties:
+        entry:
+          type: string
+        name:
+          type: string
+        at_utc:
+          type: string
+          format: date-time
+        reason:
+          type: string
+    ProgrammePreview:
+      type: object
+      required: [time_zone, from_utc, days, changes, skipped, truncated]
+      properties:
+        time_zone:
+          type: string
+        from_utc:
+          type: string
+          format: date-time
+        days:
+          type: integer
+          minimum: 0
+        changes:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProgrammeChange"
+        skipped:
+          type: array
+          items:
+            $ref: "#/components/schemas/SkippedRun"
+        truncated:
+          type: boolean
+    ProgrammeAnswer:
+      description: "The answer to a command of the programme."
+      allOf:
+        - $ref: "#/components/schemas/Envelope"
+        - type: object
+          properties:
+            data:
+              allOf:
+                - $ref: "#/components/schemas/CommandOutcome"
+                - type: object
+                  properties:
+                    resource:
+                      $ref: "#/components/schemas/Programme"
     Me:
       type: object
       required: [actor, role, permissions]

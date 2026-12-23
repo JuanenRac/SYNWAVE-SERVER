@@ -8,6 +8,7 @@
 // and the users. It does not hold the security file, the key file or sessions.
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { derive, parseUser, refuse, type Accounts, type ExportedUser } from "./accounts.ts";
+import { parseProgrammeDocument, type ProgrammeDocument } from "./programme/service.ts";
 import { isObject } from "./schema.ts";
 import { parseState } from "./state.ts";
 import type { System } from "./system.ts";
@@ -34,7 +35,7 @@ export async function makeBackup(system: System, accounts: Accounts, passphrase:
   const salt = randomBytes(16);
   const iv = randomBytes(12);
   const key = await derive(secret, salt);
-  const plain = JSON.stringify({ state: system.savedState(), users: accounts.exportUsers() });
+  const plain = JSON.stringify({ state: system.savedState(), users: accounts.exportUsers(), programme: system.programme.document() });
   const cipher = createCipheriv("aes-256-gcm", key, iv).setAAD(Buffer.from(`${FORMAT}/1`));
   const data = Buffer.concat([cipher.update(plain, "utf8"), cipher.final()]);
   return { format: FORMAT, version: 1, salt: salt.toString("hex"), iv: iv.toString("hex"), tag: cipher.getAuthTag().toString("hex"), data: data.toString("base64") };
@@ -57,14 +58,18 @@ export async function restoreBackup(system: System, accounts: Accounts, passphra
   }
   let state;
   let users: ExportedUser[];
+  // A backup made before there was a timetable leaves the one in force.
+  let programme: ProgrammeDocument | null = null;
   try {
-    const parts = content as { state: unknown; users: unknown[] };
+    const parts = content as { state: unknown; users: unknown[]; programme?: unknown };
     state = parseState(parts.state);
     users = parts.users.map(parseUser);
+    if (parts.programme !== undefined) programme = parseProgrammeDocument(parts.programme);
   } catch {
     throw refuse("INVALID_SCHEMA", "bad_backup");
   }
   const takeUsers = accounts.prepareImport(users);
   system.restoreBackup(state);
+  if (programme !== null) system.programme.restore(programme);
   takeUsers();
 }

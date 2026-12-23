@@ -10,6 +10,7 @@ import type { IncomingMessage } from "node:http";
 import { isIP } from "node:net";
 import { Accounts } from "./accounts.ts";
 import { API_ERRORS, ApiError, type ApiErrorCode } from "./errors.ts";
+import { PREVIEW_DAYS_MAX } from "./programme/service.ts";
 import { ACTIONS, authorise, identify, type Action, type Identity, type Security } from "./security.ts";
 import { checkSchema, isObject } from "./schema.ts";
 import { FAULTS, type Fault, type Settings } from "./simulator.ts";
@@ -248,6 +249,38 @@ export class Api {
           if (response === undefined) throw new ApiError("NOT_FOUND");
           return { http_status: response.status, response: response.body };
         },
+      },
+      { method: "GET", path: "/api/v1/programme", permission: "read", run: () => system.programme.view() },
+      { method: "GET", path: "/api/v1/programme/timetable", permission: "read", run: () => system.programme.stored() },
+      {
+        method: "GET", path: "/api/v1/programme/preview", permission: "read",
+        run: ({ query }) => {
+          const days = query.get("days") ?? "7";
+          if (!/^[0-9]{1,2}$/.test(days) || Number(days) < 1 || Number(days) > PREVIEW_DAYS_MAX) {
+            throw new ApiError("INVALID_SCHEMA", `days must be a whole number from 1 to ${PREVIEW_DAYS_MAX}.`);
+          }
+          const from = query.get("from");
+          if (from !== null && !/^20\d\d-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d{1,3})?)?Z$/.test(from)) {
+            throw new ApiError("INVALID_SCHEMA", "from must be a UTC time such as 2030-01-31T08:00:00Z.");
+          }
+          const start = from === null ? system.clock.wall().getTime() : Date.parse(from);
+          if (!Number.isFinite(start)) throw new ApiError("INVALID_SCHEMA", "from is not a real time.");
+          return system.programme.preview(start, Number(days));
+        },
+      },
+      {
+        method: "POST", path: "/api/v1/programme/timetable", permission: "configure", action: "programme.timetable",
+        target: () => "programme",
+        run: (command) => system.programme.replace(command.parameters?.base_revision, command.parameters?.timetable),
+      },
+      {
+        method: "POST", path: "/api/v1/programme/override", permission: "programme", action: "programme.override",
+        target: () => "programme",
+        run: (command) => system.programme.force(command.actor, command.parameters?.changes, command.parameters?.minutes),
+      },
+      {
+        method: "POST", path: "/api/v1/programme/release", permission: "programme", action: "programme.release",
+        target: () => "programme", run: () => system.programme.release(),
       },
       { method: "GET", path: "/api/v1/audit/events", permission: "audit", run: () => ({ entries: system.audit }) },
       {
