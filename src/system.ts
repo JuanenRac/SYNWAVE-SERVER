@@ -18,6 +18,7 @@ import { parseState, type SavedState } from "./state.ts";
 import { JsonFile } from "./store.ts";
 import { violations } from "./limits.ts";
 import { holdoverRemaining } from "./reference.ts";
+import { ProgrammeService } from "./programme/service.ts";
 import { Simulator, SOURCE_ID, systemClock, type Clock, type Fault, type Settings } from "./simulator.ts";
 
 const EVENTS_KEPT = 1000;
@@ -98,7 +99,7 @@ const CONDITIONS: Record<string, { severity: Severity; latched: boolean; holds: 
   // The saved state could not be read at start: what it held is not in force, and somebody has to look at it.
   STATE_NOT_RESTORED: { severity: "ERROR", latched: true, holds: () => false },
   // The disk does not take the state: a restart now would lose the last changes.
-  STATE_NOT_SAVED: { severity: "ERROR", latched: false, holds: (s) => s.saveFailed },
+  STATE_NOT_SAVED: { severity: "ERROR", latched: false, holds: (s) => s.saveFailed || s.programme.saveFailed },
 };
 
 /** Objects with their keys sorted, so that the same settings always give the same digest. */
@@ -112,6 +113,8 @@ export class System {
   readonly config: Config;
   readonly clock: Clock;
   readonly simulator: Simulator;
+  /** Labels, texts, audio source and announcements by the timetable; it has no way to the transmitter. */
+  readonly programme: ProgrammeService;
   generation = 0;
   settings: Settings = {};
   transmitter: TransmitterState = "STOPPED";
@@ -137,8 +140,9 @@ export class System {
     for (const fault of faults) this.simulator.faults.add(fault);
     this.file = config.dataDir === "" ? null : new JsonFile(config.dataDir, "state.json");
     const restored = this.load();
+    this.programme = new ProgrammeService(clock, config.dataDir, (type, payload) => this.emit(type, "INFO", payload));
     this.tick();
-    if (!restored) this.raise("STATE_NOT_RESTORED");
+    if (!restored || this.programme.loadFailed) this.raise("STATE_NOT_RESTORED");
   }
 
   /** false when there was a saved state and it could not be used; the file is kept aside. */
@@ -273,6 +277,7 @@ export class System {
     if (this.simulator.health() === "UNKNOWN") this.interrupt();
     this.watchMute();
     this.watchReference();
+    this.programme.tick();
     for (const [code, condition] of Object.entries(CONDITIONS)) {
       if (condition.holds(this)) this.raise(code);
       else if (!condition.latched) this.close(code);

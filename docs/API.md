@@ -48,6 +48,7 @@ Each action has its own list; no role inherits from another. The key `permission
 | `clear_fault` | no | no | no | yes | yes |
 | `audit` | no | no | yes | no | yes |
 | `simulate` | no | no | yes | yes | no |
+| `programme` | no | yes | yes | no | no |
 
 ## Users with a password
 
@@ -139,6 +140,38 @@ The body of every `POST` is a command of [command.schema.json](../schemas/comman
 The answer holds `data.command` (`command_id`, `operation_id`, `outcome`: `ACCEPTED`, `REJECTED` or `CONFLICT`) and, when accepted, `data.resource`.
 Sending the same `command_id` again returns the same answer and does nothing; the same identifier with other content is a conflict. A command whose time differs
 from the server's by more than `SYNWAVE_COMMAND_MAX_AGE_MS` is refused, except a request to mute.
+
+## Programme and timetable
+
+The programme is the information that goes with the sound: `service_label` (1 to 16 characters), `short_label` (1 to 8), `radiotext` (up to 64), `dls` (up to 128 bytes of UTF-8), `audio_source` (a name of a-z, 0-9, dot, hyphen, underscore) and `announcements` (a list of `road_traffic`, `transport`, `warning`, `news`, `weather`, `event`, `special_event`, `programme_information`, `sport`, `financial`). No other field is accepted. **The programme is not a configuration transaction and has no way to the transmitter: no timetable, event or override arms, enables or unmutes it.** The server has no link to an encoder or multiplexer yet, so the programme is only kept, shown and announced as events.
+
+| Route | Who | What |
+|---|---|---|
+| `GET /api/v1/programme` | `read` | The programme in force, where each field comes from, the override and the next change |
+| `GET /api/v1/programme/timetable` | `read` | The timetable and its revision |
+| `GET /api/v1/programme/preview` | `read` | The changes of the next `days` (1 to 31, 7 by default) from `from` (UTC, now by default), at most 200, and the runs the clock skips |
+| `POST /api/v1/programme/timetable` | `configure` | Command `programme.timetable`, target `programme`: `base_revision`, `timetable`. Body up to 256 kB |
+| `POST /api/v1/programme/override` | `programme` | Command `programme.override`: `changes`, and `minutes` (1 to 10080); without it, until released |
+| `POST /api/v1/programme/release` | `programme` | Command `programme.release` |
+
+A timetable is `time_zone` (a name such as `Europe/Madrid`, or `UTC`), `defaults`, `weekly` and `events` (at most 100 of each):
+
+```json
+{
+  "time_zone": "Europe/Madrid",
+  "defaults": { "service_label": "My station", "audio_source": "playlist" },
+  "weekly": [{ "id": "morning", "name": "Morning show", "days": [1, 2, 3, 4, 5], "start": "08:00", "end": "10:00", "changes": { "audio_source": "studio" } }],
+  "events": [{ "id": "final", "name": "The final", "start": "2030-06-01T20:00", "end": "2030-06-01T23:00", "changes": { "dls": "Live: the final" } }]
+}
+```
+
+- Days go from 1 (Monday) to 7 and are the day a run starts. An `end` that is not after the `start` is on the next day; `24:00` is the end of the day.
+- What applies, from the bottom up: `defaults`, the weekly entry, the one-off event, the manual override. Each one changes only the fields it sets.
+- Two weekly entries, or two events, that overlap and set the same field are a conflict: the whole timetable is refused (`INVALID_SCHEMA`, `details.problems`) and nothing changes. A `base_revision` that is not the one in force is `STALE_REVISION`.
+- Times are local to the zone. A time the clock skips when it goes forward is the instant of the jump: a run wholly inside the skipped hour does not happen, and the preview lists it. A time that happens twice when the clock goes back is the first of the two: a run does not repeat.
+- The programme follows the clock of the computer, also when it is set back.
+
+Events: `PROGRAMME_CHANGED` (`programme`, `sources`), `TIMETABLE_CHANGED` (`revision`) and `PROGRAMME_OVERRIDE` (`active`). With `SYNWAVE_DATA_DIR` the timetable and the override are kept in `programme.json` and a backup carries the timetable.
 
 ## Request to mute
 
