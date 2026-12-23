@@ -21,6 +21,7 @@ import { violations } from "./limits.ts";
 import { holdoverRemaining } from "./reference.ts";
 import { ProgrammeService } from "./programme/service.ts";
 import { RdsService } from "./rds.ts";
+import { NodeRegistry, SimulatedNodes } from "./nodes.ts";
 import { Simulator, SOURCE_ID, systemClock, type Clock, type Fault, type Settings } from "./simulator.ts";
 
 const EVENTS_KEPT = 1000;
@@ -106,7 +107,7 @@ const CONDITIONS: Record<string, { severity: Severity; latched: boolean; holds: 
   // Notices have not been delivered for a long time: somebody is not being told (see notices.ts).
   NOTIFY_CHANNEL_FAILED: { severity: "WARNING", latched: false, holds: (s) => s.noticesFailing },
   // The disk does not take the state: a restart now would lose the last changes.
-  STATE_NOT_SAVED: { severity: "ERROR", latched: false, holds: (s) => s.saveFailed || s.programme.saveFailed || s.rds.saveFailed },
+  STATE_NOT_SAVED: { severity: "ERROR", latched: false, holds: (s) => s.saveFailed || s.programme.saveFailed || s.rds.saveFailed || s.nodes.saveFailed },
 };
 
 /** Objects with their keys sorted, so that the same settings always give the same digest. */
@@ -124,6 +125,10 @@ export class System {
   readonly programme: ProgrammeService;
   /** The RDS data of the FM signal; it has no way to the transmitter either. */
   readonly rds: RdsService;
+  /** The pretend nodes on the bus; a test changes them. */
+  readonly nodeSource = new SimulatedNodes();
+  /** The nodes of the unit; enrolling one has no way to the transmitter. */
+  readonly nodes: NodeRegistry;
   generation = 0;
   settings: Settings = {};
   transmitter: TransmitterState = "STOPPED";
@@ -157,8 +162,9 @@ export class System {
       const view = this.programme.view();
       return { programme: view.programme, time_zone: view.time_zone };
     });
+    this.nodes = new NodeRegistry(clock, this.nodeSource, config.freshnessMs, config.dataDir, (type, severity, payload) => this.emit(type, severity, payload));
     this.tick();
-    if (!restored || this.programme.loadFailed || this.rds.loadFailed) this.raise("STATE_NOT_RESTORED");
+    if (!restored || this.programme.loadFailed || this.rds.loadFailed || this.nodes.loadFailed) this.raise("STATE_NOT_RESTORED");
   }
 
   /** false when there was a saved state and it could not be used; the file is kept aside. */
@@ -309,6 +315,8 @@ export class System {
     this.watchMute();
     this.watchReference();
     this.programme.tick();
+    // Without the link nothing is heard from the nodes either.
+    if (!this.simulator.faults.has("link_lost")) this.nodes.tick();
     this.watchConditions();
     for (const record of this.transactions.values()) this.expire(record);
     for (const listener of this.tickListeners) listener();

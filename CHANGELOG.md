@@ -30,6 +30,7 @@ All notable changes to this project are documented here.
 
 ### Added
 
+- Nodes of the unit (`GET /api/nodes`, and for an administrator `.../enrol` and `.../delete` with a confirmation): discovery, enrolment of the exact unit seen, health (online, silent, fault, replaced, conflict) and removal, kept across restarts and in backups. The nodes are simulated, and enrolling one never arms or enables anything.
 - Tests with random input and a fixed seed for the radio API and the account and administration routes.
 - RDS settings (`GET /api/v1/rds`, `POST /api/v1/rds/settings` and `/api/v1/rds/traffic`): PI, PS, radio text, PTY, TP/TA, alternative frequencies, clock-time and other stations, fed by the programme in force, with a traffic announcement that ends by itself and the settings text of SYNWAVE-MUX. Nothing is sent to an encoder yet and nothing has been checked on a receiver.
 - Raise and clear delays for the alarms that do not protect the RF, from a file (`SYNWAVE_ALARM_DELAYS_FILE`); without it nothing waits, and critical and latched alarms never do.

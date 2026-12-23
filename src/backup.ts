@@ -8,6 +8,7 @@
 // and the users. It does not hold the security file, the key file or sessions.
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { derive, parseUser, refuse, type Accounts, type ExportedUser } from "./accounts.ts";
+import { parseNodeDocument, type NodeDocument } from "./nodes.ts";
 import { parseProgrammeDocument, type ProgrammeDocument } from "./programme/service.ts";
 import { parseRdsDocument, type RdsDocument } from "./rds.ts";
 import { isObject } from "./schema.ts";
@@ -36,7 +37,7 @@ export async function makeBackup(system: System, accounts: Accounts, passphrase:
   const salt = randomBytes(16);
   const iv = randomBytes(12);
   const key = await derive(secret, salt);
-  const plain = JSON.stringify({ state: system.savedState(), users: accounts.exportUsers(), programme: system.programme.document(), rds: system.rds.document() });
+  const plain = JSON.stringify({ state: system.savedState(), users: accounts.exportUsers(), programme: system.programme.document(), rds: system.rds.document(), nodes: system.nodes.document() });
   const cipher = createCipheriv("aes-256-gcm", key, iv).setAAD(Buffer.from(`${FORMAT}/1`));
   const data = Buffer.concat([cipher.update(plain, "utf8"), cipher.final()]);
   return { format: FORMAT, version: 1, salt: salt.toString("hex"), iv: iv.toString("hex"), tag: cipher.getAuthTag().toString("hex"), data: data.toString("base64") };
@@ -62,12 +63,14 @@ export async function restoreBackup(system: System, accounts: Accounts, passphra
   // A backup made before there was a timetable leaves the one in force.
   let programme: ProgrammeDocument | null = null;
   let rds: RdsDocument | null = null;
+  let nodes: NodeDocument | null = null;
   try {
-    const parts = content as { state: unknown; users: unknown[]; programme?: unknown; rds?: unknown };
+    const parts = content as { state: unknown; users: unknown[]; programme?: unknown; rds?: unknown; nodes?: unknown };
     state = parseState(parts.state);
     users = parts.users.map(parseUser);
     if (parts.programme !== undefined) programme = parseProgrammeDocument(parts.programme);
     if (parts.rds !== undefined) rds = parseRdsDocument(parts.rds);
+    if (parts.nodes !== undefined) nodes = parseNodeDocument(parts.nodes);
   } catch {
     throw refuse("INVALID_SCHEMA", "bad_backup");
   }
@@ -75,5 +78,6 @@ export async function restoreBackup(system: System, accounts: Accounts, passphra
   system.restoreBackup(state);
   if (programme !== null) system.programme.restore(programme);
   if (rds !== null) system.rds.restore(rds);
+  if (nodes !== null) system.nodes.restore(nodes);
   takeUsers();
 }
