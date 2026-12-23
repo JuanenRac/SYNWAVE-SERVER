@@ -95,6 +95,7 @@
       "FPGA_READY",
       "DAC_READY",
       "CLOCKS_VALID",
+      "REFERENCE_OK",
       "PA_READY",
       "COOLING_OK",
       "RF_PATH_VALID",
@@ -122,6 +123,29 @@
       "WARNING",
       "ERROR",
       "CRITICAL"
+    ],
+    "ReferenceSource": [
+      "GNSS",
+      "EXTERNAL_10MHZ",
+      "EXTERNAL_1PPS",
+      "NONE"
+    ],
+    "StopCause": [
+      "REFERENCE_REQUIRED",
+      "HOLDOVER_LIMIT",
+      "STANDBY_TAKEOVER",
+      "STANDBY_RETURN"
+    ],
+    "Refused": [
+      "NOT_ENABLED",
+      "LOCAL_ONLY",
+      "UPDATED",
+      "LATCHED_FAULT",
+      "REFERENCE",
+      "TOO_OFTEN",
+      "PEER_PRESENT",
+      "STALE_COPY",
+      "NOT_STABLE"
     ]
   },
   "transitions": {
@@ -386,5 +410,28 @@
       "rf_silent": null,
       "confirmed": null
     }
+  ],
+  "never_copied": [
+    "antenna_delay",
+    "authorised_limits",
+    "calibration",
+    "certificates",
+    "chain_delay",
+    "counters",
+    "dac_module",
+    "faults",
+    "hostname",
+    "licences",
+    "local_only",
+    "model",
+    "network",
+    "pa_limits",
+    "pa_settings",
+    "passwords",
+    "private_keys",
+    "revisions",
+    "serial_number",
+    "standby_option",
+    "unit_uuid"
   ]
 }

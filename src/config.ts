@@ -5,6 +5,7 @@
 // =============================================================================
 import { readFileSync } from "node:fs";
 import { parseLimits, type Limits } from "./limits.ts";
+import { parseTiming, type Timing } from "./reference.ts";
 import type { UpdateConfig } from "./update/manager.ts";
 
 export interface Config {
@@ -40,6 +41,8 @@ export interface Config {
   transactionAutoRevert: boolean;
   /** Limits the settings are checked against before a transaction is prepared; null: no limits file. */
   transactionLimits: Limits | null;
+  /** Times of the reference, from the private file of the installation; empty: no time without a reference. */
+  timing: Timing;
   /** Time a request to mute has to be confirmed by a mute reading before the alarm. A simulator value. */
   muteConfirmMs: number;
   /** A command whose time differs more than this from the server's is refused. */
@@ -93,6 +96,21 @@ function limitsFrom(path: string): Limits | null {
   }
 }
 
+function timingFrom(path: string): Timing {
+  if (path === "") return {};
+  let text: string;
+  try {
+    text = readFileSync(path, "utf8");
+  } catch {
+    throw new Error("SYNWAVE_TIMING_FILE cannot be read");
+  }
+  try {
+    return parseTiming(JSON.parse(text));
+  } catch (error) {
+    throw new Error(error instanceof SyntaxError ? "SYNWAVE_TIMING_FILE is not valid JSON" : (error as Error).message);
+  }
+}
+
 const LOOPBACK = new Set(["127.0.0.1", "::1", "localhost"]);
 
 /** The settings come from the environment; the defaults listen on this computer only and connect to no broker. */
@@ -124,6 +142,7 @@ export function loadConfig(env: Env = process.env): Config {
     transactionMaxOpen: integer(env, "SYNWAVE_TXN_MAX_OPEN", 8, 1, 1000),
     transactionAutoRevert: flag(env, "SYNWAVE_TXN_AUTO_REVERT"),
     transactionLimits: limitsFrom(env.SYNWAVE_TXN_LIMITS_FILE ?? ""),
+    timing: timingFrom(env.SYNWAVE_TIMING_FILE ?? ""),
     commandMaxAgeMs: integer(env, "SYNWAVE_COMMAND_MAX_AGE_MS", 60_000, 1000, 600_000),
     authFailuresPerMinute: integer(env, "SYNWAVE_AUTH_FAILURES_PER_MINUTE", 10, 1, 1000),
     trustProxy: flag(env, "SYNWAVE_TRUST_PROXY"),

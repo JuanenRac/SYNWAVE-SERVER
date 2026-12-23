@@ -348,3 +348,29 @@ components:
               type: [boolean, "null"]
             rf_silent:
               type: [boolean, "null"]
+        reference:
+          type: object
+          required: [source, lost_at, remaining_s]
+          properties:
+            source:
+              type: [string, "null"]
+              enum: [GNSS, EXTERNAL_10MHZ, EXTERNAL_1PPS, NONE, null]
+            lost_at:
+              type: [string, "null"]
+              format: date-time
+            remaining_s:
+              type: object
+              required: [fm, dab]
+              properties:
+                fm:
+                  type: [number, "null"]
+                dab:
+                  type: [number, "null"]
+        local_only:
+          type: object
+          required: [locked, readable]
+          properties:
+            locked:
+              type: boolean
+            readable:
+              type: boolean

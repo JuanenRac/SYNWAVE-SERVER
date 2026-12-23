@@ -28,6 +28,7 @@ The server reads the environment; it does not load a file by itself (`.env.examp
 | `SYNWAVE_TXN_MAX_OPEN` | 8 | 1 to 1000 |
 | `SYNWAVE_TXN_AUTO_REVERT` | 0 | Put the old settings back after a failed commit |
 | `SYNWAVE_TXN_LIMITS_FILE` | empty | Rules of the settings; a missing or wrong file stops the start |
+| `SYNWAVE_TIMING_FILE` | empty | Private file with the times without a time reference (fields of `timing.py` of SYNWAVE-CORE). Empty: no time is left; a missing or wrong file stops the start |
 
 ## Updates
 

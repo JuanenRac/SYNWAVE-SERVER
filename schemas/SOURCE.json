@@ -6,19 +6,21 @@
     "command.schema.json": "4fa19874d139d9ba793966670a1d71781c86f34b277242b6ca61e1982dff9dcf",
     "config-transaction.schema.json": "e8dfb5355f3e38ce649ae5ce52ba0f3fa8c0d854986c49bff173bb96982f1099",
     "conformance/alarm.json": "63c4b69116eb9f503affa4583c8a05fad08a4aaab451103ad62e70d88a452ecd",
+    "conformance/canonical-states.json": "b850db09aa3d69652023996b01840485d4707aa36d6a3e5fd594446df026ae4e",
     "conformance/command-result.json": "a2998792580bf2ca0a4d4b45d4f72435139c3de40c9ac9a73f994666e4f8afe2",
     "conformance/command.json": "95b3f7e63f5c8022c331ba1162eefbcf7e2da3845d1840c4774466c025550569",
     "conformance/config-transaction.json": "89509a75d1e007544dead215f64f9e88f50aacb128cdc2c7deca0e9b5c8e6cf2",
     "conformance/envelope.json": "93eb44eaa546f78d3b1c7de41a0125848dbeef9039363ee6ff1778d95037a84c",
     "conformance/event.json": "c456dee7bafffa852e47c6bd556db3da4268fa05dbff84dbc37ba2a1253573e2",
-    "conformance/model.json": "d013e6d1d616799e7b9d44017efe5426793b3c2378952a50abd91dbf4c174306",
+    "conformance/model.json": "0a06fefce9678974449809ddf5dd440d84cb89a2c69254e4a94986ae0ccfa526",
     "conformance/telemetry.json": "e6ed2334150f378e30e1f11598c3bc050f4832353104af1f6666c0fbba8445cd",
+    "conformance/variants.json": "9dfae7b4527f60ba6870c53f5576c67f1d1b271b43559894388ee909e1f2faae",
     "envelope.schema.json": "08b7a2e76438073a5697cba919b7bbdbfb2b1e33580bf2f0749616dd831a300c",
     "event.schema.json": "006b71213a9f68cd1c998bb86a38165936d54de0823814e28b965b59bb93b5ad",
     "telemetry.schema.json": "da2fc0d90a7ef017754ac7052a57ff1fbeef570986f67b699d55584c6010066d"
   },
   "openapi": {
-    "synwave-server.yaml": "8628e0423d4e20d7431176b2d8553769a33f830c23ac63ce6f60f21d077f36aa",
-    "synwave-server-async.yaml": "eb698c99d291117a8c0ac35b4052f5ea02b8bb890c634bac3ae62ff6a365bb59"
+    "synwave-server.yaml": "5e9d872ebc6ad736bd735963dd347d9825e08866ddd68a363a99081294c76b1d",
+    "synwave-server-async.yaml": "a80b76c5b0ff26e8b94171e91142c9d3eb12c826c8f44019d93c5965293dba31"
   }
 }

@@ -78,7 +78,7 @@ Switching the one-time codes on answers ten recovery codes (`XXXX-XXXX-XXXX-XXXX
 
 ## Persistence and backups
 
-With a data folder, the configuration in force and its generation, the alarms (latched faults included), the audit and the last request to mute outlive a restart. A state that cannot be read is kept aside (`state.json.bad-...`) and raises the latched alarm `STATE_NOT_RESTORED`; a state that cannot be written raises `STATE_NOT_SAVED` and never stops an order.
+With a data folder, the configuration in force and its generation, the alarms (latched faults included), the audit, the last request to mute and the start of a holdover outlive a restart. A state that cannot be read is kept aside (`state.json.bad-...`) and raises the latched alarm `STATE_NOT_RESTORED`; a state that cannot be written raises `STATE_NOT_SAVED` and never stops an order.
 
 A backup is encrypted (AES-256-GCM, key by scrypt from the passphrase) and holds that state and the users, but not the security file, the key file or sessions. Restoring needs the mute confirmed and the transmitter disarmed; it replaces settings and users, takes a new configuration generation, closes no active alarm, keeps both audits and ends every session.
 
@@ -149,6 +149,8 @@ from the server's by more than `SYNWAVE_COMMAND_MAX_AGE_MS` is refused, except a
 | `REQUESTED` | Waiting for a mute reading |
 | `CONFIRMED` | The three readings of `mute_feedback`, taken after the request, agree that it is silent |
 | `UNCONFIRMED` | They did not agree before the deadline (`SYNWAVE_MUTE_CONFIRM_MS`), or the agreement was lost afterwards |
+
+The transmitter also carries `reference` (the source in use, `null` when it cannot be read; `lost_at`, when the count without a reference started; `remaining_s.fm` and `remaining_s.dab`, `null` while nothing was lost) and `local_only` (`locked`, and `readable`: a lock that cannot be read is taken as set). Both only show what the simulated unit reads: the lock is set on the unit, never through this API. The durations come from `SYNWAVE_TIMING_FILE`; nothing stops or arms because of them yet.
 
 The transmitter also carries `mute_feedback`, the three readings (`null`: missing or old):
 

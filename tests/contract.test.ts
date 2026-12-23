@@ -27,7 +27,8 @@ test("the copies of the contracts were not edited here (tools/sync_contracts.py)
 });
 
 test("every conformance document is accepted or refused as SYNWAVE-CORE says", () => {
-  const files = readdirSync(conformance).filter((name) => name !== "model.json");
+  // The other files are cases of rules of SYNWAVE-CORE that are not schema documents (model, canonical states, variants).
+  const files = readdirSync(conformance).filter((name) => "schema" in read(name));
   assert.ok(files.length >= 7);
   for (const file of files) {
     const vectors = read(file) as unknown as { schema: string; valid: unknown[]; invalid: { why: string; document: unknown }[] };
@@ -47,6 +48,7 @@ test("the values and transitions are the ones of the shared model", () => {
     Quality: contract.QUALITIES, Health: contract.HEALTHS, ConfigState: contract.CONFIG_STATES, CommitGuard: contract.COMMIT_GUARDS,
     Role: contract.ROLES, ErrorCode: contract.ABI_ERRORS, TransmitterState: contract.TRANSMITTER_STATES, RfCondition: contract.RF_CONDITIONS,
     TxCondition: contract.TX_CONDITIONS, ProfileState: contract.PROFILE_STATES, RuleResult: contract.RULE_RESULTS, Severity: contract.SEVERITIES,
+    ReferenceSource: contract.REFERENCE_SOURCES, StopCause: contract.STOP_CAUSES, Refused: contract.REFUSALS,
   };
   assert.deepEqual(Object.keys(enums).sort(), Object.keys(model.enums).sort());
   for (const [name, values] of Object.entries(enums)) assert.deepEqual([...values], model.enums[name], name);

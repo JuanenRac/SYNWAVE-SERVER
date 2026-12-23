@@ -5,12 +5,12 @@
 // =============================================================================
 // A pretend subsystem, so that the server can be exercised without hardware.
 // Its values are made up: nothing here says how a real exciter behaves.
-import { healthAt, muteConfirmation, qualityAt, type Health, type Quality } from "./contract.ts";
+import { healthAt, muteConfirmation, qualityAt, type Health, type Quality, type ReferenceSource } from "./contract.ts";
 
 export const FAULTS = [
   "link_lost", "sensor_fault", "critical_fault", "partial_commit", "readback_mismatch", "mute_lost", "mute_command_lost",
   "rf_permit_stuck", "armed", "incompatible_hardware",
-  "unknown_hardware",
+  "unknown_hardware", "reference_lost", "local_only",
 ] as const;
 export type Fault = (typeof FAULTS)[number];
 
@@ -108,6 +108,17 @@ export class Simulator {
       rf_permit: this.fresh(this.faults.has("rf_permit_stuck")),
       rf_silent: this.fresh(!this.faults.has("mute_lost")),
     };
+  }
+
+  /** The time reference in use; the pretend subsystem has a GNSS one. null: the last reading is too old to trust. */
+  referenceSource(): ReferenceSource | null {
+    const age = this.ageMs();
+    return age === null || age > this.freshnessMs ? null : this.faults.has("reference_lost") ? "NONE" : "GNSS";
+  }
+
+  /** The local only lock as the unit reads it; null when it cannot be read. */
+  localOnly(): boolean | null {
+    return this.fresh(this.faults.has("local_only"));
   }
 
   /** True only when the three readings agree on silence (see muteConfirmation). */

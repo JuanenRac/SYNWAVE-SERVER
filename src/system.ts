@@ -17,6 +17,7 @@ import { ApiError } from "./errors.ts";
 import { parseState, type SavedState } from "./state.ts";
 import { JsonFile } from "./store.ts";
 import { violations } from "./limits.ts";
+import { holdoverRemaining } from "./reference.ts";
 import { Simulator, SOURCE_ID, systemClock, type Clock, type Fault, type Settings } from "./simulator.ts";
 
 const EVENTS_KEPT = 1000;
@@ -115,6 +116,8 @@ export class System {
   settings: Settings = {};
   transmitter: TransmitterState = "STOPPED";
   muteRequest: MuteRequest | null = null;
+  /** When the count without a time reference started; null while there is one. */
+  referenceLostAt: string | null = null;
   readonly alarms = new Map<string, Alarm>();
   readonly events: Event[] = [];
   readonly audit: AuditEntry[] = [];
@@ -126,10 +129,12 @@ export class System {
   private saving = false;
   saveFailed = false;
 
-  constructor(config: Config, clock: Clock = systemClock) {
+  /** `faults`: what the pretend subsystem already has wrong at its first reading. */
+  constructor(config: Config, clock: Clock = systemClock, faults: Fault[] = []) {
     this.config = config;
     this.clock = clock;
     this.simulator = new Simulator(clock, config.freshnessMs, config.samplePeriodMs);
+    for (const fault of faults) this.simulator.faults.add(fault);
     this.file = config.dataDir === "" ? null : new JsonFile(config.dataDir, "state.json");
     const restored = this.load();
     this.tick();
@@ -158,6 +163,7 @@ export class System {
     for (const alarm of saved.alarms) this.alarms.set(alarm.alarm_id, { ...alarm });
     this.audit.length = 0;
     this.audit.push(...saved.audit.slice(-this.config.auditKept));
+    this.referenceLostAt = saved.reference_lost_at ?? null;
     // A request that was pending has to be confirmed again: its deadline is over.
     this.muteRequest = saved.mute === null ? null : { ...saved.mute, expiresAt: this.clock.mono(), afterReading: this.simulator.readingNumber() };
     if ([...this.alarms.values()].some((alarm) => alarm.active && alarm.severity === "CRITICAL")) this.moveTransmitter("FAULT_MUTED");
@@ -169,6 +175,7 @@ export class System {
       version: 1, generation: this.generation, settings: { ...this.settings },
       alarms: [...this.alarms.values()].map((alarm) => ({ ...alarm })), audit: [...this.audit],
       mute: mute === null ? null : { status: mute.status, requestedAt: mute.requestedAt, deadline: mute.deadline, mismatch: mute.mismatch },
+      reference_lost_at: this.referenceLostAt,
     };
   }
 
@@ -265,6 +272,7 @@ export class System {
     this.simulator.sample();
     if (this.simulator.health() === "UNKNOWN") this.interrupt();
     this.watchMute();
+    this.watchReference();
     for (const [code, condition] of Object.entries(CONDITIONS)) {
       if (condition.holds(this)) this.raise(code);
       else if (!condition.latched) this.close(code);
@@ -340,7 +348,29 @@ export class System {
     this.emit(next, next === "FAULT_MUTED" ? "CRITICAL" : "INFO");
   }
 
+  /** The first loss starts the count; a restart or a second loss does not move it. A reading that is missing is a loss. */
+  private watchReference(): void {
+    const source = this.simulator.referenceSource();
+    const lost = source === null || source === "NONE";
+    if (lost === (this.referenceLostAt !== null)) return;
+    this.referenceLostAt = lost ? this.clock.wall().toISOString() : null;
+    if (lost) this.emit("REFERENCE_LOST", "WARNING");
+    else this.emit("REFERENCE_RECOVERED", "INFO");
+  }
+
+  private referenceView() {
+    const lostAt = this.referenceLostAt;
+    const left = (period: number | undefined) =>
+      (lostAt === null ? null : holdoverRemaining(Date.parse(lostAt), this.clock.wall().getTime(), period));
+    return {
+      source: this.simulator.referenceSource(),
+      lost_at: lostAt,
+      remaining_s: { fm: left(this.config.timing.holdover_fm_s), dab: left(this.config.timing.holdover_dab_s) },
+    };
+  }
+
   transmitterView() {
+    const localOnly = this.simulator.localOnly();
     const mute = this.simulator.muteConfirmed();
     const request = this.muteRequest;
     return {
@@ -353,6 +383,9 @@ export class System {
         },
       }),
       mute_feedback: this.simulator.muteReadings(),
+      reference: this.referenceView(),
+      // A lock that cannot be read is taken as set.
+      local_only: { locked: localOnly !== false, readable: localOnly !== null },
       state: this.transmitter,
       rf_condition: rfCondition(this.transmitter, mute),
       transmit: "inhibited",

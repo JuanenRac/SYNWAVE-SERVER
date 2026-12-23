@@ -17,6 +17,8 @@ export interface SavedState {
   alarms: Alarm[];
   audit: AuditEntry[];
   mute: { status: MuteStatus; requestedAt: string; deadline: string; mismatch: boolean } | null;
+  /** When the time reference was lost; absent in a state saved before it was kept. */
+  reference_lost_at?: string | null;
 }
 
 const texts = (value: Record<string, unknown>, keys: string[]) => keys.every((key) => typeof value[key] === "string");
@@ -40,5 +42,7 @@ export function parseState(value: unknown): SavedState {
     texts(entry, ["timestamp_utc", "actor", "role", "action", "target", "outcome"]))) throw bad();
   if (mute !== null && !(isObject(mute) && ["REQUESTED", "CONFIRMED", "UNCONFIRMED"].includes(mute.status as string) &&
     texts(mute, ["requestedAt", "deadline"]) && typeof mute.mismatch === "boolean")) throw bad();
+  const lostAt = value.reference_lost_at ?? null;
+  if (lostAt !== null && !(typeof lostAt === "string" && Number.isFinite(Date.parse(lostAt)))) throw bad();
   return value as unknown as SavedState;
 }

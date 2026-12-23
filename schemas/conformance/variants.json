@@ -1,0 +1,20 @@
+{
+  "note": "Cases every implementation of the variant rules must answer the same way. Every figure and every module capability here is invented for the tests and describes no unit: a real installation reads its own from a private file.",
+  "variant_limits": {"max_fm": 3, "max_dab": 2},
+  "capabilities": {"max_fm": 3, "max_dab": 2},
+  "pa_rows": [{"useful_modules": 7, "fm": 2, "dab": 0, "spread": false, "max_average_w": 11}],
+  "cases": [
+    {"why": "FM only", "module_read": "ECO", "variant": "ECO", "both_bands": false, "fm": 2, "dab": 0, "refusals": []},
+    {"why": "DAB only", "module_read": "PRO", "variant": "PRO", "both_bands": false, "fm": 0, "dab": 2, "refusals": []},
+    {"why": "both bands where the profile does not allow it", "module_read": "PRO", "variant": "PRO", "both_bands": false, "fm": 1, "dab": 1, "refusals": ["MODE_NOT_SUPPORTED"]},
+    {"why": "both bands where the profile says nothing", "module_read": "ECO", "variant": "ECO", "both_bands": null, "fm": 1, "dab": 1, "refusals": ["MODE_NOT_SUPPORTED"]},
+    {"why": "both bands where the profile allows it", "module_read": "ECO", "variant": "ECO", "both_bands": true, "fm": 2, "dab": 2, "refusals": []},
+    {"why": "no module read", "module_read": null, "variant": "PRO", "both_bands": true, "fm": 1, "dab": 0, "refusals": ["MODE_NOT_SUPPORTED"]},
+    {"why": "module read differs from the declared one", "module_read": "ECO", "variant": "PRO", "both_bands": true, "fm": 1, "dab": 0, "refusals": ["MODE_NOT_SUPPORTED"]},
+    {"why": "nothing asked", "module_read": "PRO", "variant": "PRO", "both_bands": true, "fm": 0, "dab": 0, "refusals": ["BAD_REQUEST"]},
+    {"why": "too many channels", "module_read": "PRO", "variant": "PRO", "both_bands": true, "fm": 4, "dab": 0, "refusals": ["CHANNEL_COUNT_TOO_HIGH"]},
+    {"why": "measured PA case", "module_read": "PRO", "variant": "PRO", "both_bands": true, "fm": 2, "dab": 0, "pa": true, "useful_modules": 7, "average_power_w": 11, "refusals": []},
+    {"why": "above the measured power", "module_read": "PRO", "variant": "PRO", "both_bands": true, "fm": 2, "dab": 0, "pa": true, "useful_modules": 7, "average_power_w": 12, "refusals": ["PA_POWER_TOO_HIGH"]},
+    {"why": "no row for this case, nothing is interpolated", "module_read": "PRO", "variant": "PRO", "both_bands": true, "fm": 1, "dab": 0, "pa": true, "useful_modules": 7, "average_power_w": 1, "refusals": ["PA_LIMIT_MISSING"]}
+  ]
+}
