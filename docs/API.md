@@ -259,7 +259,9 @@ A client shows the RF as silenced only on `CONFIRMED`. `UNCONFIRMED` raises a la
 ## Answers and error codes
 
 Every answer of `/api/v1` has `request_id`, `timestamp_utc`, `system_boot_id`, `config_generation`, `status` and `data` or `error`
-(`code`, `message`, `retryable`, `correlation_id`, `details`). These codes belong to the API and are not the ABI codes of the hardware contract.
+(`code`, `message`, `retryable`, `correlation_id`, `details`). These codes belong to the API and are not the ABI codes of the hardware contract. The codes, their HTTP status and their retry
+rule are the single list of SYNWAVE-CORE (`src/shared.ts`, copied with `tools/sync_contracts.py`); the server does not give all of
+them yet.
 
 | Code | HTTP | Meaning |
 |---|---|---|
@@ -267,17 +269,22 @@ Every answer of `/api/v1` has `request_id`, `timestamp_utc`, `system_boot_id`, `
 | `PAYLOAD_TOO_LARGE` | 413 | More than 16 kB |
 | `UNAUTHENTICATED` | 401 | No token, or a wrong one |
 | `PERMISSION_DENIED` | 403 | The role may not, or the actor is someone else |
+| `LICENSE_DENIED` | 403 | Not given yet: the licence does not allow it |
 | `NOT_FOUND` | 404 | No such resource |
 | `STALE_REVISION` | 409 | Built on an older configuration generation |
 | `STALE_COMMAND` | 409 | Time of the command outside the window |
 | `ID_CONFLICT` | 409 | Identifier already used for something else |
 | `INVALID_STATE` | 409 | The current state does not allow it |
+| `EXPIRED` | 409 | Not given yet: the time for it ran out |
 | `INCOMPATIBLE_HARDWARE` | 422 | The validation did not pass; `details.report` says why |
+| `MODE_NOT_SUPPORTED`, `UNSUPPORTED_CAPABILITY`, `RF_PLAN_CONFLICT`, `PA_ROUTE_UNAVAILABLE`, `CALIBRATION_INVALID`, `INTEGRITY_ERROR` | 422 | Not given yet |
+| `RF_CHAIN_OPEN`, `CLOCK_NOT_READY`, `SYNC_NOT_READY`, `REFERENCE_REQUIRED`, `FAULT_LATCHED`, `LOCAL_ONLY` | 423 | Not given yet |
 | `INTERLOCK_OPEN` | 423 | A safety condition does not hold; `details.blockers` names them |
 | `RESOURCE_EXHAUSTED` | 429 | Too many commands or transactions kept |
 | `RATE_LIMITED` | 429 | Too many failed authentications |
 | `BUSY` | 503 | No fresh telemetry from the subsystem |
 | `INTERNAL_FAULT` | 500 | Internal fault |
+| `TIMEOUT` | 503 | Not given yet: it did not start in time |
 
 ## Updates of the programs
 

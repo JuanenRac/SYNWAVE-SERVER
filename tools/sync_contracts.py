@@ -10,6 +10,8 @@
     python tools/sync_contracts.py --check    # exit 1 when a copy differs from SYNWAVE-CORE
     python tools/sync_contracts.py --verify   # exit 1 when a copy was edited here (needs no SYNWAVE-CORE)
 
+It also copies schemas/generated/shared.ts, the lists of states, codes and permissions, to src/shared.ts.
+
 Edit a contract in SYNWAVE-CORE, never in the copy. schemas/SOURCE.json records the digest of each copy, and of the OpenAPI file schemas/synwave-server.yaml,
 which tests/openapi.test.ts compares with the routes the server answers, and of the AsyncAPI file schemas/synwave-server-async.yaml, which
 tests/asyncapi.test.ts compares with the WebSocket and the MQTT topics.
@@ -28,6 +30,8 @@ RECORD = COPY / "SOURCE.json"
 # The OpenAPI file and the AsyncAPI file, both in openapi/ of SYNWAVE-CORE; the copies sit in schemas/, where their relative references still resolve.
 API_NAMES = ("synwave-server.yaml", "synwave-server-async.yaml")
 API_SOURCE = Path("openapi")  # inside SYNWAVE-CORE
+# Generated code of SYNWAVE-CORE (inside schemas/generated/) -> where its copy sits here.
+CODE = {"shared.ts": "src/shared.ts"}
 
 
 def contracts(folder: Path) -> dict[str, str]:
@@ -40,7 +44,7 @@ def digests(files: dict[str, str]) -> dict[str, str]:
     return {name: hashlib.sha256(text.encode("utf-8")).hexdigest() for name, text in files.items()}
 
 
-def openapi_digest(path: Path) -> str | None:
+def text_digest(path: Path) -> str | None:
     if not path.is_file():
         return None
     return hashlib.sha256(path.read_text(encoding="utf-8").replace("\r\n", "\n").encode("utf-8")).hexdigest()
@@ -59,7 +63,9 @@ def main() -> int:
         current = digests(contracts(COPY))
         differs = sorted(name for name in set(recorded) | set(current) if recorded.get(name) != current.get(name))
         recorded_api = json.loads(RECORD.read_text(encoding="utf-8")).get("openapi", {})
-        differs.extend(name for name in API_NAMES if recorded_api.get(name) != openapi_digest(COPY / name))
+        differs.extend(name for name in API_NAMES if recorded_api.get(name) != text_digest(COPY / name))
+        recorded_code = json.loads(RECORD.read_text(encoding="utf-8")).get("generated", {})
+        differs.extend(target for name, target in CODE.items() if recorded_code.get(name) != text_digest(ROOT / target))
     else:
         source = options.core / "schemas"
         if not source.is_dir():
@@ -67,15 +73,21 @@ def main() -> int:
             return 1
         wanted, current = contracts(source), contracts(COPY)
         differs = sorted(name for name in set(wanted) | set(current) if wanted.get(name) != current.get(name))
-        wanted_api = {name: openapi_digest(options.core / API_SOURCE / name) for name in API_NAMES}
+        wanted_api = {name: text_digest(options.core / API_SOURCE / name) for name in API_NAMES}
         for name, digest in wanted_api.items():
             if digest is None:
                 print(f"CONTRACTS=FAIL no {(API_SOURCE / name).as_posix()} in {options.core}", file=sys.stderr)
                 return 1
-        differs.extend(name for name in API_NAMES if wanted_api[name] != openapi_digest(COPY / name))
+        differs.extend(name for name in API_NAMES if wanted_api[name] != text_digest(COPY / name))
+        wanted_code = {name: text_digest(source / "generated" / name) for name in CODE}
+        for name, digest in wanted_code.items():
+            if digest is None:
+                print(f"CONTRACTS=FAIL no schemas/generated/{name} in {options.core}", file=sys.stderr)
+                return 1
+        differs.extend(target for name, target in CODE.items() if wanted_code[name] != text_digest(ROOT / target))
         if not options.check:
             for name in differs:
-                if name in API_NAMES:
+                if name in API_NAMES or name in CODE.values():
                     continue
                 if name in wanted:
                     (COPY / name).parent.mkdir(parents=True, exist_ok=True)
@@ -85,7 +97,10 @@ def main() -> int:
             for name in API_NAMES:
                 text = (options.core / API_SOURCE / name).read_text(encoding="utf-8").replace("\r\n", "\n")
                 (COPY / name).write_text(text, encoding="utf-8", newline="\n")
-            record = {"source": "SYNWAVE-CORE", "sha256": digests(wanted), "openapi": wanted_api}
+            for name, target in CODE.items():
+                text = (source / "generated" / name).read_text(encoding="utf-8").replace("\r\n", "\n")
+                (ROOT / target).write_text(text, encoding="utf-8", newline="\n")
+            record = {"source": "SYNWAVE-CORE", "sha256": digests(wanted), "openapi": wanted_api, "generated": wanted_code}
             RECORD.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8", newline="\n")
             print(f"CONTRACTS=PASS copied={len(differs)}")
             return 0

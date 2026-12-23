@@ -1625,23 +1625,38 @@ components:
     ApiErrorCode:
       type: string
       description: "The catalogue of the API. It is separate from the ABI codes of the hardware and software contract. x-synwave-errors gives the HTTP status and whether the error is retryable."
-      enum: [INVALID_SCHEMA, PAYLOAD_TOO_LARGE, UNAUTHENTICATED, PERMISSION_DENIED, NOT_FOUND, STALE_REVISION, STALE_COMMAND, ID_CONFLICT, INVALID_STATE, INCOMPATIBLE_HARDWARE, INTERLOCK_OPEN, RESOURCE_EXHAUSTED, RATE_LIMITED, BUSY, INTERNAL_FAULT]
+      enum: [INVALID_SCHEMA, UNAUTHENTICATED, PERMISSION_DENIED, LICENSE_DENIED, NOT_FOUND, STALE_REVISION, STALE_COMMAND, ID_CONFLICT, INVALID_STATE, EXPIRED, PAYLOAD_TOO_LARGE, INCOMPATIBLE_HARDWARE, MODE_NOT_SUPPORTED, UNSUPPORTED_CAPABILITY, RF_PLAN_CONFLICT, PA_ROUTE_UNAVAILABLE, CALIBRATION_INVALID, INTEGRITY_ERROR, INTERLOCK_OPEN, RF_CHAIN_OPEN, CLOCK_NOT_READY, SYNC_NOT_READY, REFERENCE_REQUIRED, FAULT_LATCHED, LOCAL_ONLY, RATE_LIMITED, RESOURCE_EXHAUSTED, INTERNAL_FAULT, BUSY, TIMEOUT]
       x-synwave-errors:
         INVALID_SCHEMA: {http: 400, retryable: false}
-        PAYLOAD_TOO_LARGE: {http: 413, retryable: false}
         UNAUTHENTICATED: {http: 401, retryable: false}
         PERMISSION_DENIED: {http: 403, retryable: false}
+        LICENSE_DENIED: {http: 403, retryable: false}
         NOT_FOUND: {http: 404, retryable: false}
         STALE_REVISION: {http: 409, retryable: false}
         STALE_COMMAND: {http: 409, retryable: false}
         ID_CONFLICT: {http: 409, retryable: false}
         INVALID_STATE: {http: 409, retryable: false}
+        EXPIRED: {http: 409, retryable: false}
+        PAYLOAD_TOO_LARGE: {http: 413, retryable: false}
         INCOMPATIBLE_HARDWARE: {http: 422, retryable: false}
+        MODE_NOT_SUPPORTED: {http: 422, retryable: false}
+        UNSUPPORTED_CAPABILITY: {http: 422, retryable: false}
+        RF_PLAN_CONFLICT: {http: 422, retryable: false}
+        PA_ROUTE_UNAVAILABLE: {http: 422, retryable: false}
+        CALIBRATION_INVALID: {http: 422, retryable: false}
+        INTEGRITY_ERROR: {http: 422, retryable: false}
         INTERLOCK_OPEN: {http: 423, retryable: true}
-        RESOURCE_EXHAUSTED: {http: 429, retryable: true}
+        RF_CHAIN_OPEN: {http: 423, retryable: true}
+        CLOCK_NOT_READY: {http: 423, retryable: true}
+        SYNC_NOT_READY: {http: 423, retryable: true}
+        REFERENCE_REQUIRED: {http: 423, retryable: true}
+        FAULT_LATCHED: {http: 423, retryable: true}
+        LOCAL_ONLY: {http: 423, retryable: true}
         RATE_LIMITED: {http: 429, retryable: true}
-        BUSY: {http: 503, retryable: true}
+        RESOURCE_EXHAUSTED: {http: 429, retryable: true}
         INTERNAL_FAULT: {http: 500, retryable: false}
+        BUSY: {http: 503, retryable: true}
+        TIMEOUT: {http: 503, retryable: true}
     Role:
       type: string
       enum: [viewer, operator, engineer, administrator, service, auditor]
