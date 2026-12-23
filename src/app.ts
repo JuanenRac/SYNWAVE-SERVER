@@ -49,6 +49,8 @@ export function createSynwaveServer(
   app.use("/api/admin/update", updateRoutes(api, updates));
   app.use("/api/admin/system", maintenanceRoutes(api, maintenance));
   app.use("/api", adminRoutes(api));
+  // A whole timetable is larger than any other command; the reader below then finds the body already read.
+  app.use("/api/v1/programme/timetable", express.json({ limit: "256kb" }));
   app.use(express.json({ limit: "16kb" }));
   app.use((request: Request, response: Response) => {
     const answer = api.handle({
