@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.0.3] - Users, updates, backups and server maintenance
+
 ### Changed
 
 - The transmitter shows the time reference in use with the time left without it (`reference`) and the "local only" lock (`local_only`; unreadable is taken as set). The start of the count outlives a restart and the durations come from a private file (`SYNWAVE_TIMING_FILE`). Events `REFERENCE_LOST` and `REFERENCE_RECOVERED`; simulator faults `reference_lost` and `local_only`. Contracts of SYNWAVE-CORE copied, with the transmit condition `REFERENCE_OK`. Simulated subsystem only.
