@@ -14,7 +14,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { gzipSync } from "node:zlib";
-import { createSynwaveServer } from "../src/app.ts";
+import { createSynwaveServer, updateHooks } from "../src/app.ts";
 import { loadConfig } from "../src/config.ts";
 import { VERSION } from "../src/status.ts";
 import { latestPackage } from "../src/update/github.ts";
@@ -115,17 +115,25 @@ async function served(env: Record<string, string>, run: (call: (path: string, in
 }
 
 const json = (body: unknown): RequestInit => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+
+type Call = (path: string, init?: RequestInit, role?: keyof typeof TOKENS) => Promise<{ status: number; data: any; error: any }>;
+/** Both steps of an order that needs two: the second repeats the first with the identifier it answered. */
+async function twice(call: Call, path: string, body: Record<string, unknown>, role: keyof typeof TOKENS = "administrator") {
+  const first = await call(path, json(body), role);
+  return first.data?.confirmation === undefined ? first : call(path, json({ ...body, confirmation: first.data.confirmation.id }), role);
+}
 const upload = (item: { name: string; archive: Buffer; signature: string }): RequestInit => ({
   method: "POST", body: new Uint8Array(item.archive),
   headers: { "Content-Type": "application/octet-stream", "X-Synwave-File": item.name, "X-Synwave-Signature": item.signature },
 });
 
-test("only an administrator reaches the updates, and a way that is off refuses", async () => {
+test("only service and administrator reach the updates, and a way that is off refuses", async () => {
   await served({}, async (call, audit) => {
-    for (const role of ["viewer", "operator", "engineer", "service"] as const) {
+    for (const role of ["viewer", "operator", "engineer"] as const) {
       assert.equal((await call("", {}, role)).status, 403, role);
       assert.equal((await call("/upload", upload(packed("server", "9.0.0")), role)).status, 403, role);
     }
+    assert.equal((await call("", {}, "service")).status, 200);
     assert.equal((await call("", { headers: { Authorization: "Bearer nobody" } })).status, 401);
     const view = (await call("")).data;
     assert.deepEqual([view.upload, view.github, view.plan], [false, false, null]);
@@ -147,16 +155,23 @@ test("upload, install and go back on the simulator", async () => {
     assert.equal(plan.signature, undefined);
     assert.equal((await call("/install", json({ plan_id: plan.plan_id }))).error.details.reason, "confirmation_missing");
     assert.equal((await call("/install", json({ plan_id: "other", confirm: true }))).error.details.reason, "plan_changed");
-    const done = (await call("/install", json({ plan_id: plan.plan_id, confirm: true }))).data;
+    const done = (await twice(call, "/install", { plan_id: plan.plan_id, confirm: true })).data;
     assert.equal(done.report.state, "done");
     assert.equal(done.components[0].installed, "9.0.0");
     const older = (await call("/upload", upload(packed("server", "8.0.0")))).data.plan;
     assert.equal((await call("/install", json({ plan_id: older.plan_id, confirm: true }))).error.details.reason, "downgrade_unconfirmed");
-    const back = (await call("/rollback", json({ component: "server", confirm: true }))).data;
+    const back = (await twice(call, "/rollback", { component: "server", confirm: true }, "service")).data;
     assert.equal(back.components[0].installed, VERSION);
     assert.ok(audit().includes("update.install ACCEPTED"));
   });
 });
+
+const QUIET = { quiet: () => true, notice: () => undefined };
+
+function confirmed(manager: UpdateManager, planId: string): void {
+  const asked = manager.install(planId, true, { actor: "a" }) as { confirmation: { id: string } };
+  manager.install(planId, true, { actor: "a", confirmation: asked.confirmation.id });
+}
 
 function folders() {
   const root = mkdtempSync(join(tmpdir(), "synwave-update-"));
@@ -167,7 +182,7 @@ function folders() {
   mkdirSync(join(options.prefix, "server", "dist"), { recursive: true });
   writeFileSync(join(options.prefix, "server", "package.json"), JSON.stringify({ version: "1.0.0" }));
   writeFileSync(join(options.prefix, "server", "dist", "server.mjs"), "// 1.0.0");
-  const config: UpdateConfig = { upload: true, github: false, simulate: false, dir: options.spool, stateDir: options.state, publicKey: KEY, maxBytes: options.maxBytes };
+  const config: UpdateConfig = { upload: true, github: false, simulate: false, dir: options.spool, stateDir: options.state, publicKey: KEY, maxBytes: options.maxBytes, checkHours: 0 };
   const calls: string[] = [];
   const agent = (well: (version: string) => boolean, change: Partial<AgentOptions> = {}) => new Installer({ ...options, ...change }, {
     installDependencies: async () => void calls.push("npm"),
@@ -176,10 +191,10 @@ function folders() {
   });
   const running = () => readFileSync(join(options.prefix, "server", "dist", "server.mjs"), "utf8");
   const ask = (version: string) => {
-    const manager = new UpdateManager(config);
+    const manager = new UpdateManager(config, undefined, undefined, QUIET);
     const item = packed("server", version);
     const view = manager.upload(item.name, item.archive, item.signature) as { plan: { plan_id: string } };
-    manager.install(view.plan.plan_id, true);
+    confirmed(manager, view.plan.plan_id);
     return manager;
   };
   return { root, options, config, calls, agent, running, ask };
@@ -194,7 +209,9 @@ test("the agent installs beside the old version and goes back on request", async
     assert.equal(bench.running(), "// 9.0.0");
     assert.equal(existsSync(join(bench.options.spool, "request.json")), false);
     assert.deepEqual(bench.calls, ["npm", "restart"]);
-    new UpdateManager(bench.config).rollback("server");
+    const back = new UpdateManager(bench.config, undefined, undefined, QUIET);
+    const asked = back.rollback("server", { actor: "a" }) as { confirmation: { id: string } };
+    back.rollback("server", { actor: "a", confirmation: asked.confirmation.id });
     assert.equal((await bench.agent(() => true).run())?.state, "done");
     assert.equal(bench.running(), "// 1.0.0");
     assert.equal(await bench.agent(() => true).run(), null);
@@ -231,14 +248,127 @@ test("the agent decides with its own switch and its own key, whatever the server
     assert.equal(bench.running(), "// 1.0.0");
     bench.ask("9.0.0");
     await bench.agent(() => true).run();
-    const manager = new UpdateManager(bench.config);
+    const manager = new UpdateManager(bench.config, undefined, undefined, QUIET);
     const old = packed("server", "0.0.1");
     const view = manager.upload(old.name, old.archive, old.signature) as { plan: { plan_id: string } };
-    manager.install(view.plan.plan_id, true);
+    confirmed(manager, view.plan.plan_id);
     // The server already runs VERSION in this test, so the agent is the one that knows 9.0.0 is in place.
     assert.equal((await bench.agent(() => true).run())?.error, "downgrade_refused");
     assert.equal(bench.running(), "// 9.0.0");
   } finally {
     rmSync(bench.root, { recursive: true, force: true });
   }
+});
+
+const ON = { SYNWAVE_UPDATE_UPLOAD: "1", SYNWAVE_UPDATE_SIMULATE: "1", SYNWAVE_UPDATE_PUBLIC_KEY: KEY };
+
+test("an installation needs two steps of the same person for the same order", async () => {
+  await served(ON, async (call, audit) => {
+    const plan = (await call("/upload", upload(packed("server", "9.0.0")))).data.plan;
+    const first = (await call("/install", json({ plan_id: plan.plan_id, confirm: true }))).data;
+    assert.equal(first.stays_muted, true);
+    assert.equal(first.report, null);
+    const id = first.confirmation.id;
+    const other = await call("/install", json({ plan_id: plan.plan_id, confirm: true, confirmation: id }), "service");
+    assert.equal(other.error.details.reason, "confirmation_expired");
+    assert.equal((await call("/install", json({ plan_id: plan.plan_id, confirm: true, confirmation: "nothing" }))).error.details.reason, "confirmation_expired");
+    const done = await call("/install", json({ plan_id: plan.plan_id, confirm: true, confirmation: id }));
+    assert.equal(done.data.report.state, "done");
+    assert.ok(audit().includes("update.install CONFIRMATION_ASKED"));
+  });
+});
+
+test("nothing is installed while the transmitter is not known to be muted and disarmed", async () => {
+  const bench = build(ON);
+  bench.fault("armed");
+  const manager = new UpdateManager(bench.system.config.update, undefined, undefined, updateHooks(bench.system));
+  const item = packed("server", "9.0.0");
+  const view = manager.upload(item.name, item.archive, item.signature) as { quiet: boolean; plan: { plan_id: string } };
+  assert.equal(view.quiet, false);
+  assert.throws(() => manager.install(view.plan.plan_id, false, { actor: "a" }), (error: any) => error.details.reason === "not_quiet");
+  assert.throws(() => new UpdateManager(bench.system.config.update).install("x", false, { actor: "a" }), (error: any) => error.details.reason === "plan_changed");
+});
+
+function timed(quiet: () => boolean, env: Record<string, string> = ON, transport?: typeof fetch) {
+  let now = Date.parse("2000-01-01T00:00:00Z");
+  const notices: string[] = [];
+  const manager = new UpdateManager(loadConfig(env).update, transport, () => now, { quiet, notice: (type, payload) => notices.push(`${type} ${payload.reason ?? payload.version}`) });
+  const view = () => manager.view() as any;
+  const plan = () => {
+    const item = packed("server", "9.0.0");
+    return (manager.upload(item.name, item.archive, item.signature) as any).plan.plan_id as string;
+  };
+  const scheduleIn = (ms: number) => {
+    const id = plan();
+    const at = new Date(now + ms).toISOString();
+    const asked = manager.install(id, false, { actor: "a" }, at) as any;
+    manager.install(id, false, { actor: "a", confirmation: asked.confirmation.id }, at);
+  };
+  return { manager, view, plan, scheduleIn, notices, pass: (ms: number) => { now += ms; }, now: () => now };
+}
+
+test("a scheduled installation waits for its time and for a quiet transmitter, and can be cancelled", async () => {
+  let quiet = true;
+  const bench = timed(() => quiet);
+  bench.scheduleIn(3_600_000);
+  assert.equal(bench.view().scheduled.version, "9.0.0");
+  assert.throws(() => bench.plan(), (error: any) => error.details.reason === "scheduled");
+  await bench.manager.tick();
+  assert.equal(bench.view().report, null);
+  quiet = false;
+  bench.pass(3_600_000);
+  await bench.manager.tick();
+  assert.equal(bench.view().report, null);
+  quiet = true;
+  bench.pass(60_000);
+  await bench.manager.tick();
+  assert.equal(bench.view().report.state, "done");
+  assert.equal(bench.view().scheduled, null);
+  assert.deepEqual(bench.notices, ["UPDATE_SCHEDULED_RUN 9.0.0"]);
+
+  const other = timed(() => true);
+  other.scheduleIn(1000);
+  other.manager.cancel();
+  assert.equal(other.view().scheduled, null);
+  assert.throws(() => other.manager.cancel(), (error: any) => error.details.reason === "nothing_scheduled");
+});
+
+test("a scheduled time missed by more than an hour is dropped, and a time that is past or too far is refused", async () => {
+  const bench = timed(() => true);
+  bench.scheduleIn(1000);
+  bench.pass(2 * 3_600_000);
+  await bench.manager.tick();
+  assert.equal(bench.view().report, null);
+  assert.deepEqual(bench.notices, ["UPDATE_SCHEDULED_DROPPED missed"]);
+  const id = bench.plan();
+  for (const at of [new Date(bench.now() - 1000).toISOString(), new Date(bench.now() + 40 * 24 * 3_600_000).toISOString(), "tomorrow"]) {
+    assert.throws(() => bench.manager.install(id, false, { actor: "a" }, at), (error: any) => error.details.reason === "bad_request");
+  }
+});
+
+test("the periodic search leaves a newer release waiting for an order and installs nothing", async () => {
+  const good = packed("server", "9.0.0");
+  const base = "https://github.com/JuanenRac/SYNWAVE-SERVER/releases/download/v9.0.0/";
+  let asked = 0;
+  const transport = (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.endsWith("/releases/latest")) {
+      asked += 1;
+      return new Response(JSON.stringify({ tag_name: "v9.0.0", assets: ["", ".sha256", ".sig"].map((end) => ({ name: good.name + end, browser_download_url: base + good.name + end })) }));
+    }
+    return new Response(url.endsWith(".sha256") ? sha256(good.archive) : url.endsWith(".sig") ? good.signature : new Uint8Array(good.archive));
+  }) as typeof fetch;
+  const env = { ...ON, SYNWAVE_UPDATE_UPLOAD: "0", SYNWAVE_UPDATE_GITHUB: "1", SYNWAVE_UPDATE_CHECK_HOURS: "7" };
+  const bench = timed(() => true, env, transport);
+  await bench.manager.tick();
+  assert.deepEqual([bench.view().plan.version, bench.view().report], ["9.0.0", null]);
+  assert.deepEqual(bench.notices, ["UPDATE_AVAILABLE 9.0.0"]);
+  await bench.manager.tick();
+  assert.equal(asked, 1);
+  bench.pass(7 * 3_600_000);
+  await bench.manager.tick();
+  assert.equal(asked, 2);
+  const off = timed(() => true, { ...env, SYNWAVE_UPDATE_CHECK_HOURS: "0" }, transport);
+  await off.manager.tick();
+  assert.equal(asked, 2);
 });
