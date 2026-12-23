@@ -7,6 +7,7 @@ All notable changes to this project are documented here.
 ### Added
 
 - The public key that verifies the signed release packages (`docs/synwave-update-key.pem`) and how to check a download (`docs/VERIFYING_DOWNLOADS.md`).
+- Programs (FM stations and DAB ensembles) with a main and a reserve stream and an emergency file (`/api/v1/programs`), content streams (`/api/v1/streams`) and network input modules that an administrator authorizes by their fingerprint (`/api/v1/input-modules`, new permission `administer`). A simulated model: no stream is opened, only the description of an emergency file is kept and nothing is played or sent to the transmitter. Kept in `inputs.json` and in backups. Contracts of SYNWAVE-CORE copied.
 - Export of the audit (`GET /api/v1/audit/export`): a JSONL file with its final hash, signed with Ed25519 when `SYNWAVE_AUDIT_SIGNING_KEY_FILE` is set. Each export is written to the audit.
 - The capabilities say what is present (`arm` false, modes, DAC module, carrier maxima, PA, analyzer, pair, input modules, services).
 - The transmitter view carries `canonical_state` and `reason`.
@@ -17,6 +18,8 @@ All notable changes to this project are documented here.
 
 ### Changed
 
+- README (eight languages) and architecture page: how to check a download.
+- README (eight languages) brought up to date from the shared sources: what is here today and the features row of the status table now say what is in the repository.
 - `service` and `administrator` may acknowledge alarms. The audit is read by `administrator` and `auditor`; `engineer` no longer reads it unless the security file says so.
 
 ### Security
