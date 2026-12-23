@@ -4,6 +4,17 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- Hash chain in the audit (`prev_hash`, `hash`) and `GET /api/v1/audit/verify`, which says where a changed, removed or moved entry breaks it.
+- Role `auditor`, which reads the audit and nothing else; `GET /api/v1/me` answers every role.
+- Transmit condition `SIGNAL_READY` in the blockers of the transmitter view.
+- Test that the error codes of the server have the HTTP status and retry rule of the single list of SYNWAVE-CORE.
+
+### Changed
+
+- `service` and `administrator` may acknowledge alarms. The audit is read by `administrator` and `auditor`; `engineer` no longer reads it unless the security file says so.
+
 ### Security
 
 - Failed sign-ins with a password are also limited per address over all names (`SYNWAVE_LOGIN_FAILURES_PER_ADDRESS`, 30), so that one address trying name after name is held back. A full list of failures no longer refuses a name that is already counted.

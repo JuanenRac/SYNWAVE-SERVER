@@ -1,0 +1,56 @@
+// =============================================================================
+// SYNWAVE - src/auditChain.ts
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
+// The hash chain of the audit: each entry carries the hash of the one before and
+// its own, so that a changed, removed or moved line can be found. It detects, it
+// does not prevent, and it stops nothing: whoever can write the whole file can
+// also seal it again.
+import { createHash, randomUUID } from "node:crypto";
+import type { AuditEntry } from "./system.ts";
+
+function canonical(value: Record<string, unknown>): string {
+  return `{${Object.keys(value).filter((key) => value[key] !== undefined).sort().map((key) => `${JSON.stringify(key)}:${JSON.stringify(value[key])}`).join(",")}}`;
+}
+
+function hashOf(entry: AuditEntry): string {
+  const { hash: _own, ...content } = entry;
+  return createHash("sha256").update(String(entry.prev_hash)).update(canonical(content)).digest("hex");
+}
+
+/** The entry chained after `last`; the first of a chain starts from a value made up once. */
+export function seal(entry: AuditEntry, last: AuditEntry | undefined): AuditEntry {
+  const { prev_hash: _previous, hash: _own, ...content } = entry;
+  const sealed: AuditEntry = { ...content, prev_hash: last?.hash ?? createHash("sha256").update(randomUUID()).digest("hex") };
+  sealed.hash = hashOf(sealed);
+  return sealed;
+}
+
+export interface AuditCheck {
+  intact: boolean;
+  entries: number;
+  unsealed: number;
+  broken_at: number | null;
+  head: string | null;
+}
+
+/** Walks the entries, oldest first. Only entries from before the chain may lack a hash, and only at the start. */
+export function verifyChain(entries: AuditEntry[]): AuditCheck {
+  let unsealed = 0;
+  let brokenAt: number | null = null;
+  let previous: string | undefined;
+  for (const [index, entry] of entries.entries()) {
+    if (entry.hash === undefined && previous === undefined) {
+      unsealed += 1;
+      continue;
+    }
+    // The oldest sealed entry kept may follow one that was dropped as the trail filled.
+    if (entry.hash !== hashOf(entry) || (previous !== undefined && entry.prev_hash !== previous)) {
+      brokenAt = index;
+      break;
+    }
+    previous = entry.hash;
+  }
+  return { intact: brokenAt === null, entries: entries.length, unsealed, broken_at: brokenAt, head: entries.at(-1)?.hash ?? null };
+}

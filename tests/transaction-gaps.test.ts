@@ -138,7 +138,7 @@ test("the audit records each step with who, what and the outcome, and the refuse
   bench.create("t-1");
   bench.step("t-1", "stage");
   bench.step("t-1", "commit");
-  const entries = (data(bench.get("/api/v1/audit/events", "engineer")).entries as Record<string, any>[]).filter((entry) => entry.action.startsWith("config."));
+  const entries = (data(bench.get("/api/v1/audit/events", "auditor")).entries as Record<string, any>[]).filter((entry) => entry.action.startsWith("config."));
   assert.deepEqual(entries.map((entry) => entry.action), ["config.create", "config.stage", "config.commit"]);
   assert.ok(entries.every((entry) => entry.actor === "engineer-1" && entry.role === "engineer"));
   assert.equal(entries[2]?.target, "t-1");

@@ -12,7 +12,7 @@ export type Quality = (typeof QUALITIES)[number];
 export const HEALTHS = ["UNKNOWN", "STARTING", "ONLINE", "DEGRADED", "WARNING", "ERROR", "CRITICAL", "MAINTENANCE", "OFFLINE"] as const;
 export type Health = (typeof HEALTHS)[number];
 
-export const ROLES = ["viewer", "operator", "engineer", "administrator", "service"] as const;
+export const ROLES = ["viewer", "operator", "engineer", "administrator", "service", "auditor"] as const;
 export type Role = (typeof ROLES)[number];
 
 export const SEVERITIES = ["INFO", "WARNING", "ERROR", "CRITICAL"] as const;
@@ -107,7 +107,7 @@ export function muteConfirmation(commandMute: boolean | null, rfPermit: boolean 
 }
 
 export const TX_CONDITIONS = [
-  "TX_REQUEST", "SYSTEM_READY", "CONFIG_VALID", "FPGA_READY", "DAC_READY", "CLOCKS_VALID", "REFERENCE_OK", "PA_READY", "COOLING_OK", "RF_PATH_VALID",
+  "TX_REQUEST", "SYSTEM_READY", "CONFIG_VALID", "SIGNAL_READY", "FPGA_READY", "DAC_READY", "CLOCKS_VALID", "REFERENCE_OK", "PA_READY", "COOLING_OK", "RF_PATH_VALID",
   "WATCHDOG_OK", "INTERLOCK_OK", "NO_LATCHED_FAULT",
 ] as const;
 export type TxCondition = (typeof TX_CONDITIONS)[number];
@@ -122,9 +122,12 @@ function holds(signal: Signal | undefined): boolean {
   return signal !== undefined && signal.value === true && signal.ageMs !== null && signal.ageMs >= 0 && signal.ageMs <= signal.limitMs;
 }
 
-/** The conditions that are false, stale or missing. Only an empty result permits, as far as software can tell. */
-export function txBlockers(signals: Partial<Record<TxCondition, Signal>>): TxCondition[] {
-  return TX_CONDITIONS.filter((condition) => !holds(signals[condition]));
+/**
+ * The conditions that are false, stale or missing. Only an empty result permits, as far as software can tell. While emitting,
+ * SIGNAL_READY is not asked for: it counts to arm and to start and does not cut an emission.
+ */
+export function txBlockers(signals: Partial<Record<TxCondition, Signal>>, emitting = false): TxCondition[] {
+  return TX_CONDITIONS.filter((condition) => !(emitting && condition === "SIGNAL_READY") && !holds(signals[condition]));
 }
 
 /** The quality of a reading now: missing is unavailable, older than the limit is stale, never assumed good. */

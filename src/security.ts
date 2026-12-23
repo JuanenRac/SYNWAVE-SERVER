@@ -19,11 +19,11 @@ export type Permissions = Record<Action, readonly Role[]>;
 /** Draft. Each list is explicit: no role inherits from another. */
 export const DEFAULT_PERMISSIONS: Permissions = {
   read: ["viewer", "operator", "engineer", "service", "administrator"],
-  acknowledge: ["operator", "engineer"],
+  acknowledge: ["operator", "engineer", "service", "administrator"],
   configure: ["engineer"],
   inhibit: ["operator", "engineer", "service", "administrator"],
   clear_fault: ["service", "administrator"],
-  audit: ["engineer", "administrator"],
+  audit: ["administrator", "auditor"],
   simulate: ["engineer", "service"],
   // Manual override of the programme information; editing the timetable is "configure".
   programme: ["operator", "engineer"],
