@@ -38,6 +38,22 @@ The server reads the environment; it does not load a file by itself (`.env.examp
 | `SYNWAVE_TXN_AUTO_REVERT` | 0 | Put the old settings back after a failed commit |
 | `SYNWAVE_TXN_LIMITS_FILE` | empty | Rules of the settings; a missing or wrong file stops the start |
 | `SYNWAVE_TIMING_FILE` | empty | Private file with the times without a time reference (fields of `timing.py` of SYNWAVE-CORE). Empty: no time is left; a missing or wrong file stops the start |
+| `SYNWAVE_ALARM_DELAYS_FILE` | empty | How long some alarms wait; empty: none waits; a missing or wrong file stops the start |
+| `SYNWAVE_NOTICE_WEBHOOK_URL` | empty | Signed webhook for alarms; empty: no notice |
+| `SYNWAVE_NOTICE_KEY_FILE` | empty | File with the signing key (16 characters or more); needed with an address |
+| `SYNWAVE_NOTICE_MIN_SEVERITY` | `ERROR` | Least severity told |
+
+## Alarm delays
+
+The file is a JSON object from alarm code to `raise_ms` (how long the cause has to last before the alarm is raised) and `clear_ms` (how long it has to be gone before it is closed), whole milliseconds from 0 to 3600000. Only `SIM_SENSOR_FAULT`, `TELEMETRY_STALE`, `STATE_NOT_SAVED` and `NOTIFY_CHANNEL_FAILED` may be named: the critical and the latched alarms never wait. The times are looked at at each reading (`SYNWAVE_SAMPLE_PERIOD_MS`), and a delay that was running starts again after a restart. No figure is given here: choose them from what is measured.
+
+```json
+{ "TELEMETRY_STALE": { "raise_ms": 5000, "clear_ms": 10000 } }
+```
+
+## Notices
+
+With an address set, each alarm of the least severity or worse is told when it is raised and, if its start was told, when it is closed: a `POST` with a JSON body (`kind` `raised` or `cleared`, `event_id`, `alarm_id`, `code`, `severity`, `started_at`, `at`, `sent_at`) and the header `X-Synwave-Signature: sha256=<HMAC-SHA-256 of the body with the key, in hexadecimal>`. The address must be `https`, or `http` to this computer; redirections are not followed. A failed notice is tried again after 10 s, 30 s, 1, 5 and 15 minutes and then every hour, for 7 days; an answer 4xx other than 408 and 429 drops it. After an hour of failures the alarm `NOTIFY_CHANNEL_FAILED` is raised. The queue holds 100 notices in memory, the least severe going first when full: what waits is lost on a restart, and an alarm already active at start is not told again. No order can arrive this way, and nothing waits for a notice to muffle or stop the RF.
 
 ## Updates
 

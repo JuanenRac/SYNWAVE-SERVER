@@ -44,7 +44,7 @@ test("the defaults are conservative and refuse to listen in clear text outside t
 
 test("each role does only what its list allows", () => {
   const allowed: Record<string, string[]> = {
-    "alarm.acknowledge": ["operator", "engineer"],
+    "alarm.acknowledge": ["operator", "engineer", "service", "administrator"],
     "config.create": ["engineer"],
     "rf.inhibit": ["operator", "engineer", "service", "administrator"],
     "fault.clear": ["service", "administrator"],
@@ -59,8 +59,8 @@ test("each role does only what its list allows", () => {
   };
   const bench = build();
   for (const role of ROLES) {
-    assert.equal(bench.get("/api/v1/system", role).status, 200);
-    assert.equal(bench.get("/api/v1/audit/events", role).status, ["engineer", "administrator"].includes(role) ? 200 : 403);
+    assert.equal(bench.get("/api/v1/system", role).status, role === "auditor" ? 403 : 200);
+    assert.equal(bench.get("/api/v1/audit/events", role).status, ["administrator", "auditor"].includes(role) ? 200 : 403);
     for (const [action, url] of Object.entries(routes)) {
       const answer = bench.post(url, role, bench.command(role, action, "none"));
       assert.equal(answer.status !== 403, (allowed[action] as string[]).includes(role), `${role} ${action}`);
@@ -73,9 +73,10 @@ test("the caller learns its user, role and permissions, and nothing about its to
   const expected: Record<string, string[]> = {
     viewer: ["read"],
     operator: ["read", "acknowledge", "inhibit", "programme"],
-    engineer: ["read", "acknowledge", "configure", "inhibit", "audit", "simulate", "programme"],
-    service: ["read", "inhibit", "clear_fault", "simulate"],
-    administrator: ["read", "inhibit", "clear_fault", "audit"],
+    engineer: ["read", "acknowledge", "configure", "inhibit", "simulate", "programme"],
+    service: ["read", "acknowledge", "inhibit", "clear_fault", "simulate"],
+    administrator: ["read", "acknowledge", "inhibit", "clear_fault", "audit"],
+    auditor: ["audit"],
   };
   for (const role of ROLES) {
     const answer = bench.get("/api/v1/me", role);
@@ -288,7 +289,7 @@ test("the audit keeps who did what, refusals included", () => {
   const bench = build();
   bench.post("/api/v1/rf/inhibit", "viewer", bench.command("viewer", "rf.inhibit", "rf"));
   bench.create("t-1");
-  const entries = data(bench.get("/api/v1/audit/events", "engineer")).entries as { actor: string; outcome: string }[];
+  const entries = data(bench.get("/api/v1/audit/events", "auditor")).entries as { actor: string; outcome: string }[];
   assert.deepEqual(entries.map((entry) => [entry.actor, entry.outcome]), [["viewer-1", "PERMISSION_DENIED"], ["engineer-1", "ACCEPTED"]]);
   assert.ok(!JSON.stringify(entries).includes(TOKENS.engineer));
 });

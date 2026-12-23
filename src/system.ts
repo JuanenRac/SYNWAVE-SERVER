@@ -7,6 +7,7 @@
 // and the transmitter. With a data folder, what state.ts names outlives a restart.
 // There is no path to transmission: nothing here moves the transmitter towards
 // TX_ACTIVE, and a completed transaction changes parameters only.
+import { seal } from "./auditChain.ts";
 import { createHash, randomUUID } from "node:crypto";
 import type { Config } from "./config.ts";
 import {
@@ -59,6 +60,9 @@ export interface AuditEntry {
   target: string;
   outcome: string;
   reason?: string;
+  /** The hash chain (auditChain.ts); absent in an entry written before it existed. */
+  prev_hash?: string;
+  hash?: string;
 }
 
 interface Record_ {
@@ -99,6 +103,8 @@ const CONDITIONS: Record<string, { severity: Severity; latched: boolean; holds: 
   CONFIG_ROLLBACK_REQUIRED: { severity: "ERROR", latched: true, holds: () => false },
   // The saved state could not be read at start: what it held is not in force, and somebody has to look at it.
   STATE_NOT_RESTORED: { severity: "ERROR", latched: true, holds: () => false },
+  // Notices have not been delivered for a long time: somebody is not being told (see notices.ts).
+  NOTIFY_CHANNEL_FAILED: { severity: "WARNING", latched: false, holds: (s) => s.noticesFailing },
   // The disk does not take the state: a restart now would lose the last changes.
   STATE_NOT_SAVED: { severity: "ERROR", latched: false, holds: (s) => s.saveFailed || s.programme.saveFailed || s.rds.saveFailed },
 };
@@ -134,6 +140,9 @@ export class System {
   private readonly file: JsonFile | null;
   private saving = false;
   saveFailed = false;
+  noticesFailing = false;
+  /** Since when a cause differs from its alarm, while the delay of the alarm runs. */
+  private readonly changing = new Map<string, number>();
 
   /** `faults`: what the pretend subsystem already has wrong at its first reading. */
   constructor(config: Config, clock: Clock = systemClock, faults: Fault[] = []) {
@@ -222,9 +231,7 @@ export class System {
     for (const alarm of saved.alarms) {
       if (alarm.active && alarm.latched && !this.activeAlarm(alarm.code)) this.alarms.set(alarm.alarm_id, { ...alarm });
     }
-    const audit = new Map([...saved.audit, ...this.audit].map((entry) => [JSON.stringify(entry), entry]));
-    this.audit.length = 0;
-    this.audit.push(...[...audit.values()].sort((a, b) => a.timestamp_utc.localeCompare(b.timestamp_utc)).slice(-this.config.auditKept));
+    this.mergeAudit(saved.audit);
     this.settings = { ...saved.settings };
     this.simulator.restore(this.settings);
     // A new generation, so that anything built on the old configuration is refused.
@@ -272,8 +279,25 @@ export class System {
     return { snapshot_required: !complete, events: complete ? this.events.filter((event) => event.sequence > (sequence as number)) : [] };
   }
 
+  /**
+   * Adds the lines of another trail. When there are any, the merged trail is chained again and says so, naming the newest
+   * hash of the trail that was in force.
+   */
+  private mergeAudit(other: AuditEntry[]): void {
+    const key = ({ prev_hash: _previous, hash: _own, ...content }: AuditEntry) => JSON.stringify(content);
+    const known = new Set(this.audit.map(key));
+    const added = other.filter((entry) => !known.has(key(entry)));
+    if (added.length === 0) return;
+    const head = this.audit.at(-1)?.hash;
+    const merged = [...added, ...this.audit].sort((a, b) => a.timestamp_utc.localeCompare(b.timestamp_utc));
+    this.audit.length = 0;
+    for (const entry of merged.slice(-this.config.auditKept)) this.audit.push(seal(entry, this.audit.at(-1)));
+    this.record({ actor: "server", role: "none", action: "audit.merge", target: "audit", outcome: "ACCEPTED",
+      ...(head === undefined ? {} : { reason: `previous head ${head}` }) });
+  }
+
   record(entry: Omit<AuditEntry, "timestamp_utc">): void {
-    this.audit.push({ timestamp_utc: this.clock.wall().toISOString(), ...entry });
+    this.audit.push(seal({ timestamp_utc: this.clock.wall().toISOString(), ...entry }, this.audit.at(-1)));
     if (this.audit.length > this.config.auditKept) this.audit.shift();
     this.save();
   }
@@ -285,12 +309,28 @@ export class System {
     this.watchMute();
     this.watchReference();
     this.programme.tick();
-    for (const [code, condition] of Object.entries(CONDITIONS)) {
-      if (condition.holds(this)) this.raise(code);
-      else if (!condition.latched) this.close(code);
-    }
+    this.watchConditions();
     for (const record of this.transactions.values()) this.expire(record);
     for (const listener of this.tickListeners) listener();
+  }
+
+  /** Raises and closes by the causes, each after its delay; a latched alarm is only closed by clearFault(). */
+  private watchConditions(): void {
+    const now = this.clock.mono();
+    for (const [code, condition] of Object.entries(CONDITIONS)) {
+      const holds = condition.holds(this);
+      if (holds === (this.activeAlarm(code) !== undefined) || (!holds && condition.latched)) {
+        this.changing.delete(code);
+        continue;
+      }
+      const since = this.changing.get(code) ?? now;
+      this.changing.set(code, since);
+      const delay = this.config.alarmDelays[code];
+      if (now - since < ((holds ? delay?.raise_ms : delay?.clear_ms) ?? 0)) continue;
+      this.changing.delete(code);
+      if (holds) this.raise(code);
+      else this.close(code);
+    }
   }
 
   activeAlarm(code: string): Alarm | undefined {
@@ -331,11 +371,12 @@ export class System {
     return alarm;
   }
 
-  /** Records who saw it; the alarm stays as it is. */
+  /** Records who saw it first; the alarm stays as it is. A closed one keeps in updated_at the time it was closed. */
   acknowledge(id: string, actor: string): Alarm {
     const alarm = this.alarm(id);
+    if (alarm.acknowledged_by !== undefined) return alarm;
     alarm.acknowledged_by = actor;
-    alarm.updated_at = this.clock.wall().toISOString();
+    if (alarm.active) alarm.updated_at = this.clock.wall().toISOString();
     this.emit("ALARM_ACKNOWLEDGED", "INFO", { alarm_id: id, actor });
     return alarm;
   }

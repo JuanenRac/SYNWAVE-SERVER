@@ -9,6 +9,7 @@ import { createHash, randomUUID } from "node:crypto";
 import type { IncomingMessage } from "node:http";
 import { isIP } from "node:net";
 import { Accounts } from "./accounts.ts";
+import { verifyChain } from "./auditChain.ts";
 import { API_ERRORS, ApiError, type ApiErrorCode } from "./errors.ts";
 import { PREVIEW_DAYS_MAX } from "./programme/service.ts";
 import { ACTIONS, authorise, identify, type Action, type Identity, type Security } from "./security.ts";
@@ -66,7 +67,8 @@ interface Context {
 interface Query {
   method: "GET";
   path: string;
-  permission: Action;
+  /** "any": whoever is signed in, whatever the role may read. */
+  permission: Action | "any";
   run: (context: Context) => unknown;
 }
 
@@ -223,7 +225,7 @@ export class Api {
     const list: (Query | Order)[] = [
       {
         // Who the token belongs to and what that role may do, so that a client offers no more than that.
-        method: "GET", path: "/api/v1/me", permission: "read",
+        method: "GET", path: "/api/v1/me", permission: "any",
         run: ({ identity }) => ({
           actor: identity.actor, role: identity.role,
           permissions: ACTIONS.filter((action) => this.security.permissions[action].includes(identity.role)),
@@ -304,6 +306,7 @@ export class Api {
         run: (command) => system.rds.announce(command.actor, command.parameters?.on, command.parameters?.minutes, command.parameters?.station),
       },
       { method: "GET", path: "/api/v1/audit/events", permission: "audit", run: () => ({ entries: system.audit }) },
+      { method: "GET", path: "/api/v1/audit/verify", permission: "audit", run: () => verifyChain(system.audit) },
       {
         method: "POST", path: "/api/v1/config-transactions", permission: "configure", action: "config.create",
         target: () => "config",
@@ -346,7 +349,7 @@ export class Api {
   }
 
   /** The routes of /api/v1 as they are answered now, with `{id}` for a parameter; tests/openapi.test.ts compares them with the contract. */
-  routeTable(): { method: "GET" | "POST"; path: string; permission: Action; action?: string }[] {
+  routeTable(): { method: "GET" | "POST"; path: string; permission: Action | "any"; action?: string }[] {
     return this.routes().map((route) => ({
       method: route.method,
       path: route.path.replaceAll(":id", "{id}"),
@@ -430,7 +433,7 @@ export class Api {
       if (url === null || found === null) throw new ApiError("NOT_FOUND");
       const { route, params } = found;
       try {
-        authorise(this.security, identity, route.permission);
+        if (route.permission !== "any") authorise(this.security, identity, route.permission);
       } catch (denied) {
         if (route.method === "POST") this.audit(identity, route.action, url.pathname, "PERMISSION_DENIED");
         throw denied;

@@ -4,6 +4,17 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- Hash chain in the audit (`prev_hash`, `hash`) and `GET /api/v1/audit/verify`, which says where a changed, removed or moved entry breaks it.
+- Role `auditor`, which reads the audit and nothing else; `GET /api/v1/me` answers every role.
+- Transmit condition `SIGNAL_READY` in the blockers of the transmitter view.
+- Test that the error codes of the server have the HTTP status and retry rule of the single list of SYNWAVE-CORE.
+
+### Changed
+
+- `service` and `administrator` may acknowledge alarms. The audit is read by `administrator` and `auditor`; `engineer` no longer reads it unless the security file says so.
+
 ### Security
 
 - Failed sign-ins with a password are also limited per address over all names (`SYNWAVE_LOGIN_FAILURES_PER_ADDRESS`, 30), so that one address trying name after name is held back. A full list of failures no longer refuses a name that is already counted.
@@ -22,6 +33,12 @@ All notable changes to this project are documented here.
 - MQTT: user, password and authority of the broker from the configuration (`SYNWAVE_MQTT_USERNAME`, `SYNWAVE_MQTT_PASSWORD`, `SYNWAVE_MQTT_CA_FILE`), with the certificate of an `mqtts://` broker always checked, and the version of the MQTT contract (`contract`, `1.0`) in the status and in the last will. The publisher stays off unless `SYNWAVE_MQTT_URL` is set and still subscribes to nothing. An unencrypted `mqtt://` link to another computer now stops the start unless `SYNWAVE_MQTT_ALLOW_PLAINTEXT=1`. Contracts of SYNWAVE-CORE copied. Tested against a stand-in broker only.
 - Tests with random input and a fixed seed for the radio API and the account and administration routes.
 - RDS settings (`GET /api/v1/rds`, `POST /api/v1/rds/settings` and `/api/v1/rds/traffic`): PI, PS, radio text, PTY, TP/TA, alternative frequencies, clock-time and other stations, fed by the programme in force, with a traffic announcement that ends by itself and the settings text of SYNWAVE-MUX. Nothing is sent to an encoder yet and nothing has been checked on a receiver.
+- Raise and clear delays for the alarms that do not protect the RF, from a file (`SYNWAVE_ALARM_DELAYS_FILE`); without it nothing waits, and critical and latched alarms never do.
+- Notices of alarms raised and closed by a signed webhook (`SYNWAVE_NOTICE_WEBHOOK_URL`, off by default), with retries and the alarm `NOTIFY_CHANNEL_FAILED` after an hour of failures. The queue is in memory.
+
+### Fixed
+
+- Acknowledging a closed alarm no longer moves the time it was closed, and a second acknowledgement no longer replaces who saw it first.
 
 ## [0.0.3] - Users, updates, backups and server maintenance
 

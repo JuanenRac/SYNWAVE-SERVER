@@ -59,9 +59,9 @@ paths:
     get:
       operationId: getMe
       tags: [read]
-      summary: "Who the token belongs to and what its role may do"
+      summary: "Who the token belongs to and what its role may do (any role)"
       description: "The permissions are those of the security file already applied. A client uses them to name the actor of its commands and to offer only what the role may do; the server still checks every command."
-      x-synwave-permission: read
+      x-synwave-permission: any
       responses:
         "200":
           description: "The caller."
@@ -577,6 +577,33 @@ paths:
                     properties:
                       data:
                         $ref: "#/components/schemas/AuditList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+  /api/v1/audit/verify:
+    get:
+      operationId: verifyAuditTrail
+      tags: [read]
+      summary: "Walk the hash chain of the audit trail"
+      description: "Says where the chain breaks. It repairs nothing. The oldest entries are dropped as the trail fills, so the chain is checked from the oldest one kept."
+      x-synwave-permission: audit
+      responses:
+        "200":
+          description: "The result of the check."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/AuditCheck"
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
@@ -1230,7 +1257,7 @@ components:
         INTERNAL_FAULT: {http: 500, retryable: false}
     Role:
       type: string
-      enum: [viewer, operator, engineer, administrator, service]
+      enum: [viewer, operator, engineer, administrator, service, auditor]
     Action:
       type: string
       description: "What a role may be allowed. Each list is explicit and no role inherits from another."
@@ -1246,7 +1273,7 @@ components:
       enum: [MUTED, ACTIVE, FAULT-MUTED, UNKNOWN]
     TxCondition:
       type: string
-      enum: [TX_REQUEST, SYSTEM_READY, CONFIG_VALID, FPGA_READY, DAC_READY, CLOCKS_VALID, REFERENCE_OK, PA_READY, COOLING_OK, RF_PATH_VALID, WATCHDOG_OK, INTERLOCK_OK, NO_LATCHED_FAULT]
+      enum: [TX_REQUEST, SYSTEM_READY, CONFIG_VALID, SIGNAL_READY, FPGA_READY, DAC_READY, CLOCKS_VALID, REFERENCE_OK, PA_READY, COOLING_OK, RF_PATH_VALID, WATCHDOG_OK, INTERLOCK_OK, NO_LATCHED_FAULT]
     CommitGuard:
       type: string
       enum: [VALIDATED_AND_PREPARED, NOT_EXPIRED, SAME_BOOT, BASE_GENERATION, TARGET_GENERATION, SAME_DIGEST, MUTE_CONFIRMED, DISARMED, HARDWARE_COMPATIBLE, NO_LATCHED_FAULT]
@@ -1884,6 +1911,34 @@ components:
           description: "ACCEPTED, or the error code that refused it."
         reason:
           type: string
+        prev_hash:
+          type: string
+          pattern: "^[0-9a-f]{64}$"
+          description: "Hash of the entry before; absent in an entry written before the chain existed."
+        hash:
+          type: string
+          pattern: "^[0-9a-f]{64}$"
+          description: "SHA-256 of prev_hash followed by the entry without its hash, as JSON with sorted keys and no spaces."
+    AuditCheck:
+      type: object
+      required: [intact, entries, unsealed, broken_at, head]
+      properties:
+        intact:
+          type: boolean
+          description: "False when a sealed entry was changed, removed or moved, or an entry without a hash follows a sealed one."
+        entries:
+          type: integer
+          minimum: 0
+        unsealed:
+          type: integer
+          minimum: 0
+          description: "Entries written before the chain existed; nothing is known about them."
+        broken_at:
+          type: [integer, "null"]
+          description: "Position in the list, from 0, of the first entry that does not fit."
+        head:
+          type: [string, "null"]
+          description: "Hash of the newest entry."
     AuditList:
       type: object
       required: [entries]

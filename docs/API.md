@@ -42,20 +42,26 @@ Behind a TLS proxy of this computer every client has the address of the proxy. W
 
 Each action has its own list; no role inherits from another. The key `permissions` of the security file replaces the list of an action.
 
-| Action | viewer | operator | engineer | service | administrator |
-|---|---|---|---|---|---|
-| `read` | yes | yes | yes | yes | yes |
-| `acknowledge` | no | yes | yes | no | no |
-| `configure` | no | no | yes | no | no |
-| `inhibit` | no | yes | yes | yes | yes |
-| `clear_fault` | no | no | no | yes | yes |
-| `audit` | no | no | yes | no | yes |
-| `simulate` | no | no | yes | yes | no |
-| `programme` | no | yes | yes | no | no |
+| Action | viewer | operator | engineer | service | administrator | auditor |
+|---|---|---|---|---|---|---|
+| `read` | yes | yes | yes | yes | yes | no |
+| `acknowledge` | no | yes | yes | yes | yes | no |
+| `configure` | no | no | yes | no | no | no |
+| `inhibit` | no | yes | yes | yes | yes | no |
+| `clear_fault` | no | no | no | yes | yes | no |
+| `audit` | no | no | no | no | yes | yes |
+| `simulate` | no | no | yes | yes | no | no |
+| `programme` | no | yes | yes | no | no | no |
+
+`GET /api/v1/me` answers every role. The `auditor` only reads the audit: the status channels and the other routes are closed to it.
+
+## Audit chain
+
+Each entry carries `prev_hash`, the hash of the entry before, and `hash`, the SHA-256 of `prev_hash` followed by the entry without its hash as JSON with sorted keys and no spaces. `GET /api/v1/audit/verify` walks the entries kept and says where the chain breaks; it repairs nothing and stops nothing. Entries written by an earlier version have no hash and are counted as `unsealed`. Restoring a backup that brings other lines chains the merged trail again and adds an `audit.merge` line that names the newest hash of the trail before. The chain detects a changed, removed or moved line; it does not protect against somebody who can write the whole file and seal it again, and dropping the newest lines shows only against a `head` noted outside.
 
 ## Users with a password
 
-With `SYNWAVE_DATA_DIR` set, an administrator (at first with a token of the security file) creates users with one of the five roles. A user signs in and gets a session token, used as `Authorization: Bearer <token>` like any other, until it is closed, expires (`SYNWAVE_SESSION_TTL_MS`), the server restarts or the user is changed. Passwords have at least 10 characters and are stored only as salted scrypt hashes. The one-time codes (TOTP, 6 digits, 30 s) are off until a user switches them on for their own account; their secrets are stored encrypted with the key of `SYNWAVE_SECRET_KEY_FILE`.
+With `SYNWAVE_DATA_DIR` set, an administrator (at first with a token of the security file) creates users with one of the six roles. A user signs in and gets a session token, used as `Authorization: Bearer <token>` like any other, until it is closed, expires (`SYNWAVE_SESSION_TTL_MS`), the server restarts or the user is changed. Passwords have at least 10 characters and are stored only as salted scrypt hashes. The one-time codes (TOTP, 6 digits, 30 s) are off until a user switches them on for their own account; their secrets are stored encrypted with the key of `SYNWAVE_SECRET_KEY_FILE`.
 
 These routes are not part of `/api/v1` nor of the radio contract of SYNWAVE-CORE. Every `POST` is written to the audit.
 
@@ -79,6 +85,10 @@ These routes are not part of `/api/v1` nor of the radio contract of SYNWAVE-CORE
 ### Recovery codes
 
 Switching the one-time codes on answers ten recovery codes (`XXXX-XXXX-XXXX-XXXX`). Each one signs in once, sent as `code` to `POST /api/auth/login`, when the authenticator application is lost; capitals, spaces and hyphens do not matter. The server keeps only their SHA-256 digests. A wrong one counts against the same limit of attempts as a wrong password. The answer to a login made with one, and `GET /api/auth/account`, say how many are left (`recovery_codes_left`). Using one and making new ones are written to the audit. Switching the codes off, or an administrator resetting them, removes them. A backup carries the digests, so a restore brings back the codes that were good when it was made, the used ones included: make new codes after a restore. A user who had the one-time codes on before there were recovery codes has none until they make them.
+
+## Alarms
+
+An alarm is active until its cause is gone; a latched one stays active until `fault.clear`. Acknowledging records who saw it first and does not close it; a second acknowledgement changes nothing. Closed alarms stay in `GET /api/v1/alarms` as history (the latest 1000), with `updated_at` as the time they were closed, and can still be acknowledged. Delays and notices are set in [CONFIGURATION.md](CONFIGURATION.md).
 
 ## Persistence and backups
 
