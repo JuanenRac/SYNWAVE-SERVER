@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- The list of characters that RDS can carry is written as plain ranges; the set is the same.
+
 ## [0.0.4] - Accounts, contents, nodes and release public key
 
 ### Added
