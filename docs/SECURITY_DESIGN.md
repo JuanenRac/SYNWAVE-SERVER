@@ -1,0 +1,12 @@
+# Security design of SYNWAVE-SERVER
+
+To report a vulnerability see [SECURITY.md](../SECURITY.md). Nothing here has had an external security review.
+
+- **Deny by default.** No built-in user or password. Without a security file only health and information answer.
+- **Roles.** Each action has its own list of roles; none inherits from another ([API.md](API.md)). The server checks every request, whatever a client shows.
+- **Secrets.** Tokens are kept as SHA-256 digests, passwords as salted scrypt hashes, one-time code secrets encrypted, recovery codes as digests. Backups are encrypted with a passphrase and leave out the security file, the key file and sessions.
+- **Guessing.** Failed sign-ins are limited per address and per minute.
+- **Transport.** The server speaks plain HTTP and listens on this computer only. From the network it goes behind a TLS proxy (SYNWAVE-OS has one for Studio).
+- **Radio.** No route arms or transmits. A request to mute is not reported as done until readings confirm it. Nothing is sent to a transmitter yet.
+- **Updates.** Off by default; a package needs an Ed25519 signature over component, version and SHA-256, checked with a key set on the machine, and may hold plain files only. The agent runs apart from the server and returns to the previous version when the new one does not answer.
+- **Audit.** Orders and administration are recorded; with a data folder the audit outlives a restart.

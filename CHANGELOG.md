@@ -13,7 +13,7 @@ All notable changes to this project are documented here.
 
 - Periodic search for a newer release while the GitHub way is on (`SYNWAVE_UPDATE_CHECK_HOURS`, off by default): it downloads and checks, raises `UPDATE_AVAILABLE` and installs nothing.
 - Installation at a scheduled time (`at`) and its cancellation (`POST /api/admin/update/cancel`); it outlives a restart and is dropped when its time is missed by more than an hour.
-
+- Documentation of installation, configuration, security design and testing (`docs/INSTALL.md`, `docs/CONFIGURATION.md`, `docs/SECURITY_DESIGN.md`, `docs/TESTING.md`).
 - The server program for an administrator (`/api/admin/system`): information and health, the last lines of the log with secrets removed, a diagnostics document without secrets, paths or names of people, and a confirmed restart, off unless `SYNWAVE_RESTART_ENABLED=1`. Described in `docs/API.md`.
 - Recovery codes for the one-time codes: ten single-use codes answered when they are switched on, kept only as digests, accepted at sign-in in place of the code under the same limit of attempts, renewable with the password (`POST /api/auth/two-factor/recovery`) and written to the audit.
 - `SYNWAVE_TRUST_PROXY` (off by default): behind a proxy of this computer, failed attempts are counted by the client address it sends.
