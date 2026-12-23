@@ -20,8 +20,8 @@
     "telemetry.schema.json": "da2fc0d90a7ef017754ac7052a57ff1fbeef570986f67b699d55584c6010066d"
   },
   "openapi": {
-    "synwave-server.yaml": "297a09ffd1ec4d7b2bb677df7b1748f8dd0d847da9bde4e7c07f7f52213e9cad",
-    "synwave-server-async.yaml": "6ac4ef9c48f2086ea2817b8080a2a8915395e58d4288d48f6c33087c99f2c929"
+    "synwave-server.yaml": "6d8810d9e5bd0cfe4309816b09d3aa57f6e165c8fb2cf2a2a9076931276bd434",
+    "synwave-server-async.yaml": "e12cf7bcb1711f8d5570b38fa6d0a03519081a17e95752d7390396581f137bac"
   },
   "generated": {
     "shared.ts": "d4a825edb414e0d4406e3506e49ab8707e84ca492e96a677194bfd320a729cb5"
