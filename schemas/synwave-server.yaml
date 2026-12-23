@@ -22,6 +22,8 @@ tags:
     description: "Commands on alarms, faults and the RF mute."
   - name: programme
     description: "Timetable of labels, texts, audio source and announcements. It never touches the transmitter."
+  - name: rds
+    description: "The RDS data of the FM signal; nothing here reaches the transmitter or an encoder."
   - name: simulator
     description: "Exists only when the server runs with simulator control on."
 paths:
@@ -924,6 +926,101 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/InternalFault"
+  /api/v1/rds:
+    get:
+      operationId: getRds
+      tags: [rds]
+      summary: "The RDS settings and what would be on air"
+      description: "Settings, the values in force with the programme, the traffic announcements switched on and the settings text of the encoder. No program takes them to an encoder yet."
+      x-synwave-permission: read
+      responses:
+        "200":
+          description: "The RDS data."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/Rds"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+  /api/v1/rds/settings:
+    post:
+      operationId: setRdsSettings
+      tags: [rds]
+      summary: "Replace the RDS settings"
+      description: "parameters carry base_revision and settings, all of them. A refusal is INVALID_SCHEMA with details.problems and nothing changes. A base_revision that is not the one in force is STALE_REVISION."
+      x-synwave-permission: configure
+      x-synwave-action: rds.settings
+      x-synwave-target: rds
+      x-synwave-parameters:
+        $ref: "#/components/schemas/SetRdsParameters"
+      requestBody:
+        $ref: "#/components/requestBodies/Command"
+      responses:
+        "200":
+          description: "Done; the resource is the RDS data."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RdsAnswer"
+        "400":
+          $ref: "#/components/responses/InvalidSchema"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+  /api/v1/rds/traffic:
+    post:
+      operationId: setTrafficAnnouncement
+      tags: [rds]
+      summary: "Switch a traffic announcement on or off"
+      description: "parameters carry on and, to switch on, minutes; station is the PI of another station, the own one when absent. It ends by itself after those minutes. INVALID_STATE for a station without traffic programme."
+      x-synwave-permission: programme
+      x-synwave-action: rds.traffic
+      x-synwave-target: rds
+      x-synwave-parameters:
+        $ref: "#/components/schemas/TrafficParameters"
+      requestBody:
+        $ref: "#/components/requestBodies/Command"
+      responses:
+        "200":
+          description: "Done; the resource is the RDS data."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RdsAnswer"
+        "400":
+          $ref: "#/components/responses/InvalidSchema"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalFault"
 components:
   securitySchemes:
     bearerAuth:
@@ -1436,6 +1533,144 @@ components:
                   properties:
                     resource:
                       $ref: "#/components/schemas/Programme"
+    RdsOtherStation:
+      type: object
+      description: "Another station announced with Enhanced Other Networks."
+      required: [pi, ps, pty, tp, af]
+      properties:
+        pi:
+          type: string
+        ps:
+          type: string
+          maxLength: 8
+        pty:
+          type: integer
+          minimum: 0
+          maximum: 31
+        tp:
+          type: boolean
+        af:
+          type: array
+          items:
+            type: number
+    RdsSettings:
+      type: object
+      description: "Texts are printable ASCII without the dollar, caret, grave accent and tilde. pi is four hexadecimal digits, or empty while RDS is off. Frequencies are MHz from 87.6 to 107.9."
+      required: [enabled, pi, ps, radiotext, pty, tp, music, clock_time, af, follow_programme, other_stations]
+      properties:
+        enabled:
+          type: boolean
+        pi:
+          type: string
+        ps:
+          type: string
+          maxLength: 8
+        radiotext:
+          type: string
+          maxLength: 64
+        pty:
+          type: integer
+          minimum: 0
+          maximum: 31
+        tp:
+          type: boolean
+        music:
+          type: boolean
+        clock_time:
+          type: boolean
+        af:
+          type: array
+          items:
+            type: number
+        follow_programme:
+          type: boolean
+        other_stations:
+          type: array
+          items:
+            $ref: "#/components/schemas/RdsOtherStation"
+    RdsEffective:
+      type: object
+      required: [ps, radiotext, ta, ta_source, altered]
+      properties:
+        ps:
+          type: string
+        radiotext:
+          type: string
+        ta:
+          type: boolean
+        ta_source:
+          type: string
+          enum: [manual, programme, none]
+        altered:
+          type: array
+          items:
+            type: string
+    TrafficAnnouncement:
+      type: object
+      required: [station, actor, until]
+      properties:
+        station:
+          type: [string, "null"]
+        actor:
+          type: string
+        until:
+          type: string
+          format: date-time
+    Rds:
+      type: object
+      required: [revision, settings, effective, announcements, encoder_settings, encoder_connected]
+      properties:
+        revision:
+          type: integer
+          minimum: 0
+        settings:
+          $ref: "#/components/schemas/RdsSettings"
+        effective:
+          $ref: "#/components/schemas/RdsEffective"
+        announcements:
+          type: array
+          items:
+            $ref: "#/components/schemas/TrafficAnnouncement"
+        encoder_settings:
+          type: string
+        encoder_connected:
+          type: boolean
+    SetRdsParameters:
+      type: object
+      description: "The parameters of rds.settings."
+      required: [base_revision, settings]
+      properties:
+        base_revision:
+          type: integer
+          minimum: 0
+        settings:
+          $ref: "#/components/schemas/RdsSettings"
+    TrafficParameters:
+      type: object
+      description: "The parameters of rds.traffic."
+      required: [on]
+      properties:
+        on:
+          type: boolean
+        minutes:
+          type: integer
+          minimum: 1
+          maximum: 60
+        station:
+          type: string
+    RdsAnswer:
+      description: "The answer to a command of RDS."
+      allOf:
+        - $ref: "#/components/schemas/Envelope"
+        - type: object
+          properties:
+            data:
+              allOf:
+                - $ref: "#/components/schemas/CommandOutcome"
+                - type: object
+                  properties:
+                    resource:
+                      $ref: "#/components/schemas/Rds"
     Me:
       type: object
       required: [actor, role, permissions]
