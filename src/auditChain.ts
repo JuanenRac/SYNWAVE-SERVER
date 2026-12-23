@@ -7,7 +7,7 @@
 // its own, so that a changed, removed or moved line can be found. It detects, it
 // does not prevent, and it stops nothing: whoever can write the whole file can
 // also seal it again.
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, createPublicKey, randomUUID, sign, type KeyObject } from "node:crypto";
 import type { AuditEntry } from "./system.ts";
 
 function canonical(value: Record<string, unknown>): string {
@@ -53,4 +53,19 @@ export function verifyChain(entries: AuditEntry[]): AuditCheck {
     previous = entry.hash;
   }
   return { intact: brokenAt === null, entries: entries.length, unsealed, broken_at: brokenAt, head: entries.at(-1)?.hash ?? null };
+}
+
+/** The entries as a file of one JSON for each line, with what is needed to check it elsewhere. Unsigned without a key. */
+export function exportTrail(entries: AuditEntry[], key: KeyObject | null) {
+  const jsonl = entries.map((entry) => `${JSON.stringify(entry)}\n`).join("");
+  const bytes = Buffer.from(jsonl, "utf8");
+  return {
+    format: "jsonl" as const,
+    jsonl,
+    entries: entries.length,
+    head: entries.at(-1)?.hash ?? null,
+    sha256: createHash("sha256").update(bytes).digest("hex"),
+    signature: key === null ? null : sign(null, bytes, key).toString("base64"),
+    public_key: key === null ? null : createPublicKey(key).export({ type: "spki", format: "pem" }).toString(),
+  };
 }

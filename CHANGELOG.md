@@ -6,6 +6,9 @@ All notable changes to this project are documented here.
 
 ### Added
 
+- Export of the audit (`GET /api/v1/audit/export`): a JSONL file with its final hash, signed with Ed25519 when `SYNWAVE_AUDIT_SIGNING_KEY_FILE` is set. Each export is written to the audit.
+- The capabilities say what is present (`arm` false, modes, DAC module, carrier maxima, PA, analyzer, pair, input modules, services).
+- The transmitter view carries `canonical_state` and `reason`.
 - Hash chain in the audit (`prev_hash`, `hash`) and `GET /api/v1/audit/verify`, which says where a changed, removed or moved entry breaks it.
 - Role `auditor`, which reads the audit and nothing else; `GET /api/v1/me` answers every role.
 - Transmit condition `SIGNAL_READY` in the blockers of the transmitter view.

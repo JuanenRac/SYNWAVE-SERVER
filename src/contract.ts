@@ -202,3 +202,26 @@ export function eventsMissed(lastBoot: string | null, lastSequence: number | nul
   if (lastSequence === null || lastBoot !== bootId) return null;
   return Math.max(0, sequence - lastSequence - 1);
 }
+
+/** The canonical states of SYNWAVE-CORE (canonical.py); tests/transmitter-state.test.ts compares them with its cases. */
+export const CANONICAL_STATES = [
+  "BOOT_SAFE", "DISCOVERY", "SELF_TEST", "DISARMED_READY", "CONFIG_STAGING", "CONFIG_VALIDATING", "CONFIG_PREPARING", "CONFIG_COMMITTING",
+  "ARM_PENDING", "ARMED_MUTED", "TX_ACTIVE", "FAULT_LATCHED", "RECOVERY_CHECK",
+] as const;
+export type CanonicalState = (typeof CANONICAL_STATES)[number];
+
+/**
+ * The canonical reading of an operating state. A unit that reads as armed is never shown as disarmed, and without a fresh
+ * reading a stopped one is only being looked for.
+ */
+export function canonicalState(state: TransmitterState, disarmed: boolean | null): CanonicalState {
+  switch (state) {
+    case "FAULT_MUTED": return "FAULT_LATCHED";
+    case "RECOVERY_REQUIRED": return "RECOVERY_CHECK";
+    case "TX_ACTIVE":
+    case "STOPPING": return "TX_ACTIVE";
+    case "VALIDATING": return "CONFIG_VALIDATING";
+    case "PREPARING": return "CONFIG_PREPARING";
+    default: return disarmed === true ? "DISARMED_READY" : disarmed === false ? "ARMED_MUTED" : "DISCOVERY";
+  }
+}
