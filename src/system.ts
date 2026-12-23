@@ -19,6 +19,7 @@ import { JsonFile } from "./store.ts";
 import { violations } from "./limits.ts";
 import { holdoverRemaining } from "./reference.ts";
 import { ProgrammeService } from "./programme/service.ts";
+import { RdsService } from "./rds.ts";
 import { Simulator, SOURCE_ID, systemClock, type Clock, type Fault, type Settings } from "./simulator.ts";
 
 const EVENTS_KEPT = 1000;
@@ -99,7 +100,7 @@ const CONDITIONS: Record<string, { severity: Severity; latched: boolean; holds: 
   // The saved state could not be read at start: what it held is not in force, and somebody has to look at it.
   STATE_NOT_RESTORED: { severity: "ERROR", latched: true, holds: () => false },
   // The disk does not take the state: a restart now would lose the last changes.
-  STATE_NOT_SAVED: { severity: "ERROR", latched: false, holds: (s) => s.saveFailed || s.programme.saveFailed },
+  STATE_NOT_SAVED: { severity: "ERROR", latched: false, holds: (s) => s.saveFailed || s.programme.saveFailed || s.rds.saveFailed },
 };
 
 /** Objects with their keys sorted, so that the same settings always give the same digest. */
@@ -115,6 +116,8 @@ export class System {
   readonly simulator: Simulator;
   /** Labels, texts, audio source and announcements by the timetable; it has no way to the transmitter. */
   readonly programme: ProgrammeService;
+  /** The RDS data of the FM signal; it has no way to the transmitter either. */
+  readonly rds: RdsService;
   generation = 0;
   settings: Settings = {};
   transmitter: TransmitterState = "STOPPED";
@@ -141,8 +144,12 @@ export class System {
     this.file = config.dataDir === "" ? null : new JsonFile(config.dataDir, "state.json");
     const restored = this.load();
     this.programme = new ProgrammeService(clock, config.dataDir, (type, payload) => this.emit(type, "INFO", payload));
+    this.rds = new RdsService(clock, config.dataDir, () => {
+      const view = this.programme.view();
+      return { programme: view.programme, time_zone: view.time_zone };
+    });
     this.tick();
-    if (!restored || this.programme.loadFailed) this.raise("STATE_NOT_RESTORED");
+    if (!restored || this.programme.loadFailed || this.rds.loadFailed) this.raise("STATE_NOT_RESTORED");
   }
 
   /** false when there was a saved state and it could not be used; the file is kept aside. */
