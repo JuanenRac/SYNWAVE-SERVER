@@ -7,6 +7,7 @@
 // and the transmitter. With a data folder, what state.ts names outlives a restart.
 // There is no path to transmission: nothing here moves the transmitter towards
 // TX_ACTIVE, and a completed transaction changes parameters only.
+import { seal } from "./auditChain.ts";
 import { createHash, randomUUID } from "node:crypto";
 import type { Config } from "./config.ts";
 import {
@@ -59,6 +60,9 @@ export interface AuditEntry {
   target: string;
   outcome: string;
   reason?: string;
+  /** The hash chain (auditChain.ts); absent in an entry written before it existed. */
+  prev_hash?: string;
+  hash?: string;
 }
 
 interface Record_ {
@@ -227,9 +231,7 @@ export class System {
     for (const alarm of saved.alarms) {
       if (alarm.active && alarm.latched && !this.activeAlarm(alarm.code)) this.alarms.set(alarm.alarm_id, { ...alarm });
     }
-    const audit = new Map([...saved.audit, ...this.audit].map((entry) => [JSON.stringify(entry), entry]));
-    this.audit.length = 0;
-    this.audit.push(...[...audit.values()].sort((a, b) => a.timestamp_utc.localeCompare(b.timestamp_utc)).slice(-this.config.auditKept));
+    this.mergeAudit(saved.audit);
     this.settings = { ...saved.settings };
     this.simulator.restore(this.settings);
     // A new generation, so that anything built on the old configuration is refused.
@@ -277,8 +279,25 @@ export class System {
     return { snapshot_required: !complete, events: complete ? this.events.filter((event) => event.sequence > (sequence as number)) : [] };
   }
 
+  /**
+   * Adds the lines of another trail. When there are any, the merged trail is chained again and says so, naming the newest
+   * hash of the trail that was in force.
+   */
+  private mergeAudit(other: AuditEntry[]): void {
+    const key = ({ prev_hash: _previous, hash: _own, ...content }: AuditEntry) => JSON.stringify(content);
+    const known = new Set(this.audit.map(key));
+    const added = other.filter((entry) => !known.has(key(entry)));
+    if (added.length === 0) return;
+    const head = this.audit.at(-1)?.hash;
+    const merged = [...added, ...this.audit].sort((a, b) => a.timestamp_utc.localeCompare(b.timestamp_utc));
+    this.audit.length = 0;
+    for (const entry of merged.slice(-this.config.auditKept)) this.audit.push(seal(entry, this.audit.at(-1)));
+    this.record({ actor: "server", role: "none", action: "audit.merge", target: "audit", outcome: "ACCEPTED",
+      ...(head === undefined ? {} : { reason: `previous head ${head}` }) });
+  }
+
   record(entry: Omit<AuditEntry, "timestamp_utc">): void {
-    this.audit.push({ timestamp_utc: this.clock.wall().toISOString(), ...entry });
+    this.audit.push(seal({ timestamp_utc: this.clock.wall().toISOString(), ...entry }, this.audit.at(-1)));
     if (this.audit.length > this.config.auditKept) this.audit.shift();
     this.save();
   }

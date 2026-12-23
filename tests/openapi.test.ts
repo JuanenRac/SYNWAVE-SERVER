@@ -146,7 +146,7 @@ test("without a token every route of /api/v1 answers UNAUTHENTICATED, as documen
 
 test("each role is allowed on a route exactly as the contract's permission says, and the refusals are documented", () => {
   for (const operation of contract) {
-    const permission = operation.fields["x-synwave-permission"] as keyof typeof DEFAULT_PERMISSIONS;
+    const permission = operation.fields["x-synwave-permission"] as keyof typeof DEFAULT_PERMISSIONS | "any";
     for (const role of ROLES) {
       const bench = build();
       const url = operation.path.replace("{id}", "x");
@@ -154,7 +154,7 @@ test("each role is allowed on a route exactly as the contract's permission says,
         method: operation.method, url, authorization: `Bearer ${TOKENS[role]}`, address: `probe-${role}`,
         ...(operation.method === "POST" ? { body: {} } : {}),
       });
-      const allowed = DEFAULT_PERMISSIONS[permission].includes(role);
+      const allowed = permission === "any" || DEFAULT_PERMISSIONS[permission].includes(role);
       assert.equal(answer.status === 403, !allowed, `${key(operation.method, operation.path)} as ${role}`);
       assert.ok(operation.statuses.includes(String(answer.status)), `${key(operation.method, operation.path)} as ${role} answered ${answer.status}, which is not documented`);
     }
