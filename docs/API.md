@@ -185,17 +185,26 @@ Every answer of `/api/v1` has `request_id`, `timestamp_utc`, `system_boot_id`, `
 
 ## Updates of the programs
 
-Only the role `administrator`, with the same `Authorization` header. These routes are not part of `/api/v1` nor of the radio contract of SYNWAVE-CORE. Both ways are off unless switched on (`SYNWAVE_UPDATE_GITHUB`, `SYNWAVE_UPDATE_UPLOAD`).
+Only the roles `service` and `administrator`, with the same `Authorization` header. These routes are not part of `/api/v1` nor of the radio contract of SYNWAVE-CORE. Both ways are off unless switched on (`SYNWAVE_UPDATE_GITHUB`, `SYNWAVE_UPDATE_UPLOAD`).
 
 | Route | What it does |
 |---|---|
 | `GET /api/admin/update` | switches, installed versions, the package waiting for a decision and the last report |
 | `POST /api/admin/update/github` | `{"component": "server" or "studio"}`: downloads the newest release and checks it; installs nothing |
 | `POST /api/admin/update/upload` | the package as `application/octet-stream`, its name in `X-Synwave-File` and its signature in `X-Synwave-Signature`; installs nothing |
-| `POST /api/admin/update/install` | `{"plan_id": ..., "confirm": true}`, with `"downgrade": true` for an older version |
-| `POST /api/admin/update/rollback` | `{"component": ..., "confirm": true}`: back to the previous version |
+| `POST /api/admin/update/install` | `{"plan_id": ..., "confirm": true}`, with `"downgrade": true` for an older version and `"at"` (ISO 8601 with time zone, up to 30 days ahead) for a later time; two steps |
+| `POST /api/admin/update/cancel` | `{}`: takes a scheduled installation back |
+| `POST /api/admin/update/rollback` | `{"component": ..., "confirm": true}`: back to the previous version; two steps |
 
-A refusal carries the usual error code and `details.reason`: `disabled`, `unavailable`, `no_key`, `busy`, `bad_name`, `bad_signature`, `bad_hash`, `bad_archive`, `unsafe_path`, `wrong_content`, `too_large`, `no_release`, `incomplete_release`, `github_unreachable`, `plan_changed`, `already_installed`, `downgrade_unconfirmed`, `nothing_to_restore`, `confirmation_missing`, `bad_request`.
+**Two steps.** The first request of an installation or a return changes nothing and answers `confirmation.id`. The same person repeats the same order with `"confirmation": "<id>"` within two minutes; the identifier is used once.
+
+**The transmitter.** An installation or a return starts only with the mute confirmed and the transmitter disarmed (`quiet` in the view), otherwise `not_quiet`. Nothing here mutes or arms. Afterwards the transmitter stays muted until a person asks otherwise.
+
+**Scheduled installation.** It outlives a restart, is checked again at its time, waits up to one hour for the transmitter to be quiet and is dropped after that. While one is scheduled no other package is accepted (`scheduled`).
+
+**Periodic search.** While `SYNWAVE_UPDATE_GITHUB=1` the server can look for a newer release every `SYNWAVE_UPDATE_CHECK_HOURS` (0, the default: only when asked), downloads and checks it and leaves it waiting, with the event `UPDATE_AVAILABLE`. It never installs on its own.
+
+A refusal carries the usual error code and `details.reason`: `disabled`, `unavailable`, `no_key`, `busy`, `bad_name`, `bad_signature`, `bad_hash`, `bad_archive`, `unsafe_path`, `wrong_content`, `too_large`, `no_release`, `incomplete_release`, `github_unreachable`, `plan_changed`, `already_installed`, `downgrade_unconfirmed`, `nothing_to_restore`, `confirmation_missing`, `confirmation_expired`, `not_quiet`, `scheduled`, `nothing_scheduled`, `bad_request`.
 
 A release on GitHub carries `synwave-<component>-<version>.tgz`, `.sha256` and `.sig`. The signature is Ed25519, 128 hexadecimal digits, over `synwave-pkg/1|<component>|<version>|<sha256>`; `tools/sign_package.mjs` writes both files.
 

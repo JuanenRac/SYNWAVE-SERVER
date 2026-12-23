@@ -15,7 +15,7 @@ import { isObject } from "./schema.ts";
 import { authorise, emptySecurity } from "./security.ts";
 import { status, VERSION } from "./status.ts";
 import { System } from "./system.ts";
-import { UpdateManager } from "./update/manager.ts";
+import { UpdateManager, type UpdateHooks } from "./update/manager.ts";
 import { updateRoutes } from "./update/routes.ts";
 
 export { status, VERSION };
@@ -24,9 +24,17 @@ export { status, VERSION };
 const BUFFER_MAX = 1_000_000;
 const AUTH_TIMEOUT_MS = 10_000;
 
+/** How the updates see the transmitter, and where their notices go. */
+export function updateHooks(system: System): UpdateHooks {
+  return {
+    quiet: () => system.simulator.muteConfirmed() === true && system.simulator.disarmed() === true && system.transmitter !== "TX_ACTIVE",
+    notice: (type, payload) => system.emit(type, type === "UPDATE_SCHEDULED_DROPPED" ? "WARNING" : "INFO", payload),
+  };
+}
+
 /** Without an API of its own there are no users: only health, information and the status channel answer. */
 export function createSynwaveServer(
-  api = new Api(new System(loadConfig({})), emptySecurity()), updates = new UpdateManager(api.system.config.update),
+  api = new Api(new System(loadConfig({})), emptySecurity()), updates = new UpdateManager(api.system.config.update, undefined, undefined, updateHooks(api.system)),
   maintenance: Maintenance = { log: new LogBook() },
 ): Server {
   const app = express();

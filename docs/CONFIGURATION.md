@@ -36,6 +36,7 @@ All off by default.
 | Variable | Read by | Meaning |
 |---|---|---|
 | `SYNWAVE_UPDATE_UPLOAD`, `SYNWAVE_UPDATE_GITHUB` | server | The two ways of bringing a package |
+| `SYNWAVE_UPDATE_CHECK_HOURS` | server | Hours between searches for a newer release (0: only when asked) |
 | `SYNWAVE_UPDATE_SIMULATE` | server | Plays the installation in memory |
 | `SYNWAVE_UPDATE_DIR`, `SYNWAVE_UPDATE_STATE_DIR` | server, agent | Where the package waits and where the agent reports |
 | `SYNWAVE_UPDATE_PUBLIC_KEY` | server, agent | Public Ed25519 key, 64 hexadecimal digits; empty: no package is accepted |

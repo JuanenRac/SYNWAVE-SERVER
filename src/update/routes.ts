@@ -3,7 +3,7 @@
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
-// The routes of the updates, for an administrator only. They are apart from
+// The routes of the updates, for the roles service and administrator only. They are apart from
 // /api/v1: they are about the programs of the machine, not about the radio, and
 // one of them receives a file.
 import express, { type Request, type Response, type Router } from "express";
@@ -27,16 +27,16 @@ export function updateRoutes(api: Api, updates: UpdateManager): Router {
   const router = express.Router();
   const json = express.json({ limit: "4kb" });
 
-  const administrator = (request: Request, action: string): Identity => {
+  const technician = (request: Request, action: string): Identity => {
     const identity = api.authenticate(api.clientAddress(request), request.headers.authorization);
-    if (identity.role !== "administrator") {
+    if (identity.role !== "administrator" && identity.role !== "service") {
       if (request.method === "POST") api.system.record({ actor: identity.actor, role: identity.role, action, target: "update", outcome: "PERMISSION_DENIED" });
       throw new ApiError("PERMISSION_DENIED");
     }
     return identity;
   };
 
-  const route = (method: "get" | "post", path: string, action: string, run: (request: Request) => unknown) => {
+  const route = (method: "get" | "post", path: string, action: string, run: (request: Request, identity: Identity) => unknown) => {
     router[method](path, async (request: Request, response: Response) => {
       let identity: Identity | null = null;
       const audit = (outcome: string) => {
@@ -46,10 +46,11 @@ export function updateRoutes(api: Api, updates: UpdateManager): Router {
       };
       let answer;
       try {
-        identity = administrator(request, action);
+        identity = technician(request, action);
         if (action !== "update.upload" && method === "post") await new Promise<void>((done, fail) => json(request, response, (error) => (error ? fail(new ApiError("INVALID_SCHEMA")) : done())));
-        answer = api.reply(await run(request));
-        audit("ACCEPTED");
+        const result = await run(request, identity);
+        answer = api.reply(result);
+        audit((result as { confirmation?: unknown }).confirmation === undefined ? "ACCEPTED" : "CONFIRMATION_ASKED");
       } catch (thrown) {
         answer = api.refusal(thrown);
         audit(String((thrown as ApiError).details?.reason ?? (thrown as ApiError).code ?? "INTERNAL_FAULT"));
@@ -74,10 +75,16 @@ export function updateRoutes(api: Api, updates: UpdateManager): Router {
     return updates.upload(String(request.headers["x-synwave-file"] ?? ""), archive, String(request.headers["x-synwave-signature"] ?? ""));
   });
   route("post", "/github", "update.github", (request) => updates.check(fields(request).component));
-  route("post", "/install", "update.install", (request) => {
+  const order = (input: Record<string, unknown>, identity: Identity) =>
+    ({ actor: identity.actor, ...(input.confirmation === undefined ? {} : { confirmation: input.confirmation }) });
+  route("post", "/install", "update.install", (request, identity) => {
     const input = confirmed(request);
-    return updates.install(input.plan_id, input.downgrade === true);
+    return updates.install(input.plan_id, input.downgrade === true, order(input, identity), input.at);
   });
-  route("post", "/rollback", "update.rollback", (request) => updates.rollback(confirmed(request).component));
+  route("post", "/cancel", "update.cancel", () => updates.cancel());
+  route("post", "/rollback", "update.rollback", (request, identity) => {
+    const input = confirmed(request);
+    return updates.rollback(input.component, order(input, identity));
+  });
   return router;
 }

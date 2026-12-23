@@ -8,5 +8,5 @@ To report a vulnerability see [SECURITY.md](../SECURITY.md). Nothing here has ha
 - **Guessing.** Failed sign-ins are limited per address and per minute.
 - **Transport.** The server speaks plain HTTP and listens on this computer only. From the network it goes behind a TLS proxy (SYNWAVE-OS has one for Studio).
 - **Radio.** No route arms or transmits. A request to mute is not reported as done until readings confirm it. Nothing is sent to a transmitter yet.
-- **Updates.** Off by default; a package needs an Ed25519 signature over component, version and SHA-256, checked with a key set on the machine, and may hold plain files only. The agent runs apart from the server and returns to the previous version when the new one does not answer.
+- **Updates.** Off by default; a package needs an Ed25519 signature over component, version and SHA-256, checked with a key set on the machine, and may hold plain files only. An order takes two requests from the same account, of the role `service` or `administrator`, and starts only with the mute confirmed and the transmitter disarmed. The agent runs apart from the server and returns to the previous version when the new one does not answer.
 - **Audit.** Orders and administration are recorded; with a data folder the audit outlives a restart.
