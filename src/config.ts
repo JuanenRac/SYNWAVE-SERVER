@@ -52,6 +52,16 @@ export interface Config {
   commandMaxAgeMs: number;
   /** Failed authentications from one address, per minute, before it is held back. */
   authFailuresPerMinute: number;
+  /** Failed sign-ins from one address, whatever the names, per minute; 0: only the limit of each name. */
+  loginFailuresPerAddress: number;
+  /** Sessions one account holds at once, the next sign in ends its oldest; 0: only the limit of all of them. */
+  sessionsPerAccount: number;
+  /** Security headers on every answer. */
+  securityHeaders: boolean;
+  /** The login of a status channel is looked at again before an event is sent to it. */
+  eventsRecheck: boolean;
+  /** Status channels open at once; 0: no limit. */
+  wsMaxClients: number;
   /** Lets an administrator restart the server; needs a service manager that starts it again. */
   restartEnabled: boolean;
   /** A proxy of this computer says in X-Forwarded-For who the client is. */
@@ -114,6 +124,11 @@ function timingFrom(path: string): Timing {
   }
 }
 
+/** A protection that is on unless it is set to 0. */
+function protection(env: Env, name: string): boolean {
+  return (env[name] ?? "") === "" || flag(env, name);
+}
+
 const LOOPBACK = new Set(["127.0.0.1", "::1", "localhost"]);
 
 /** The settings come from the environment; the defaults listen on this computer only and connect to no broker. */
@@ -149,6 +164,11 @@ export function loadConfig(env: Env = process.env): Config {
     timing: timingFrom(env.SYNWAVE_TIMING_FILE ?? ""),
     commandMaxAgeMs: integer(env, "SYNWAVE_COMMAND_MAX_AGE_MS", 60_000, 1000, 600_000),
     authFailuresPerMinute: integer(env, "SYNWAVE_AUTH_FAILURES_PER_MINUTE", 10, 1, 1000),
+    loginFailuresPerAddress: integer(env, "SYNWAVE_LOGIN_FAILURES_PER_ADDRESS", 30, 0, 10_000),
+    sessionsPerAccount: integer(env, "SYNWAVE_SESSIONS_PER_ACCOUNT", 16, 0, 1000),
+    securityHeaders: protection(env, "SYNWAVE_SECURITY_HEADERS"),
+    eventsRecheck: protection(env, "SYNWAVE_EVENTS_RECHECK"),
+    wsMaxClients: integer(env, "SYNWAVE_WS_MAX_CLIENTS", 64, 0, 10_000),
     trustProxy: flag(env, "SYNWAVE_TRUST_PROXY"),
     restartEnabled: flag(env, "SYNWAVE_RESTART_ENABLED"),
     allowedOrigins: (env.SYNWAVE_ALLOWED_ORIGINS ?? "").split(",").map((origin) => origin.trim()).filter(Boolean),

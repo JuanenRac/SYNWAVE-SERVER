@@ -193,7 +193,8 @@ export class Accounts {
 
   private attempts(who: string): { count: number; since: number } {
     const now = this.clock.mono();
-    if (this.failures.size >= 1000) {
+    // A full list refuses new names only: who is counted already keeps their own count.
+    if (this.failures.size >= 1000 && !this.failures.has(who)) {
       for (const [key, entry] of this.failures) if (now - entry.since >= 60_000) this.failures.delete(key);
       if (this.failures.size >= 1000) throw refuse("RATE_LIMITED", "too_many_attempts");
     }
@@ -208,17 +209,22 @@ export class Accounts {
    */
   async login(address: string, name: unknown, password: unknown, given: unknown): Promise<{ token: string; identity: Identity; expiresAt: string; recoveryLeft?: number }> {
     if (typeof name !== "string" || !NAME.test(name)) throw refuse("UNAUTHENTICATED", "bad_credentials");
+    // The address is looked at first, so that one trying name after name does not fill the list.
+    const limit = this.config.loginFailuresPerAddress;
+    const source = limit > 0 ? this.attempts(`from ${address}`) : null;
+    if (source !== null && source.count >= limit) throw refuse("RATE_LIMITED", "too_many_attempts");
     const attempts = this.attempts(`${address} ${name}`);
     if (attempts.count >= this.config.authFailuresPerMinute) throw refuse("RATE_LIMITED", "too_many_attempts");
+    const counts = source === null ? [attempts] : [attempts, source];
     // Counted before the check, so that attempts sent together do not all get one.
-    attempts.count += 1;
+    for (const count of counts) count.count += 1;
     const user = this.users.get(name);
     const good = await this.matches(user, password);
     if (!good || user === undefined || user.disabled || this.users.get(name) !== user) throw refuse("UNAUTHENTICATED", "bad_credentials");
     let recoveryLeft: number | undefined;
     if (user.totp !== null) {
       if (given === undefined || given === "") {
-        attempts.count -= 1;
+        for (const count of counts) count.count -= 1;
         throw refuse("UNAUTHENTICATED", "code_required");
       }
       // A recovery code takes the place of the code of the application, under the same limit of attempts.
@@ -227,9 +233,15 @@ export class Accounts {
         recoveryLeft = user.recovery?.length ?? 0;
       } else if (!this.useCode(user, this.unseal(user.totp, name), given)) throw refuse("UNAUTHENTICATED", "bad_code");
     }
-    attempts.count -= 1;
+    for (const count of counts) count.count -= 1;
     const now = this.clock.mono();
     for (const [key, session] of this.sessions) if (session.expiresAt <= now) this.sessions.delete(key);
+    // An account that signs in over and over ends its own oldest sessions, not those of the others.
+    const most = this.config.sessionsPerAccount;
+    if (most > 0) {
+      const own = [...this.sessions].filter(([, session]) => session.name === name);
+      for (const [key] of own.slice(0, Math.max(0, own.length - most + 1))) this.sessions.delete(key);
+    }
     if (this.sessions.size >= SESSIONS_MAX) this.sessions.delete(this.sessions.keys().next().value as string);
     const token = `s.${randomBytes(32).toString("base64url")}`;
     this.sessions.set(digest(token), { name, expiresAt: now + this.config.sessionTtlMs });
@@ -356,7 +368,12 @@ export class Accounts {
     const user = this.user(name);
     const secret = this.pending.get(name);
     if (secret === undefined) throw refuse("INVALID_STATE", "not_started");
+    // The codes answered here are good for signing in: guessing is limited as for a password.
+    const attempts = this.attempts(`own ${name}`);
+    if (attempts.count >= this.config.authFailuresPerMinute) throw refuse("RATE_LIMITED", "too_many_attempts");
+    attempts.count += 1;
     if (!this.useCode(user, secret, given)) throw refuse("PERMISSION_DENIED", "bad_code");
+    attempts.count -= 1;
     user.totp = this.seal(secret, name);
     const codes = this.issueRecovery(user);
     this.pending.delete(name);

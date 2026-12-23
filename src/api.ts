@@ -156,6 +156,16 @@ export class Api {
     return identity;
   }
 
+  /**
+   * Whether a header that was accepted before still may read, for a channel that stays open. Nothing is counted against
+   * the address: a channel of a closed session is not somebody guessing.
+   */
+  stillReads(authorization: string): boolean {
+    const identity = identify(this.security, authorization) ??
+      this.accounts.session(/^Bearer (\S{1,512})$/.exec(authorization)?.[1] ?? "");
+    return identity !== null && this.security.permissions.read.includes(identity.role);
+  }
+
   private envelope(data: unknown, error?: ApiError): Record<string, unknown> {
     const requestId = randomUUID();
     const body: Record<string, unknown> = {
@@ -413,10 +423,11 @@ export class Api {
 
   handle(request: Request): Response {
     try {
-      const url = new URL(request.url, "http://localhost");
-      const found = this.match(request.method, url.pathname);
+      // A path such as "//[" is read as a host that cannot be: it names nothing, and is not a fault of the server.
+      const url = URL.parse(request.url, "http://localhost");
+      const found = url === null ? null : this.match(request.method, url.pathname);
       const identity = this.authenticate(request.address, request.authorization, found?.route.path === "/api/v1/rf/inhibit");
-      if (found === null) throw new ApiError("NOT_FOUND");
+      if (url === null || found === null) throw new ApiError("NOT_FOUND");
       const { route, params } = found;
       try {
         authorise(this.security, identity, route.permission);

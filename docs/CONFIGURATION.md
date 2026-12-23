@@ -11,7 +11,12 @@ The server reads the environment; it does not load a file by itself (`.env.examp
 | `SYNWAVE_DATA_DIR` | empty | State and users on disk; empty: in memory, no users with a password |
 | `SYNWAVE_SECRET_KEY_FILE` | empty | Key of the one-time code secrets; empty: `secret.key` in the data folder |
 | `SYNWAVE_SESSION_TTL_MS` | 43200000 | 60000 to 604800000 |
-| `SYNWAVE_AUTH_FAILURES_PER_MINUTE` | 10 | 1 to 1000, per address |
+| `SYNWAVE_AUTH_FAILURES_PER_MINUTE` | 10 | 1 to 1000: wrong tokens per address; wrong passwords and codes per address and name |
+| `SYNWAVE_LOGIN_FAILURES_PER_ADDRESS` | 30 | 0 to 10000: failed sign-ins with a password per address and minute, whatever the names; 0: only the limit above |
+| `SYNWAVE_SESSIONS_PER_ACCOUNT` | 16 | 0 to 1000: sessions one account holds at once, the next sign-in ends its oldest; 0: only the 1000 of all accounts |
+| `SYNWAVE_SECURITY_HEADERS` | 1 | `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, a `Content-Security-Policy` that loads nothing and `Cache-Control: no-store` on every answer |
+| `SYNWAVE_EVENTS_RECHECK` | 1 | The login of a `/ws` client is looked at again before each event |
+| `SYNWAVE_WS_MAX_CLIENTS` | 64 | 0 to 10000: `/ws` channels open at once; 0: no limit |
 | `SYNWAVE_TRUST_PROXY` | 0 | Count failures by `X-Forwarded-For` of a proxy of this computer |
 | `SYNWAVE_ALLOWED_ORIGINS` | empty | Web origins that may open `/ws`, separated by commas |
 | `SYNWAVE_AUDIT_KEPT` | 1000 | Audit entries kept, 100 to 10000 |

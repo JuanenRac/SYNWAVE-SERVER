@@ -24,6 +24,15 @@ export { status, VERSION };
 const BUFFER_MAX = 1_000_000;
 const AUTH_TIMEOUT_MS = 10_000;
 
+/** Sent with every answer: nothing of this server is a page, is to be kept by a cache or is to be read as another type. */
+const SECURITY_HEADERS = {
+  "x-content-type-options": "nosniff",
+  "x-frame-options": "DENY",
+  "referrer-policy": "no-referrer",
+  "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+  "cache-control": "no-store",
+};
+
 /** How the updates see the transmitter, and where their notices go. */
 export function updateHooks(system: System): UpdateHooks {
   return {
@@ -39,6 +48,12 @@ export function createSynwaveServer(
 ): Server {
   const app = express();
   app.disable("x-powered-by");
+  if (api.system.config.securityHeaders) {
+    app.use((_request, response, next) => {
+      response.set(SECURITY_HEADERS);
+      next();
+    });
+  }
   app.get("/api/health", (_request, response) => {
     response.json(status());
   });
@@ -80,7 +95,11 @@ function attachSockets(server: Server, api: Api): WebSocketServer {
     path: "/ws",
     maxPayload: 1024,
     // A browser always says where it comes from; a page that is not listed may not connect.
-    verifyClient: ({ origin }: { origin: string | undefined }) => !origin || api.system.config.allowedOrigins.includes(origin),
+    verifyClient: ({ origin }: { origin: string | undefined }) => {
+      const { allowedOrigins, wsMaxClients } = api.system.config;
+      if (wsMaxClients > 0 && sockets.clients.size >= wsMaxClients) return false;
+      return !origin || allowedOrigins.includes(origin);
+    },
   });
   sockets.on("connection", (socket, request) => {
     const address = api.clientAddress(request);
@@ -98,7 +117,8 @@ function attachSockets(server: Server, api: Api): WebSocketServer {
       release?.();
     });
     socket.on("message", (data) => {
-      if (release !== null) return;
+      // Frames that arrive while a refused socket is closing are not looked at.
+      if (release !== null || socket.readyState !== WebSocket.OPEN) return;
       try {
         const message = JSON.parse(data.toString()) as unknown;
         const token = isObject(message) && message.type === "auth" && typeof message.token === "string" ? message.token : "";
@@ -109,16 +129,18 @@ function attachSockets(server: Server, api: Api): WebSocketServer {
         return;
       }
       clearTimeout(timeout);
-      const events = api.system.subscribe((event) => send({ type: "event", event }));
+      // A session that was closed, expired or revoked stops receiving.
+      const ended = () => {
+        if (api.stillReads(authorization)) return false;
+        socket.close(1008, "session ended");
+        return true;
+      };
+      const events = api.system.subscribe((event) => {
+        if (api.system.config.eventsRecheck && ended()) return;
+        send({ type: "event", event });
+      });
       const ticks = api.system.onTick(() => {
-        // A session that was closed, expired or revoked stops receiving.
-        try {
-          api.authenticate(address, authorization);
-        } catch {
-          socket.close(1008, "session ended");
-          return;
-        }
-        send({ type: "telemetry", readings: api.system.simulator.telemetry() });
+        if (!ended()) send({ type: "telemetry", readings: api.system.simulator.telemetry() });
       });
       release = () => {
         events();
