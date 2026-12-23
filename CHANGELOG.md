@@ -6,6 +6,7 @@ All notable changes to this project are documented here.
 
 ### Added
 
+- The lists of states, codes and permissions come from the generated file of SYNWAVE-CORE (`src/shared.ts`, copied by `tools/sync_contracts.py` and checked against its digest); the server no longer writes its own, and a test fails when a source writes one of them again. The API catalogue now holds every code of the single list; the new ones are not given by any route yet.
 - Programs (FM stations and DAB ensembles) with a main and a reserve stream and an emergency file (`/api/v1/programs`), content streams (`/api/v1/streams`) and network input modules that an administrator authorizes by their fingerprint (`/api/v1/input-modules`, new permission `administer`). A simulated model: no stream is opened, only the description of an emergency file is kept and nothing is played or sent to the transmitter. Kept in `inputs.json` and in backups. Contracts of SYNWAVE-CORE copied.
 - Export of the audit (`GET /api/v1/audit/export`): a JSONL file with its final hash, signed with Ed25519 when `SYNWAVE_AUDIT_SIGNING_KEY_FILE` is set. Each export is written to the audit.
 - The capabilities say what is present (`arm` false, modes, DAC module, carrier maxima, PA, analyzer, pair, input modules, services).

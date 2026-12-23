@@ -8,28 +8,12 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { ApiError } from "./errors.ts";
-import { ROLES, type Role } from "./contract.ts";
+import { ACTIONS, DEFAULT_PERMISSIONS, ROLES, type Action, type Role } from "./shared.ts";
 import { isObject } from "./schema.ts";
 
-export const ACTIONS = ["read", "acknowledge", "configure", "inhibit", "clear_fault", "audit", "simulate", "programme", "administer"] as const;
-export type Action = (typeof ACTIONS)[number];
+export { ACTIONS, DEFAULT_PERMISSIONS, type Action };
 
 export type Permissions = Record<Action, readonly Role[]>;
-
-/** Draft. Each list is explicit: no role inherits from another. */
-export const DEFAULT_PERMISSIONS: Permissions = {
-  read: ["viewer", "operator", "engineer", "service", "administrator"],
-  acknowledge: ["operator", "engineer", "service", "administrator"],
-  configure: ["engineer"],
-  inhibit: ["operator", "engineer", "service", "administrator"],
-  clear_fault: ["service", "administrator"],
-  audit: ["administrator", "auditor"],
-  simulate: ["engineer", "service"],
-  // Manual override of the programme information; editing the timetable is "configure".
-  programme: ["operator", "engineer"],
-  // Trusting an input module of the network.
-  administer: ["administrator"],
-};
 
 export interface Identity {
   actor: string;
