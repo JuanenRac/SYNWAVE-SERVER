@@ -15,6 +15,7 @@ import {
   type AbiError, type CanonicalState, type ConfigState, type RuleResult, type Severity, type Transaction, type TransmitterState,
 } from "./contract.ts";
 import { ApiError } from "./errors.ts";
+import { InputsService, SimulatedInputs } from "./inputs.ts";
 import { parseState, type SavedState } from "./state.ts";
 import { JsonFile } from "./store.ts";
 import { violations } from "./limits.ts";
@@ -107,7 +108,7 @@ const CONDITIONS: Record<string, { severity: Severity; latched: boolean; holds: 
   // Notices have not been delivered for a long time: somebody is not being told (see notices.ts).
   NOTIFY_CHANNEL_FAILED: { severity: "WARNING", latched: false, holds: (s) => s.noticesFailing },
   // The disk does not take the state: a restart now would lose the last changes.
-  STATE_NOT_SAVED: { severity: "ERROR", latched: false, holds: (s) => s.saveFailed || s.programme.saveFailed || s.rds.saveFailed || s.nodes.saveFailed },
+  STATE_NOT_SAVED: { severity: "ERROR", latched: false, holds: (s) => s.saveFailed || s.programme.saveFailed || s.rds.saveFailed || s.nodes.saveFailed || s.inputs.saveFailed },
 };
 
 /** Objects with their keys sorted, so that the same settings always give the same digest. */
@@ -129,6 +130,10 @@ export class System {
   readonly nodeSource = new SimulatedNodes();
   /** The nodes of the unit; enrolling one has no way to the transmitter. */
   readonly nodes: NodeRegistry;
+  /** The pretend content streams and input modules; a test changes them. */
+  readonly inputSource = new SimulatedInputs();
+  /** Programs, streams, emergency files and input modules; it has no way to the transmitter. */
+  readonly inputs: InputsService;
   generation = 0;
   settings: Settings = {};
   transmitter: TransmitterState = "STOPPED";
@@ -163,8 +168,10 @@ export class System {
       return { programme: view.programme, time_zone: view.time_zone };
     });
     this.nodes = new NodeRegistry(clock, this.nodeSource, config.freshnessMs, config.dataDir, (type, severity, payload) => this.emit(type, severity, payload));
+    this.inputs = new InputsService(clock, this.inputSource, config.dataDir, (type, payload) => this.emit(type, "INFO", payload),
+      () => this.programme.view().programme.audio_source ?? null);
     this.tick();
-    if (!restored || this.programme.loadFailed || this.rds.loadFailed || this.nodes.loadFailed) this.raise("STATE_NOT_RESTORED");
+    if (!restored || this.programme.loadFailed || this.rds.loadFailed || this.nodes.loadFailed || this.inputs.loadFailed) this.raise("STATE_NOT_RESTORED");
   }
 
   /** false when there was a saved state and it could not be used; the file is kept aside. */
@@ -315,6 +322,7 @@ export class System {
     this.watchMute();
     this.watchReference();
     this.programme.tick();
+    this.inputs.tick();
     // Without the link nothing is heard from the nodes either.
     if (!this.simulator.faults.has("link_lost")) this.nodes.tick();
     this.watchConditions();
@@ -443,7 +451,7 @@ export class System {
     return {
       simulated: true, evidence: "simulator", transmit: "never", simulator_control: config.simulatorControl,
       arm: false, modes: ["SIMULATION"], dac_module: null, max_carriers: { fm: null, dab: null },
-      pa: false, analyzer: false, pair: false, input_modules: [] as string[], services,
+      pa: false, analyzer: false, pair: false, input_modules: this.inputs.modules().modules.filter((module) => module.status === "authorized").map((module) => module.id), services,
     };
   }
 

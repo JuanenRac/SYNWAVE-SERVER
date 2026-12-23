@@ -24,6 +24,8 @@ tags:
     description: "Timetable of labels, texts, audio source and announcements. It never touches the transmitter."
   - name: rds
     description: "The RDS data of the FM signal; nothing here reaches the transmitter or an encoder."
+  - name: inputs
+    description: "Programs, content streams, emergency files and input modules. A simulated model: nothing is received or played and nothing here reaches the transmitter."
   - name: simulator
     description: "Exists only when the server runs with simulator control on."
 paths:
@@ -1075,6 +1077,364 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/InternalFault"
+  /api/v1/programs:
+    get:
+      operationId: listPrograms
+      tags: [inputs]
+      summary: "The FM stations and DAB ensembles"
+      description: "Each with its sources, the choice in force, the source the rules choose and its warnings. A model only: nothing is played. scheduled_audio_source is the audio source the programme timetable names at this time; it is shown and changes no program."
+      x-synwave-permission: read
+      responses:
+        "200":
+          description: "The FM stations and DAB ensembles."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/Programs"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+    post:
+      operationId: setPrograms
+      tags: [inputs]
+      summary: "Replace the programs"
+      description: "parameters carry base_revision and programs, all of them. A source has to be a stream that is there and can feed that kind of program. A refusal is INVALID_SCHEMA with details.problems and nothing changes. A base_revision that is not the one in force is STALE_REVISION."
+      x-synwave-permission: configure
+      x-synwave-action: programs.replace
+      x-synwave-target: programs
+      x-synwave-parameters:
+        $ref: "#/components/schemas/SetProgramsParameters"
+      requestBody:
+        $ref: "#/components/requestBodies/Command"
+      responses:
+        "200":
+          description: "Done."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProgramsAnswer"
+        "400":
+          $ref: "#/components/responses/InvalidSchema"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+  /api/v1/programs/{id}:
+    get:
+      operationId: getProgram
+      tags: [inputs]
+      summary: "One program"
+      description: "The same as in the list."
+      x-synwave-permission: read
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: "One program."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/Program"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+  /api/v1/programs/{id}/source:
+    post:
+      operationId: selectProgramSource
+      tags: [inputs]
+      summary: "Choose the source of a program"
+      description: "parameters carry source: auto, primary, backup or emergency. A chosen source that stops arriving still ends in the emergency file. INVALID_STATE for a source the program does not have. It never touches the transmitter."
+      x-synwave-permission: programme
+      x-synwave-action: programs.source
+      x-synwave-target: "{id}"
+      x-synwave-parameters:
+        $ref: "#/components/schemas/SelectSourceParameters"
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        $ref: "#/components/requestBodies/Command"
+      responses:
+        "200":
+          description: "Done."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProgramAnswer"
+        "400":
+          $ref: "#/components/responses/InvalidSchema"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+  /api/v1/programs/{id}/emergency-file:
+    get:
+      operationId: getEmergencyFile
+      tags: [inputs]
+      summary: "The emergency file of a program"
+      description: "file is null while none is registered."
+      x-synwave-permission: read
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: "The emergency file of a program."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/EmergencyFileView"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+    post:
+      operationId: setEmergencyFile
+      tags: [inputs]
+      summary: "Register or forget the emergency file"
+      description: "parameters carry file: its description, or null to forget it. An FM program takes wav or flac, a DAB ensemble one eti file. A description that does not pass is INVALID_SCHEMA and the one in force stays. Only the description is kept: no audio is uploaded, read or played."
+      x-synwave-permission: programme
+      x-synwave-action: programs.emergency
+      x-synwave-target: "{id}"
+      x-synwave-parameters:
+        $ref: "#/components/schemas/SetEmergencyFileParameters"
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        $ref: "#/components/requestBodies/Command"
+      responses:
+        "200":
+          description: "Done."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmergencyFileAnswer"
+        "400":
+          $ref: "#/components/responses/InvalidSchema"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+  /api/v1/streams:
+    get:
+      operationId: listStreams
+      tags: [inputs]
+      summary: "The content streams"
+      description: "Each with its state: ok, lost or blocked (its input module is not authorized). No stream is opened yet."
+      x-synwave-permission: read
+      responses:
+        "200":
+          description: "The content streams."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/Streams"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+    post:
+      operationId: setStreams
+      tags: [inputs]
+      summary: "Replace the content streams"
+      description: "parameters carry base_revision and streams, all of them. A stream that a program names cannot go. No password or key is kept here. A base_revision that is not the one in force is STALE_REVISION."
+      x-synwave-permission: configure
+      x-synwave-action: streams.replace
+      x-synwave-target: streams
+      x-synwave-parameters:
+        $ref: "#/components/schemas/SetStreamsParameters"
+      requestBody:
+        $ref: "#/components/requestBodies/Command"
+      responses:
+        "200":
+          description: "Done."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StreamsAnswer"
+        "400":
+          $ref: "#/components/responses/InvalidSchema"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+  /api/v1/input-modules:
+    get:
+      operationId: listInputModules
+      tags: [inputs]
+      summary: "The network input modules"
+      description: "Every module that is seen or was authorized, with its fingerprint. The modules are simulated."
+      x-synwave-permission: read
+      responses:
+        "200":
+          description: "The network input modules."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/InputModules"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+  /api/v1/input-modules/{id}/authorize:
+    post:
+      operationId: authorizeInputModule
+      tags: [inputs]
+      summary: "Trust an input module"
+      description: "parameters carry the fingerprint the person saw; another one is INVALID_STATE. Until then the streams of the module are not used. A module that shows another key, type or serial is new again."
+      x-synwave-permission: administer
+      x-synwave-action: modules.authorize
+      x-synwave-target: "{id}"
+      x-synwave-parameters:
+        $ref: "#/components/schemas/AuthorizeModuleParameters"
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        $ref: "#/components/requestBodies/Command"
+      responses:
+        "200":
+          description: "Done."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InputModulesAnswer"
+        "400":
+          $ref: "#/components/responses/InvalidSchema"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+  /api/v1/input-modules/{id}/revoke:
+    post:
+      operationId: revokeInputModule
+      tags: [inputs]
+      summary: "Stop trusting an input module"
+      description: "Its streams are no longer used."
+      x-synwave-permission: administer
+      x-synwave-action: modules.revoke
+      x-synwave-target: "{id}"
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        $ref: "#/components/requestBodies/Command"
+      responses:
+        "200":
+          description: "Done."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InputModulesAnswer"
+        "400":
+          $ref: "#/components/responses/InvalidSchema"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalFault"
 components:
   securitySchemes:
     bearerAuth:
@@ -1288,7 +1648,7 @@ components:
     Action:
       type: string
       description: "What a role may be allowed. Each list is explicit and no role inherits from another."
-      enum: [read, acknowledge, configure, inhibit, clear_fault, audit, simulate, programme]
+      enum: [read, acknowledge, configure, inhibit, clear_fault, audit, simulate, programme, administer]
     Health:
       type: string
       enum: [UNKNOWN, STARTING, ONLINE, DEGRADED, WARNING, ERROR, CRITICAL, MAINTENANCE, OFFLINE]
@@ -2115,3 +2475,300 @@ components:
                           type: array
                           items:
                             $ref: "#/components/schemas/SimulatorFault"
+    ProgramSettings:
+      type: object
+      description: "An FM station or a DAB ensemble. primary and backup are identifiers of streams."
+      required: [id, name, kind]
+      properties:
+        id:
+          type: string
+          pattern: "^[A-Za-z0-9._-]{1,64}$"
+        name:
+          type: string
+          minLength: 1
+          maxLength: 64
+        kind:
+          type: string
+          enum: [fm, dab]
+        primary:
+          type: [string, "null"]
+        backup:
+          type: [string, "null"]
+    Program:
+      type: object
+      required: [id, name, kind, primary, backup, selected, source, emergency_file, warnings]
+      properties:
+        id:
+          type: string
+          pattern: "^[A-Za-z0-9._-]{1,64}$"
+        name:
+          type: string
+          minLength: 1
+          maxLength: 64
+        kind:
+          type: string
+          enum: [fm, dab]
+        primary:
+          type: [string, "null"]
+        backup:
+          type: [string, "null"]
+        selected:
+          type: string
+          enum: [auto, primary, backup, emergency]
+        source:
+          description: "What the rules choose now; none when there is nothing to play."
+          type: string
+          enum: [primary, backup, emergency, none]
+        emergency_file:
+          type: boolean
+        warnings:
+          type: array
+          items:
+            type: string
+            enum: [NO_EMERGENCY_FILE, ON_BACKUP, ON_EMERGENCY, NOTHING_TO_PLAY]
+    Programs:
+      type: object
+      required: [revision, scheduled_audio_source, programs]
+      properties:
+        revision:
+          type: integer
+          minimum: 0
+        scheduled_audio_source:
+          type: [string, "null"]
+        programs:
+          type: array
+          items:
+            $ref: "#/components/schemas/Program"
+    SetProgramsParameters:
+      type: object
+      description: "The parameters of programs.replace."
+      required: [base_revision, programs]
+      properties:
+        base_revision:
+          type: integer
+          minimum: 0
+        programs:
+          type: array
+          maxItems: 16
+          items:
+            $ref: "#/components/schemas/ProgramSettings"
+    SelectSourceParameters:
+      type: object
+      description: "The parameters of programs.source."
+      required: [source]
+      properties:
+        source:
+          type: string
+          enum: [auto, primary, backup, emergency]
+    EmergencyFile:
+      type: object
+      required: [name, format, duration_s, size_bytes, sha256]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 64
+        format:
+          type: string
+          enum: [wav, flac, eti]
+        duration_s:
+          type: integer
+          minimum: 1
+        size_bytes:
+          type: integer
+          minimum: 1
+        sha256:
+          type: string
+          pattern: "^[0-9a-f]{64}$"
+    EmergencyFileView:
+      type: object
+      required: [program_id, file]
+      properties:
+        program_id:
+          type: string
+        file:
+          oneOf:
+            - $ref: "#/components/schemas/EmergencyFile"
+            - type: "null"
+    SetEmergencyFileParameters:
+      type: object
+      description: "The parameters of programs.emergency."
+      required: [file]
+      properties:
+        file:
+          oneOf:
+            - $ref: "#/components/schemas/EmergencyFile"
+            - type: "null"
+    StreamSettings:
+      type: object
+      description: "Where content comes from. An fm program takes rtp, aes67, srt, icecast or mpx; a dab one edi or eti."
+      required: [id, name, kind, address]
+      properties:
+        id:
+          type: string
+          pattern: "^[A-Za-z0-9._-]{1,64}$"
+        name:
+          type: string
+          minLength: 1
+          maxLength: 64
+        kind:
+          type: string
+          enum: [rtp, aes67, srt, icecast, mpx, edi, eti]
+        address:
+          type: string
+          minLength: 1
+          maxLength: 128
+        port:
+          type: [integer, "null"]
+          minimum: 1
+          maximum: 65535
+        module_id:
+          type: [string, "null"]
+    Stream:
+      type: object
+      required: [id, name, kind, address, port, module_id, state]
+      properties:
+        id:
+          type: string
+          pattern: "^[A-Za-z0-9._-]{1,64}$"
+        name:
+          type: string
+          minLength: 1
+          maxLength: 64
+        kind:
+          type: string
+          enum: [rtp, aes67, srt, icecast, mpx, edi, eti]
+        address:
+          type: string
+          minLength: 1
+          maxLength: 128
+        port:
+          type: [integer, "null"]
+          minimum: 1
+          maximum: 65535
+        module_id:
+          type: [string, "null"]
+        state:
+          type: string
+          enum: [ok, lost, blocked]
+    Streams:
+      type: object
+      required: [revision, streams]
+      properties:
+        revision:
+          type: integer
+          minimum: 0
+        streams:
+          type: array
+          items:
+            $ref: "#/components/schemas/Stream"
+    SetStreamsParameters:
+      type: object
+      description: "The parameters of streams.replace."
+      required: [base_revision, streams]
+      properties:
+        base_revision:
+          type: integer
+          minimum: 0
+        streams:
+          type: array
+          maxItems: 32
+          items:
+            $ref: "#/components/schemas/StreamSettings"
+    InputModule:
+      type: object
+      required: [id, type, serial, fingerprint, status]
+      properties:
+        id:
+          type: string
+          pattern: "^[A-Za-z0-9._-]{1,64}$"
+        type:
+          type: string
+          enum: [mpx, aes3, analog]
+        serial:
+          type: string
+        fingerprint:
+          type: string
+        status:
+          type: string
+          enum: [new, authorized, missing]
+    InputModules:
+      type: object
+      required: [modules]
+      properties:
+        modules:
+          type: array
+          items:
+            $ref: "#/components/schemas/InputModule"
+    AuthorizeModuleParameters:
+      type: object
+      description: "The parameters of modules.authorize."
+      required: [fingerprint]
+      properties:
+        fingerprint:
+          type: string
+    ProgramsAnswer:
+      description: "The answer to programs.replace."
+      allOf:
+        - $ref: "#/components/schemas/Envelope"
+        - type: object
+          properties:
+            data:
+              allOf:
+                - $ref: "#/components/schemas/CommandOutcome"
+                - type: object
+                  properties:
+                    resource:
+                      $ref: "#/components/schemas/Programs"
+    ProgramAnswer:
+      description: "The answer to programs.source."
+      allOf:
+        - $ref: "#/components/schemas/Envelope"
+        - type: object
+          properties:
+            data:
+              allOf:
+                - $ref: "#/components/schemas/CommandOutcome"
+                - type: object
+                  properties:
+                    resource:
+                      $ref: "#/components/schemas/Program"
+    EmergencyFileAnswer:
+      description: "The answer to programs.emergency."
+      allOf:
+        - $ref: "#/components/schemas/Envelope"
+        - type: object
+          properties:
+            data:
+              allOf:
+                - $ref: "#/components/schemas/CommandOutcome"
+                - type: object
+                  properties:
+                    resource:
+                      $ref: "#/components/schemas/EmergencyFileView"
+    StreamsAnswer:
+      description: "The answer to streams.replace."
+      allOf:
+        - $ref: "#/components/schemas/Envelope"
+        - type: object
+          properties:
+            data:
+              allOf:
+                - $ref: "#/components/schemas/CommandOutcome"
+                - type: object
+                  properties:
+                    resource:
+                      $ref: "#/components/schemas/Streams"
+    InputModulesAnswer:
+      description: "The answer to a command of the input modules."
+      allOf:
+        - $ref: "#/components/schemas/Envelope"
+        - type: object
+          properties:
+            data:
+              allOf:
+                - $ref: "#/components/schemas/CommandOutcome"
+                - type: object
+                  properties:
+                    resource:
+                      $ref: "#/components/schemas/InputModules"

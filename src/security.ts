@@ -11,7 +11,7 @@ import { ApiError } from "./errors.ts";
 import { ROLES, type Role } from "./contract.ts";
 import { isObject } from "./schema.ts";
 
-export const ACTIONS = ["read", "acknowledge", "configure", "inhibit", "clear_fault", "audit", "simulate", "programme"] as const;
+export const ACTIONS = ["read", "acknowledge", "configure", "inhibit", "clear_fault", "audit", "simulate", "programme", "administer"] as const;
 export type Action = (typeof ACTIONS)[number];
 
 export type Permissions = Record<Action, readonly Role[]>;
@@ -27,6 +27,8 @@ export const DEFAULT_PERMISSIONS: Permissions = {
   simulate: ["engineer", "service"],
   // Manual override of the programme information; editing the timetable is "configure".
   programme: ["operator", "engineer"],
+  // Trusting an input module of the network.
+  administer: ["administrator"],
 };
 
 export interface Identity {
