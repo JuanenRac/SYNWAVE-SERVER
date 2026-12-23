@@ -277,6 +277,29 @@ For an administrator only, apart from `/api/v1`. Nothing here touches the transm
 
 A refused restart carries `details.reason`: `restart_disabled`, `restart_unavailable` or `confirmation_missing`.
 
+## Nodes
+
+The nodes (modules) of the unit: power amplifiers, power supply and fan board. They are **simulated**: no bus exists yet. These routes are not part of `/api/v1` nor of the radio contract of SYNWAVE-CORE. Enrolling or removing a node changes only the list of nodes: it does not arm, enable or mute anything, and no transmit condition is met by it.
+
+| Route | Who | What it does |
+|---|---|---|
+| `GET /api/nodes` | every role that reads | the enrolled nodes and those that answer and are not enrolled |
+| `POST /api/nodes/{node_id}/enrol` | administrator | `{"fingerprint": ..., "confirm": true}`: enrols the unit with that fingerprint answering at that place |
+| `POST /api/nodes/{node_id}/delete` | administrator | `{"confirm": true}`: takes it off the list; if it still answers it is shown as discovered |
+
+Each node has `node_id` (its place), `kind`, `fingerprint`, `firmware`, `enrolled`, `last_seen_age_ms` and `status`:
+
+| `status` | Meaning |
+|---|---|
+| `discovered` | Answers and is not enrolled |
+| `online` | Enrolled and well |
+| `silent` | Enrolled and not heard for `SYNWAVE_FRESHNESS_MS` |
+| `fault` | Says that something is wrong |
+| `replaced` | Another unit answers at that place; `answering` holds its fingerprint. Remove the node and enrol the new unit |
+| `conflict` | Two units answer at the same place; neither can be enrolled |
+
+A change of status of an enrolled node is the event `NODE_STATUS`; `NODE_ENROLLED` and `NODE_REMOVED` record the orders, which are also written to the audit. The enrolled list is kept in `nodes.json` of the data folder and goes into backups. A refusal carries `details.reason`: `confirmation_missing`, `already_enrolled`, `fingerprint_mismatch` or `address_conflict`; a place where nothing answers is `NOT_FOUND`.
+
 ## WebSocket `/ws`
 
 On connection the server sends its status. To receive more, the first message has to be `{"type": "auth", "token": "<token>"}` within ten seconds;

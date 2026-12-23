@@ -11,6 +11,7 @@ import { Api } from "./api.ts";
 import { loadConfig } from "./config.ts";
 import { LogBook } from "./logbook.ts";
 import { maintenanceRoutes, type Maintenance } from "./maintenance.ts";
+import { nodeRoutes } from "./nodeRoutes.ts";
 import { isObject } from "./schema.ts";
 import { authorise, emptySecurity } from "./security.ts";
 import { status, VERSION } from "./status.ts";
@@ -63,6 +64,7 @@ export function createSynwaveServer(
   // Before the JSON reader: these routes read their own bodies.
   app.use("/api/admin/update", updateRoutes(api, updates));
   app.use("/api/admin/system", maintenanceRoutes(api, maintenance));
+  app.use("/api/nodes", nodeRoutes(api));
   app.use("/api", adminRoutes(api));
   // A whole timetable is larger than any other command; the reader below then finds the body already read.
   app.use("/api/v1/programme/timetable", express.json({ limit: "256kb" }));
