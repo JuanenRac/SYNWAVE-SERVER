@@ -99,6 +99,8 @@ const CONDITIONS: Record<string, { severity: Severity; latched: boolean; holds: 
   CONFIG_ROLLBACK_REQUIRED: { severity: "ERROR", latched: true, holds: () => false },
   // The saved state could not be read at start: what it held is not in force, and somebody has to look at it.
   STATE_NOT_RESTORED: { severity: "ERROR", latched: true, holds: () => false },
+  // Notices have not been delivered for a long time: somebody is not being told (see notices.ts).
+  NOTIFY_CHANNEL_FAILED: { severity: "WARNING", latched: false, holds: (s) => s.noticesFailing },
   // The disk does not take the state: a restart now would lose the last changes.
   STATE_NOT_SAVED: { severity: "ERROR", latched: false, holds: (s) => s.saveFailed || s.programme.saveFailed || s.rds.saveFailed },
 };
@@ -134,6 +136,9 @@ export class System {
   private readonly file: JsonFile | null;
   private saving = false;
   saveFailed = false;
+  noticesFailing = false;
+  /** Since when a cause differs from its alarm, while the delay of the alarm runs. */
+  private readonly changing = new Map<string, number>();
 
   /** `faults`: what the pretend subsystem already has wrong at its first reading. */
   constructor(config: Config, clock: Clock = systemClock, faults: Fault[] = []) {
@@ -285,12 +290,28 @@ export class System {
     this.watchMute();
     this.watchReference();
     this.programme.tick();
-    for (const [code, condition] of Object.entries(CONDITIONS)) {
-      if (condition.holds(this)) this.raise(code);
-      else if (!condition.latched) this.close(code);
-    }
+    this.watchConditions();
     for (const record of this.transactions.values()) this.expire(record);
     for (const listener of this.tickListeners) listener();
+  }
+
+  /** Raises and closes by the causes, each after its delay; a latched alarm is only closed by clearFault(). */
+  private watchConditions(): void {
+    const now = this.clock.mono();
+    for (const [code, condition] of Object.entries(CONDITIONS)) {
+      const holds = condition.holds(this);
+      if (holds === (this.activeAlarm(code) !== undefined) || (!holds && condition.latched)) {
+        this.changing.delete(code);
+        continue;
+      }
+      const since = this.changing.get(code) ?? now;
+      this.changing.set(code, since);
+      const delay = this.config.alarmDelays[code];
+      if (now - since < ((holds ? delay?.raise_ms : delay?.clear_ms) ?? 0)) continue;
+      this.changing.delete(code);
+      if (holds) this.raise(code);
+      else this.close(code);
+    }
   }
 
   activeAlarm(code: string): Alarm | undefined {
@@ -331,11 +352,12 @@ export class System {
     return alarm;
   }
 
-  /** Records who saw it; the alarm stays as it is. */
+  /** Records who saw it first; the alarm stays as it is. A closed one keeps in updated_at the time it was closed. */
   acknowledge(id: string, actor: string): Alarm {
     const alarm = this.alarm(id);
+    if (alarm.acknowledged_by !== undefined) return alarm;
     alarm.acknowledged_by = actor;
-    alarm.updated_at = this.clock.wall().toISOString();
+    if (alarm.active) alarm.updated_at = this.clock.wall().toISOString();
     this.emit("ALARM_ACKNOWLEDGED", "INFO", { alarm_id: id, actor });
     return alarm;
   }

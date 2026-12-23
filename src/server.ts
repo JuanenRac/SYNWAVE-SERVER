@@ -9,6 +9,7 @@ import { loadConfig } from "./config.ts";
 import { LogBook } from "./logbook.ts";
 import { RESTART_EXIT, type Maintenance } from "./maintenance.ts";
 import { startMqtt } from "./mqtt.ts";
+import { Notices } from "./notices.ts";
 import { loadSecurity } from "./security.ts";
 import { System } from "./system.ts";
 import { UpdateManager } from "./update/manager.ts";
@@ -17,13 +18,18 @@ const log = new LogBook();
 log.capture(console);
 const config = loadConfig();
 const system = new System(config);
+// Subscribed before the first reading of the loop, so that no new alarm goes untold.
+const notices = config.notices.url === "" ? null : new Notices(system, config.notices);
 const api = new Api(system, loadSecurity(config.securityFile));
 const maintenance: Maintenance = { log, restart: () => process.exit(RESTART_EXIT) };
 const updates = new UpdateManager(config.update, undefined, undefined, updateHooks(system));
 createSynwaveServer(api, updates, maintenance).listen(config.port, config.host, () => {
   console.log(`SYNWAVE-SERVER listening on http://${config.host}:${config.port} (simulated subsystem, transmit inhibited)`);
 });
-setInterval(() => system.tick(), config.samplePeriodMs);
+setInterval(() => {
+  system.tick();
+  void notices?.flush();
+}, config.samplePeriodMs);
 // The scheduled installation and the periodic search; an error there never stops the server.
 setInterval(() => void updates.tick().catch((error: unknown) => console.error("update tick:", (error as Error).message)), 60_000);
 if (config.mqttUrl) {
