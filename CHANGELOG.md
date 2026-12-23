@@ -4,8 +4,22 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Security
+
+- Failed sign-ins with a password are also limited per address over all names (`SYNWAVE_LOGIN_FAILURES_PER_ADDRESS`, 30), so that one address trying name after name is held back. A full list of failures no longer refuses a name that is already counted.
+- Confirming the one-time codes has the same limit of attempts as a password.
+- An account holds at most `SYNWAVE_SESSIONS_PER_ACCOUNT` sessions (16): signing in over and over no longer ends the sessions of other accounts.
+- A `/ws` channel whose session ended, or whose account was changed or removed, gets no further event (`SYNWAVE_EVENTS_RECHECK`, on). Channels closed for that no longer count as failed attempts of their address.
+- At most `SYNWAVE_WS_MAX_CLIENTS` status channels (64) are open at once.
+- Every answer carries `nosniff`, `X-Frame-Options`, `Referrer-Policy`, `Content-Security-Policy` and `Cache-Control: no-store` (`SYNWAVE_SECURITY_HEADERS`, on).
+
+### Fixed
+
+- A request for a path that cannot be read as an address, such as `//[`, is answered as any unknown path and no longer as an internal fault written to the log.
+
 ### Added
 
+- Tests with random input and a fixed seed for the radio API and the account and administration routes.
 - RDS settings (`GET /api/v1/rds`, `POST /api/v1/rds/settings` and `/api/v1/rds/traffic`): PI, PS, radio text, PTY, TP/TA, alternative frequencies, clock-time and other stations, fed by the programme in force, with a traffic announcement that ends by itself and the settings text of SYNWAVE-MUX. Nothing is sent to an encoder yet and nothing has been checked on a receiver.
 - Raise and clear delays for the alarms that do not protect the RF, from a file (`SYNWAVE_ALARM_DELAYS_FILE`); without it nothing waits, and critical and latched alarms never do.
 - Notices of alarms raised and closed by a signed webhook (`SYNWAVE_NOTICE_WEBHOOK_URL`, off by default), with retries and the alarm `NOTIFY_CHANNEL_FAILED` after an hour of failures. The queue is in memory.

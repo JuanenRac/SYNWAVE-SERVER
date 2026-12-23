@@ -33,6 +33,9 @@ node -e "const c=require('node:crypto');const t=c.randomBytes(32).toString('base
 Requests carry it as `Authorization: Bearer <token>`. The file is read at start. After `SYNWAVE_AUTH_FAILURES_PER_MINUTE` wrong tokens an address is held back for a
 minute, except for a request to mute that brings a good token.
 
+Sign-ins with a password are limited for each address and name, and for each address over all names (`SYNWAVE_LOGIN_FAILURES_PER_ADDRESS`); confirming the
+one-time codes has the same limit as a password. An account holds at most `SYNWAVE_SESSIONS_PER_ACCOUNT` sessions.
+
 Behind a TLS proxy of this computer every client has the address of the proxy. With `SYNWAVE_TRUST_PROXY=1` the server counts by the one address in `X-Forwarded-For`, only on connections from this computer; the proxy must set that header itself and drop the one a client sends.
 
 ## Roles
@@ -279,6 +282,8 @@ A refused restart carries `details.reason`: `restart_disabled`, `restart_unavail
 On connection the server sends its status. To receive more, the first message has to be `{"type": "auth", "token": "<token>"}` within ten seconds;
 otherwise the connection is closed. The server then sends `{"type": "snapshot", "data": ...}`, then `{"type": "event", "event": ...}` for each event and
 `{"type": "telemetry", "readings": [...]}` for each reading. No order is accepted here. A browser page may connect only if its origin is in `SYNWAVE_ALLOWED_ORIGINS`.
+A channel whose session was closed or expired, or whose account was changed or removed, gets nothing more and is closed with code 1008. At most
+`SYNWAVE_WS_MAX_CLIENTS` channels are open at once.
 
 ## MQTT
 
