@@ -13,6 +13,7 @@ All notable changes to this project are documented here.
 
 ### Changed
 
+- README (eight languages) brought up to date from the shared sources: what is here today and the features row of the status table now say what is in the repository.
 - `service` and `administrator` may acknowledge alarms. The audit is read by `administrator` and `auditor`; `engineer` no longer reads it unless the security file says so.
 
 ### Security
