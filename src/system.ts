@@ -11,8 +11,8 @@ import { seal } from "./auditChain.ts";
 import { createHash, randomUUID } from "node:crypto";
 import type { Config } from "./config.ts";
 import {
-  canMoveConfig, commitBlockers, eventsMissed, passes, rfCondition, txBlockers, UNCOMMITTED, TRANSMITTER_TRANSITIONS,
-  type AbiError, type ConfigState, type RuleResult, type Severity, type Transaction, type TransmitterState,
+  canMoveConfig, canonicalState, commitBlockers, eventsMissed, passes, rfCondition, txBlockers, UNCOMMITTED, TRANSMITTER_TRANSITIONS,
+  type AbiError, type CanonicalState, type ConfigState, type RuleResult, type Severity, type Transaction, type TransmitterState,
 } from "./contract.ts";
 import { ApiError } from "./errors.ts";
 import { parseState, type SavedState } from "./state.ts";
@@ -430,7 +430,32 @@ export class System {
     };
   }
 
+  /** What is present. Nothing here can arm, and no figure of a real unit is known. */
+  capabilities() {
+    const { config } = this;
+    const services = [
+      "programme", "rds", "nodes",
+      ...(config.mqttUrl === "" ? [] : ["mqtt"]),
+      ...(config.notices.url === "" ? [] : ["webhook"]),
+      ...(config.update.upload || config.update.github ? ["updates"] : []),
+      ...(config.dataDir === "" ? [] : ["backup"]),
+    ];
+    return {
+      simulated: true, evidence: "simulator", transmit: "never", simulator_control: config.simulatorControl,
+      arm: false, modes: ["SIMULATION"], dac_module: null, max_carriers: { fm: null, dab: null },
+      pa: false, analyzer: false, pair: false, input_modules: [] as string[], services,
+    };
+  }
+
+  /** Why the unit is where it is, as far as the server knows. */
+  private stateReason(canonical: CanonicalState): "OPERATOR" | "NO_CONFIG" | null {
+    if (canonical !== "DISARMED_READY") return null;
+    if (this.generation === 0) return "NO_CONFIG";
+    return this.muteRequest === null ? null : "OPERATOR";
+  }
+
   transmitterView() {
+    const canonical = canonicalState(this.transmitter, this.simulator.disarmed());
     const localOnly = this.simulator.localOnly();
     const mute = this.simulator.muteConfirmed();
     const request = this.muteRequest;
@@ -448,6 +473,8 @@ export class System {
       // A lock that cannot be read is taken as set.
       local_only: { locked: localOnly !== false, readable: localOnly !== null },
       state: this.transmitter,
+      canonical_state: canonical,
+      reason: this.stateReason(canonical),
       rf_condition: rfCondition(this.transmitter, mute),
       transmit: "inhibited",
       // The simulator reports none of the readiness conditions, so every one of them blocks.

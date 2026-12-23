@@ -585,6 +585,33 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalFault"
+  /api/v1/audit/export:
+    get:
+      operationId: exportAuditTrail
+      tags: [read]
+      summary: "The audit trail as a JSONL file with its final hash"
+      description: "One JSON entry for each line, oldest first, with the newest hash and the SHA-256 of the file. When the unit has a signing key the file is signed with Ed25519; without one signature and public_key are null. Every export is written to the audit first, so the file ends with its own line."
+      x-synwave-permission: audit
+      responses:
+        "200":
+          description: "The export."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/AuditExport"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalFault"
   /api/v1/audit/verify:
     get:
       operationId: verifyAuditTrail
@@ -1726,7 +1753,8 @@ components:
           const: true
     Capabilities:
       type: object
-      required: [simulated, evidence, transmit, simulator_control]
+      description: "What is present, so that a client offers no more than that. null is a figure that is not known."
+      required: [simulated, evidence, transmit, simulator_control, arm, modes, dac_module, max_carriers, pa, analyzer, pair, input_modules, services]
       properties:
         simulated:
           type: boolean
@@ -1739,12 +1767,63 @@ components:
           const: never
         simulator_control:
           type: boolean
+        arm:
+          type: boolean
+          description: "Whether arming and transmitting can be asked for. false: there is no such route."
+        modes:
+          type: array
+          items:
+            type: string
+            enum: [SIMULATION, DEMO, LAB, PRODUCTION]
+        dac_module:
+          type: [string, "null"]
+          enum: [ECO, PRO, null]
+        max_carriers:
+          type: object
+          required: [fm, dab]
+          properties:
+            fm:
+              type: [integer, "null"]
+              minimum: 0
+            dab:
+              type: [integer, "null"]
+              minimum: 0
+        pa:
+          type: boolean
+        analyzer:
+          type: boolean
+        pair:
+          type: boolean
+        input_modules:
+          type: array
+          items:
+            type: string
+        services:
+          type: array
+          description: "The services of the unit that are present and switched on."
+          items:
+            type: string
+            enum: [programme, rds, nodes, mqtt, webhook, updates, backup]
+    CanonicalState:
+      type: string
+      enum: [BOOT_SAFE, DISCOVERY, SELF_TEST, DISARMED_READY, CONFIG_STAGING, CONFIG_VALIDATING, CONFIG_PREPARING, CONFIG_COMMITTING, ARM_PENDING, ARMED_MUTED, TX_ACTIVE, FAULT_LATCHED, RECOVERY_CHECK]
+    StateReason:
+      type: string
+      enum: [STOPPING, SERVICE_ONLY, POWER_RESTORE, STANDBY_TAKEOVER, STANDBY_RETURN, THERMAL, CONFIG_CHANGE, OPERATOR, CLOCK_HOLDOVER_LIMIT, NO_CONFIG]
     TransmitterView:
       type: object
-      required: [state, rf_condition, transmit, blockers]
+      required: [state, canonical_state, reason, rf_condition, transmit, blockers]
       properties:
         state:
           $ref: "#/components/schemas/TransmitterState"
+        canonical_state:
+          description: "The state to show. state stays for older clients."
+          $ref: "#/components/schemas/CanonicalState"
+        reason:
+          description: "Why the unit is in that state; null when there is nothing to add."
+          oneOf:
+            - $ref: "#/components/schemas/StateReason"
+            - type: "null"
         rf_condition:
           $ref: "#/components/schemas/RfCondition"
         transmit:
@@ -1919,6 +1998,31 @@ components:
           type: string
           pattern: "^[0-9a-f]{64}$"
           description: "SHA-256 of prev_hash followed by the entry without its hash, as JSON with sorted keys and no spaces."
+    AuditExport:
+      type: object
+      required: [format, jsonl, entries, head, sha256, signature, public_key]
+      properties:
+        format:
+          type: string
+          const: jsonl
+        jsonl:
+          type: string
+          description: "The file: one AuditEntry as JSON for each line."
+        entries:
+          type: integer
+          minimum: 0
+        head:
+          type: [string, "null"]
+          description: "The hash of the newest entry."
+        sha256:
+          type: string
+          description: "SHA-256 of jsonl as UTF-8."
+        signature:
+          type: [string, "null"]
+          description: "Ed25519 signature of jsonl as UTF-8, in base64; null without a signing key."
+        public_key:
+          type: [string, "null"]
+          description: "The public key of the signature, as PEM. Compare it with the one noted for the unit."
     AuditCheck:
       type: object
       required: [intact, entries, unsealed, broken_at, head]
