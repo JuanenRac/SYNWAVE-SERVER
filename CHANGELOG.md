@@ -4,6 +4,15 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- Raise and clear delays for the alarms that do not protect the RF, from a file (`SYNWAVE_ALARM_DELAYS_FILE`); without it nothing waits, and critical and latched alarms never do.
+- Notices of alarms raised and closed by a signed webhook (`SYNWAVE_NOTICE_WEBHOOK_URL`, off by default), with retries and the alarm `NOTIFY_CHANNEL_FAILED` after an hour of failures. The queue is in memory.
+
+### Fixed
+
+- Acknowledging a closed alarm no longer moves the time it was closed, and a second acknowledgement no longer replaces who saw it first.
+
 ## [0.0.3] - Users, updates, backups and server maintenance
 
 ### Added

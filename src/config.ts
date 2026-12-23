@@ -4,7 +4,10 @@
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
 import { readFileSync } from "node:fs";
+import { parseAlarmDelays, type AlarmDelays } from "./alarmTiming.ts";
+import type { Severity } from "./contract.ts";
 import { parseLimits, type Limits } from "./limits.ts";
+import { SEVERITIES, type NoticeConfig } from "./notices.ts";
 import { parseTiming, type Timing } from "./reference.ts";
 import type { UpdateConfig } from "./update/manager.ts";
 
@@ -45,6 +48,10 @@ export interface Config {
   timing: Timing;
   /** Time a request to mute has to be confirmed by a mute reading before the alarm. A simulator value. */
   muteConfirmMs: number;
+  /** How long the alarms that do not protect the RF wait; empty: none waits. */
+  alarmDelays: AlarmDelays;
+  /** The signed webhook that tells of alarms; no address: none. */
+  notices: NoticeConfig;
   /** A command whose time differs more than this from the server's is refused. */
   commandMaxAgeMs: number;
   /** Failed authentications from one address, per minute, before it is held back. */
@@ -111,6 +118,48 @@ function timingFrom(path: string): Timing {
   }
 }
 
+function delaysFrom(path: string): AlarmDelays {
+  if (path === "") return {};
+  let text: string;
+  try {
+    text = readFileSync(path, "utf8");
+  } catch {
+    throw new Error("SYNWAVE_ALARM_DELAYS_FILE cannot be read");
+  }
+  try {
+    return parseAlarmDelays(JSON.parse(text));
+  } catch (error) {
+    throw new Error(error instanceof SyntaxError ? "SYNWAVE_ALARM_DELAYS_FILE is not valid JSON" : (error as Error).message);
+  }
+}
+
+/** The address and the key are never repeated in an error: either may be a secret. */
+function noticesFrom(env: Env): NoticeConfig {
+  const url = env.SYNWAVE_NOTICE_WEBHOOK_URL ?? "";
+  const minSeverity = (env.SYNWAVE_NOTICE_MIN_SEVERITY || "ERROR") as Severity;
+  if (!SEVERITIES.includes(minSeverity)) throw new Error(`SYNWAVE_NOTICE_MIN_SEVERITY must be one of ${SEVERITIES.join(", ")}`);
+  if (url === "") return { url, key: "", minSeverity };
+  let address: URL;
+  try {
+    address = new URL(url);
+  } catch {
+    throw new Error("SYNWAVE_NOTICE_WEBHOOK_URL is not an address");
+  }
+  const local = ["127.0.0.1", "[::1]", "localhost"].includes(address.hostname);
+  if (address.protocol !== "https:" && !(address.protocol === "http:" && local)) {
+    throw new Error("SYNWAVE_NOTICE_WEBHOOK_URL must be https, or http to this computer");
+  }
+  if (address.username !== "" || address.password !== "") throw new Error("SYNWAVE_NOTICE_WEBHOOK_URL cannot carry a user or a password");
+  let key: string;
+  try {
+    key = readFileSync(env.SYNWAVE_NOTICE_KEY_FILE ?? "", "utf8").trim();
+  } catch {
+    throw new Error("SYNWAVE_NOTICE_KEY_FILE cannot be read; a webhook needs a key to sign with");
+  }
+  if (key.length < 16) throw new Error("SYNWAVE_NOTICE_KEY_FILE must hold 16 characters or more");
+  return { url, key, minSeverity };
+}
+
 const LOOPBACK = new Set(["127.0.0.1", "::1", "localhost"]);
 
 /** The settings come from the environment; the defaults listen on this computer only and connect to no broker. */
@@ -143,6 +192,8 @@ export function loadConfig(env: Env = process.env): Config {
     transactionAutoRevert: flag(env, "SYNWAVE_TXN_AUTO_REVERT"),
     transactionLimits: limitsFrom(env.SYNWAVE_TXN_LIMITS_FILE ?? ""),
     timing: timingFrom(env.SYNWAVE_TIMING_FILE ?? ""),
+    alarmDelays: delaysFrom(env.SYNWAVE_ALARM_DELAYS_FILE ?? ""),
+    notices: noticesFrom(env),
     commandMaxAgeMs: integer(env, "SYNWAVE_COMMAND_MAX_AGE_MS", 60_000, 1000, 600_000),
     authFailuresPerMinute: integer(env, "SYNWAVE_AUTH_FAILURES_PER_MINUTE", 10, 1, 1000),
     trustProxy: flag(env, "SYNWAVE_TRUST_PROXY"),
