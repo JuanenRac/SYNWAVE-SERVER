@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- README (eight languages) brought up to date from the shared sources: what is here today and the features row of the status table now say what is in the repository.
+
 ### Added
 
 - RDS settings (`GET /api/v1/rds`, `POST /api/v1/rds/settings` and `/api/v1/rds/traffic`): PI, PS, radio text, PTY, TP/TA, alternative frequencies, clock-time and other stations, fed by the programme in force, with a traffic announcement that ends by itself and the settings text of SYNWAVE-MUX. Nothing is sent to an encoder yet and nothing has been checked on a receiver.
