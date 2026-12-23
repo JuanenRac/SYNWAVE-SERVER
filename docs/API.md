@@ -325,7 +325,9 @@ A channel whose session was closed or expired, or whose account was changed or r
 
 ## MQTT
 
-Off unless `SYNWAVE_MQTT_URL` is set. The server publishes and subscribes to nothing. Broker users, TLS and access lists are the broker's business.
+Off unless `SYNWAVE_MQTT_URL` is set. The server publishes and subscribes to nothing, so no MQTT message can change anything, least of all the RF. User, password and the authority of an `mqtts://` broker come from the configuration ([CONFIGURATION.md](CONFIGURATION.md)); users and access lists are kept by the broker.
+
+The status and the last will carry `contract`, the version of these topics and messages (`1.0`).
 
 | Topic | Content | Retained |
 |---|---|---|
