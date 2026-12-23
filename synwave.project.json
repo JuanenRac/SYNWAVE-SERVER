@@ -2,7 +2,7 @@
   "schema_version": "1.0",
   "ecosystem": "SYNWAVE",
   "name": "SYNWAVE-SERVER",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "role": "API, state and orchestration for every client",
   "stack": "Node.js 22+, TypeScript",
   "technologies": [
@@ -18,7 +18,7 @@
   "hardware_bound": false,
   "family": "Platform",
   "parent": "SYNWAVE-CORE",
-  "native_version": "0.0.2",
+  "native_version": "0.0.3",
   "build": "npm ci && npm run build && npm test",
   "notes": "First TypeScript server over a simulated subsystem: state, telemetry, alarms, events, configuration transactions, roles and a draft API; tests. No request leads to transmission. Nothing has run on SYNWAVE hardware."
 }
