@@ -26,7 +26,7 @@ GPL-3.0-or-later - see LICENSE
 <p align="center">
   <img src="https://img.shields.io/badge/License-GPL%203.0--or--later-D90429.svg" alt="GPL-3.0-or-later">
   <img src="https://img.shields.io/badge/Language-TypeScript-5E656E.svg" alt="Language: TypeScript">
-  <img src="https://img.shields.io/badge/Version-0.0.3-D90429.svg" alt="Version: 0.0.3">
+  <img src="https://img.shields.io/badge/Version-0.0.4-D90429.svg" alt="Version: 0.0.4">
   <img src="https://img.shields.io/badge/Maturity-scaffolding-0B0B0D.svg" alt="Maturity: scaffolding">
 </p>
 
@@ -40,7 +40,7 @@ GPL-3.0-or-later - see LICENSE
 
 | | |
 |---|---|
-| バージョン | `0.0.3` |
+| バージョン | `0.0.4` |
 | 成熟度 | 骨組み |
 | 技術構成 | Node.js 22+, TypeScript |
 | 対象 | 演算モジュール上の Linux |
@@ -59,6 +59,10 @@ SYNWAVE は、外部増幅器向けの小信号 RF 出力を持つデジタル F
 </p>
 
 HTTP、WebSocket、MQTT を提供し、契約は SYNWAVE-CORE から取り、ハードウェアに直接触れることはありません。Studio、アプリ、SDK がサーバーに依存し、その逆はありません。
+
+### ダウンロードの確認
+
+リリースのパッケージは Ed25519 で署名されています。公開鍵は [`synwave-update-key.pem`](https://github.com/JuanenRac/SYNWAVE-SERVER/blob/main/docs/synwave-update-key.pem) で、ダウンロードの確認手順は [VERIFYING_DOWNLOADS.md](https://github.com/JuanenRac/SYNWAVE-SERVER/blob/main/docs/VERIFYING_DOWNLOADS.md)（英語）にあります。
 
 ## 🔧 現時点の内容
 

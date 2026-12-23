@@ -26,7 +26,7 @@ GPL-3.0-or-later - see LICENSE
 <p align="center">
   <img src="https://img.shields.io/badge/License-GPL%203.0--or--later-D90429.svg" alt="GPL-3.0-or-later">
   <img src="https://img.shields.io/badge/Language-TypeScript-5E656E.svg" alt="Language: TypeScript">
-  <img src="https://img.shields.io/badge/Version-0.0.3-D90429.svg" alt="Version: 0.0.3">
+  <img src="https://img.shields.io/badge/Version-0.0.4-D90429.svg" alt="Version: 0.0.4">
   <img src="https://img.shields.io/badge/Maturity-scaffolding-0B0B0D.svg" alt="Maturity: scaffolding">
 </p>
 
@@ -40,7 +40,7 @@ GPL-3.0-or-later - see LICENSE
 
 | | |
 |---|---|
-| Version | `0.0.3` |
+| Version | `0.0.4` |
 | Maturité | Ossature |
 | Technologies | Node.js 22+, TypeScript |
 | Cible | Linux sur le module de calcul |
@@ -59,6 +59,10 @@ SYNWAVE est un projet d'émetteur-excitateur numérique FM (87-108 MHz) et DAB (
 </p>
 
 Il propose HTTP, WebSocket et MQTT, prend ses contrats dans SYNWAVE-CORE et ne touche jamais directement le matériel. Studio, les applications et le SDK dépendent de lui, et non l'inverse.
+
+### Vérifier les téléchargements
+
+Les paquets d'une version sont signés avec Ed25519. La clé publique est [`synwave-update-key.pem`](https://github.com/JuanenRac/SYNWAVE-SERVER/blob/main/docs/synwave-update-key.pem) et les étapes pour vérifier un téléchargement sont dans [VERIFYING_DOWNLOADS.md](https://github.com/JuanenRac/SYNWAVE-SERVER/blob/main/docs/VERIFYING_DOWNLOADS.md) (en anglais).
 
 ## 🔧 Ce qui existe aujourd'hui
 
