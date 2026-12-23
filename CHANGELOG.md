@@ -6,6 +6,7 @@ All notable changes to this project are documented here.
 
 ### Changed
 
+- The transmitter shows the time reference in use with the time left without it (`reference`) and the "local only" lock (`local_only`; unreadable is taken as set). The start of the count outlives a restart and the durations come from a private file (`SYNWAVE_TIMING_FILE`). Events `REFERENCE_LOST` and `REFERENCE_RECOVERED`; simulator faults `reference_lost` and `local_only`. Contracts of SYNWAVE-CORE copied, with the transmit condition `REFERENCE_OK`. Simulated subsystem only.
 - Program updates may be ordered by the role `service` as well as `administrator`, and the server asks for a second confirmation of an installation or a return to the previous version: the first request answers an identifier, the second repeats the order with it. Clients that sent one request have to send both.
 - An installation or a return starts only with the mute confirmed and the transmitter disarmed; the view says so (`quiet`) and that the transmitter stays muted afterwards.
 

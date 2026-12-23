@@ -107,7 +107,7 @@ export function muteConfirmation(commandMute: boolean | null, rfPermit: boolean 
 }
 
 export const TX_CONDITIONS = [
-  "TX_REQUEST", "SYSTEM_READY", "CONFIG_VALID", "FPGA_READY", "DAC_READY", "CLOCKS_VALID", "PA_READY", "COOLING_OK", "RF_PATH_VALID",
+  "TX_REQUEST", "SYSTEM_READY", "CONFIG_VALID", "FPGA_READY", "DAC_READY", "CLOCKS_VALID", "REFERENCE_OK", "PA_READY", "COOLING_OK", "RF_PATH_VALID",
   "WATCHDOG_OK", "INTERLOCK_OK", "NO_LATCHED_FAULT",
 ] as const;
 export type TxCondition = (typeof TX_CONDITIONS)[number];
@@ -182,6 +182,17 @@ export function commitBlockers(txn: Transaction, context: CommitContext): Commit
   };
   return COMMIT_GUARDS.filter((guard) => !held[guard]);
 }
+
+export const REFERENCE_SOURCES = ["GNSS", "EXTERNAL_10MHZ", "EXTERNAL_1PPS", "NONE"] as const;
+export type ReferenceSource = (typeof REFERENCE_SOURCES)[number];
+
+export const STOP_CAUSES = ["REFERENCE_REQUIRED", "HOLDOVER_LIMIT", "STANDBY_TAKEOVER", "STANDBY_RETURN"] as const;
+export type StopCause = (typeof STOP_CAUSES)[number];
+
+export const REFUSALS = [
+  "NOT_ENABLED", "LOCAL_ONLY", "UPDATED", "LATCHED_FAULT", "REFERENCE", "TOO_OFTEN", "PEER_PRESENT", "STALE_COPY", "NOT_STABLE",
+] as const;
+export type Refusal = (typeof REFUSALS)[number];
 
 /** How many events were lost before this one; null when only a full snapshot can tell (first contact or reboot). */
 export function eventsMissed(lastBoot: string | null, lastSequence: number | null, bootId: string, sequence: number): number | null {

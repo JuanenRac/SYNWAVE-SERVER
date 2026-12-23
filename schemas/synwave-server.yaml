@@ -949,7 +949,7 @@ components:
       enum: [MUTED, ACTIVE, FAULT-MUTED, UNKNOWN]
     TxCondition:
       type: string
-      enum: [TX_REQUEST, SYSTEM_READY, CONFIG_VALID, FPGA_READY, DAC_READY, CLOCKS_VALID, PA_READY, COOLING_OK, RF_PATH_VALID, WATCHDOG_OK, INTERLOCK_OK, NO_LATCHED_FAULT]
+      enum: [TX_REQUEST, SYSTEM_READY, CONFIG_VALID, FPGA_READY, DAC_READY, CLOCKS_VALID, REFERENCE_OK, PA_READY, COOLING_OK, RF_PATH_VALID, WATCHDOG_OK, INTERLOCK_OK, NO_LATCHED_FAULT]
     CommitGuard:
       type: string
       enum: [VALIDATED_AND_PREPARED, NOT_EXPIRED, SAME_BOOT, BASE_GENERATION, TARGET_GENERATION, SAME_DIGEST, MUTE_CONFIRMED, DISARMED, HARDWARE_COMPATIBLE, NO_LATCHED_FAULT]
@@ -962,7 +962,7 @@ components:
         type: [string, number, boolean]
     SimulatorFault:
       type: string
-      enum: [link_lost, sensor_fault, critical_fault, partial_commit, readback_mismatch, mute_lost, mute_command_lost, rf_permit_stuck, armed, incompatible_hardware, unknown_hardware]
+      enum: [link_lost, sensor_fault, critical_fault, partial_commit, readback_mismatch, mute_lost, mute_command_lost, rf_permit_stuck, armed, incompatible_hardware, unknown_hardware, reference_lost, local_only]
     CreateTransactionParameters:
       type: object
       description: "The parameters of config.create."
@@ -1053,6 +1053,45 @@ components:
           $ref: "#/components/schemas/MuteRequest"
         mute_feedback:
           $ref: "#/components/schemas/MuteFeedback"
+        reference:
+          $ref: "#/components/schemas/ReferenceView"
+        local_only:
+          $ref: "#/components/schemas/LocalOnly"
+    ReferenceSource:
+      type: string
+      enum: [GNSS, EXTERNAL_10MHZ, EXTERNAL_1PPS, NONE]
+    ReferenceView:
+      type: object
+      description: "The external time reference and, without it, the holdover. The durations come from a private file of the installation; one that is missing leaves no time."
+      required: [source, lost_at, remaining_s]
+      properties:
+        source:
+          description: "null when it cannot be read."
+          oneOf:
+            - $ref: "#/components/schemas/ReferenceSource"
+            - type: "null"
+        lost_at:
+          type: [string, "null"]
+          format: date-time
+          description: "When the count without a reference started; it outlives a restart. null while there is a reference."
+        remaining_s:
+          type: object
+          description: "Seconds left for a profile with FM alone and for one with DAB, never below zero; null while nothing was lost."
+          required: [fm, dab]
+          properties:
+            fm:
+              type: [number, "null"]
+            dab:
+              type: [number, "null"]
+    LocalOnly:
+      type: object
+      description: "The local only lock, set on the unit itself. A lock that cannot be read is taken as set."
+      required: [locked, readable]
+      properties:
+        locked:
+          type: boolean
+        readable:
+          type: boolean
     MuteFeedback:
       type: object
       description: "The three readings a mute is confirmed with; null is a missing or old reading. A mute is confirmed only with command_mute true, rf_permit false and rf_silent true."
