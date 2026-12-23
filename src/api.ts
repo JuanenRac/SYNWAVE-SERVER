@@ -9,7 +9,7 @@ import { createHash, randomUUID } from "node:crypto";
 import type { IncomingMessage } from "node:http";
 import { isIP } from "node:net";
 import { Accounts } from "./accounts.ts";
-import { verifyChain } from "./auditChain.ts";
+import { exportTrail, verifyChain } from "./auditChain.ts";
 import { API_ERRORS, ApiError, type ApiErrorCode } from "./errors.ts";
 import { PREVIEW_DAYS_MAX } from "./programme/service.ts";
 import { ACTIONS, authorise, identify, type Action, type Identity, type Security } from "./security.ts";
@@ -239,7 +239,7 @@ export class Api {
       },
       {
         method: "GET", path: "/api/v1/capabilities", permission: "read",
-        run: () => ({ simulated: true, evidence: "simulator", transmit: "never", simulator_control: system.config.simulatorControl }),
+        run: () => system.capabilities(),
       },
       { method: "GET", path: "/api/v1/transmitter", permission: "read", run: () => system.transmitterView() },
       { method: "GET", path: "/api/v1/telemetry", permission: "read", run: () => ({ readings: system.simulator.telemetry() }) },
@@ -307,6 +307,14 @@ export class Api {
       },
       { method: "GET", path: "/api/v1/audit/events", permission: "audit", run: () => ({ entries: system.audit }) },
       { method: "GET", path: "/api/v1/audit/verify", permission: "audit", run: () => verifyChain(system.audit) },
+      {
+        method: "GET", path: "/api/v1/audit/export", permission: "audit",
+        run: ({ identity }) => {
+          // Noted first, so that the file says who took it.
+          this.audit(identity, "audit.export", "audit", "ACCEPTED");
+          return exportTrail(system.audit, system.config.auditSigningKey);
+        },
+      },
       {
         method: "POST", path: "/api/v1/config-transactions", permission: "configure", action: "config.create",
         target: () => "config",

@@ -3,6 +3,7 @@
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
+import { createPrivateKey, type KeyObject } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { parseAlarmDelays, type AlarmDelays } from "./alarmTiming.ts";
 import type { Severity } from "./contract.ts";
@@ -26,6 +27,8 @@ export interface Config {
   sessionTtlMs: number;
   /** Entries of the audit that are kept. */
   auditKept: number;
+  /** Ed25519 key that signs audit exports; null: exports are not signed. */
+  auditSigningKey: KeyObject | null;
   /** Lets an authorised user inject faults into the simulator. */
   simulatorControl: boolean;
   /** How often the simulator takes a reading. */
@@ -170,6 +173,19 @@ function noticesFrom(env: Env): NoticeConfig {
   return { url, key, minSeverity };
 }
 
+/** The key that signs audit exports. Its path and content are never repeated in an error. */
+function signingKeyFrom(path: string): KeyObject | null {
+  if (path === "") return null;
+  let key: KeyObject;
+  try {
+    key = createPrivateKey(readFileSync(path));
+  } catch {
+    throw new Error("SYNWAVE_AUDIT_SIGNING_KEY_FILE cannot be read as a private key");
+  }
+  if (key.asymmetricKeyType !== "ed25519") throw new Error("SYNWAVE_AUDIT_SIGNING_KEY_FILE must hold an Ed25519 key");
+  return key;
+}
+
 /** A protection that is on unless it is set to 0. */
 function protection(env: Env, name: string): boolean {
   return (env[name] ?? "") === "" || flag(env, name);
@@ -196,6 +212,7 @@ export function loadConfig(env: Env = process.env): Config {
     secretKeyFile: env.SYNWAVE_SECRET_KEY_FILE ?? "",
     sessionTtlMs: integer(env, "SYNWAVE_SESSION_TTL_MS", 43_200_000, 60_000, 604_800_000),
     auditKept: integer(env, "SYNWAVE_AUDIT_KEPT", 1000, 100, 10_000),
+    auditSigningKey: signingKeyFrom(env.SYNWAVE_AUDIT_SIGNING_KEY_FILE ?? ""),
     simulatorControl: flag(env, "SYNWAVE_SIMULATOR_CONTROL"),
     samplePeriodMs,
     freshnessMs,

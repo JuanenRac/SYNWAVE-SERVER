@@ -59,6 +59,14 @@ Each action has its own list; no role inherits from another. The key `permission
 
 Each entry carries `prev_hash`, the hash of the entry before, and `hash`, the SHA-256 of `prev_hash` followed by the entry without its hash as JSON with sorted keys and no spaces. `GET /api/v1/audit/verify` walks the entries kept and says where the chain breaks; it repairs nothing and stops nothing. Entries written by an earlier version have no hash and are counted as `unsealed`. Restoring a backup that brings other lines chains the merged trail again and adds an `audit.merge` line that names the newest hash of the trail before. The chain detects a changed, removed or moved line; it does not protect against somebody who can write the whole file and seal it again, and dropping the newest lines shows only against a `head` noted outside.
 
+`GET /api/v1/audit/export` answers the entries kept as a JSONL file in `jsonl`, with the newest hash (`head`) and the SHA-256 of the file. With `SYNWAVE_AUDIT_SIGNING_KEY_FILE` the file is signed with Ed25519 (`signature`, `public_key`); without it both are null. Each export is written to the audit first.
+
+## Capabilities and state
+
+`GET /api/v1/capabilities` says what is present, so that a client offers no more than that: `arm` is false (no route arms or transmits), `modes` is `SIMULATION`, `dac_module` and `max_carriers` are null (not known), there is no PA, analyzer, pair or input module, and `services` lists what is switched on.
+
+The transmitter carries `canonical_state`, the one to show, and `reason`. `state` stays for older clients. A stopped unit is `DISARMED_READY`; one that reads as armed is `ARMED_MUTED`, and one whose reading is too old is `DISCOVERY`. `reason` is `NO_CONFIG` before the first configuration, `OPERATOR` after a request to mute, or null.
+
 ## Users with a password
 
 With `SYNWAVE_DATA_DIR` set, an administrator (at first with a token of the security file) creates users with one of the six roles. A user signs in and gets a session token, used as `Authorization: Bearer <token>` like any other, until it is closed, expires (`SYNWAVE_SESSION_TTL_MS`), the server restarts or the user is changed. Passwords have at least 10 characters and are stored only as salted scrypt hashes. The one-time codes (TOTP, 6 digits, 30 s) are off until a user switches them on for their own account; their secrets are stored encrypted with the key of `SYNWAVE_SECRET_KEY_FILE`.
@@ -112,6 +120,7 @@ A backup is encrypted (AES-256-GCM, key by scrypt from the passphrase) and holds
 | `GET /api/v1/configs` | `read` |
 | `GET /api/v1/config-transactions/{id}` | `read` |
 | `GET /api/v1/operations/{id}` | `read` |
+| `GET /api/v1/audit/export` | `audit` |
 | `GET /api/v1/audit/events` | `audit` |
 | `POST /api/v1/config-transactions` | `configure` |
 | `POST /api/v1/config-transactions/{id}/stage` | `configure` |
