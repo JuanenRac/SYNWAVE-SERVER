@@ -5,7 +5,9 @@ To report a vulnerability see [SECURITY.md](../SECURITY.md). Nothing here has ha
 - **Deny by default.** No built-in user or password. Without a security file only health and information answer.
 - **Roles.** Each action has its own list of roles; none inherits from another ([API.md](API.md)). The server checks every request, whatever a client shows.
 - **Secrets.** Tokens are kept as SHA-256 digests, passwords as salted scrypt hashes, one-time code secrets encrypted, recovery codes as digests. Backups are encrypted with a passphrase and leave out the security file, the key file and sessions.
-- **Guessing.** Failed sign-ins are limited per address and per minute.
+- **Guessing.** Failed tokens, passwords and one-time codes are limited per minute, and failed sign-ins also per address over all names.
+- **Sessions.** An account has a limit of its own, so signing in over and over ends its sessions and not those of others. An open `/ws` channel ends with its session.
+- **Answers.** Every answer carries headers against sniffing, framing, referrers and caching. Nothing but health and information is readable without a token, so the `Host` of a request is not checked.
 - **Transport.** The server speaks plain HTTP and listens on this computer only. From the network it goes behind a TLS proxy (SYNWAVE-OS has one for Studio).
 - **Radio.** No route arms or transmits. A request to mute is not reported as done until readings confirm it. Nothing is sent to a transmitter yet.
 - **Updates.** Off by default; a package needs an Ed25519 signature over component, version and SHA-256, checked with a key set on the machine, and may hold plain files only. An order takes two requests from the same account, of the role `service` or `administrator`, and starts only with the mute confirmed and the transmitter disarmed. The agent runs apart from the server and returns to the previous version when the new one does not answer.
