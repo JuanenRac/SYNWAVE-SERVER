@@ -60,7 +60,7 @@ export interface Problem {
 }
 
 /** Printable ASCII that is the same in the character table of RDS: without $ ^ ` ~. */
-const AIRABLE = /^[ -#%-\]_a-{|}]*$/;
+const AIRABLE = /^[ -#%-\]_a-z{|}]*$/;
 const SAME: Record<string, string> = {
   "\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"', "\u2013": "-", "\u2014": "-", "\u2026": "...",
   "\u00df": "ss", "\u00e6": "ae", "\u00c6": "AE", "\u00f8": "o", "\u00d8": "O", "\u0153": "oe", "\u0152": "OE",

@@ -7,7 +7,7 @@
 // Off unless an address is set. It only sends: nothing is read from the answer
 // but its status, and no order can arrive this way. The queue is in memory.
 import { createHmac } from "node:crypto";
-import type { Severity } from "./contract.ts";
+import { SEVERITIES, type Severity } from "./contract.ts";
 import type { Event, System } from "./system.ts";
 
 export interface NoticeConfig {
@@ -18,7 +18,7 @@ export interface NoticeConfig {
   minSeverity: Severity;
 }
 
-export const SEVERITIES: Severity[] = ["INFO", "WARNING", "ERROR", "CRITICAL"];
+export { SEVERITIES };
 export const QUEUE_MAX = 100;
 /** Waits between attempts; after the last one, every hour. */
 export const RETRY_MS = [10_000, 30_000, 60_000, 300_000, 900_000, 3_600_000];

@@ -148,6 +148,32 @@
       "PEER_PRESENT",
       "STALE_COPY",
       "NOT_STABLE"
+    ],
+    "CanonicalState": [
+      "BOOT_SAFE",
+      "DISCOVERY",
+      "SELF_TEST",
+      "DISARMED_READY",
+      "CONFIG_STAGING",
+      "CONFIG_VALIDATING",
+      "CONFIG_PREPARING",
+      "CONFIG_COMMITTING",
+      "ARM_PENDING",
+      "ARMED_MUTED",
+      "TX_ACTIVE",
+      "FAULT_LATCHED",
+      "RECOVERY_CHECK"
+    ],
+    "Permission": [
+      "read",
+      "acknowledge",
+      "configure",
+      "inhibit",
+      "clear_fault",
+      "audit",
+      "simulate",
+      "programme",
+      "administer"
     ]
   },
   "transitions": {
@@ -461,6 +487,10 @@
         "http": 403,
         "retryable": false
       },
+      "LICENSE_DENIED": {
+        "http": 403,
+        "retryable": false
+      },
       "NOT_FOUND": {
         "http": 404,
         "retryable": false
@@ -586,5 +616,48 @@
       "PERMISSION_DENIED": "PERMISSION_DENIED",
       "INTERNAL_ERROR": "INTERNAL_FAULT"
     }
+  },
+  "permissions": {
+    "read": [
+      "viewer",
+      "operator",
+      "engineer",
+      "service",
+      "administrator"
+    ],
+    "acknowledge": [
+      "operator",
+      "engineer",
+      "service",
+      "administrator"
+    ],
+    "configure": [
+      "engineer"
+    ],
+    "inhibit": [
+      "operator",
+      "engineer",
+      "service",
+      "administrator"
+    ],
+    "clear_fault": [
+      "service",
+      "administrator"
+    ],
+    "audit": [
+      "administrator",
+      "auditor"
+    ],
+    "simulate": [
+      "engineer",
+      "service"
+    ],
+    "programme": [
+      "operator",
+      "engineer"
+    ],
+    "administer": [
+      "administrator"
+    ]
   }
 }

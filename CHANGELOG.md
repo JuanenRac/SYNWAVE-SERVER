@@ -4,9 +4,21 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- The list of characters that RDS can carry is written as plain ranges; the set is the same.
+
 ### Added
 
 - The public key that verifies the signed release packages (`docs/synwave-update-key.pem`) and how to check a download (`docs/VERIFYING_DOWNLOADS.md`).
+
+### Changed
+
+- README (eight languages) and architecture page: how to check a download.
+
+## [0.0.4] - Accounts, contents, nodes and release public key
+
+### Added
+
+- The lists of states, codes and permissions come from the generated file of SYNWAVE-CORE (`src/shared.ts`, copied by `tools/sync_contracts.py` and checked against its digest); the server no longer writes its own, and a test fails when a source writes one of them again. The API catalogue now holds every code of the single list; the new ones are not given by any route yet.
 - Programs (FM stations and DAB ensembles) with a main and a reserve stream and an emergency file (`/api/v1/programs`), content streams (`/api/v1/streams`) and network input modules that an administrator authorizes by their fingerprint (`/api/v1/input-modules`, new permission `administer`). A simulated model: no stream is opened, only the description of an emergency file is kept and nothing is played or sent to the transmitter. Kept in `inputs.json` and in backups. Contracts of SYNWAVE-CORE copied.
 - Export of the audit (`GET /api/v1/audit/export`): a JSONL file with its final hash, signed with Ed25519 when `SYNWAVE_AUDIT_SIGNING_KEY_FILE` is set. Each export is written to the audit.
 - The capabilities say what is present (`arm` false, modes, DAC module, carrier maxima, PA, analyzer, pair, input modules, services).
@@ -18,7 +30,7 @@ All notable changes to this project are documented here.
 
 ### Changed
 
-- README (eight languages) and architecture page: how to check a download.
+- README screenshot of the health and system answers taken again from the running server.
 - README (eight languages) brought up to date from the shared sources: what is here today and the features row of the status table now say what is in the repository.
 - `service` and `administrator` may acknowledge alarms. The audit is read by `administrator` and `auditor`; `engineer` no longer reads it unless the security file says so.
 
