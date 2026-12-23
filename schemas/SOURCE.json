@@ -12,7 +12,7 @@
     "conformance/config-transaction.json": "89509a75d1e007544dead215f64f9e88f50aacb128cdc2c7deca0e9b5c8e6cf2",
     "conformance/envelope.json": "93eb44eaa546f78d3b1c7de41a0125848dbeef9039363ee6ff1778d95037a84c",
     "conformance/event.json": "c456dee7bafffa852e47c6bd556db3da4268fa05dbff84dbc37ba2a1253573e2",
-    "conformance/model.json": "0a06fefce9678974449809ddf5dd440d84cb89a2c69254e4a94986ae0ccfa526",
+    "conformance/model.json": "7de51fe9e80167052b32d5a191594db1c1d90baf52c31ccd38e1b4f47cfa79df",
     "conformance/telemetry.json": "e6ed2334150f378e30e1f11598c3bc050f4832353104af1f6666c0fbba8445cd",
     "conformance/variants.json": "9dfae7b4527f60ba6870c53f5576c67f1d1b271b43559894388ee909e1f2faae",
     "envelope.schema.json": "08b7a2e76438073a5697cba919b7bbdbfb2b1e33580bf2f0749616dd831a300c",
@@ -20,7 +20,7 @@
     "telemetry.schema.json": "da2fc0d90a7ef017754ac7052a57ff1fbeef570986f67b699d55584c6010066d"
   },
   "openapi": {
-    "synwave-server.yaml": "9487a22fe4e919eea65a42b1dad1f7fbfc3e21909589e4ef671a9b300eff92d5",
-    "synwave-server-async.yaml": "a80b76c5b0ff26e8b94171e91142c9d3eb12c826c8f44019d93c5965293dba31"
+    "synwave-server.yaml": "a5d15574948b727e98ab545885576109826bb64f16fff8d57f946c5798823b4c",
+    "synwave-server-async.yaml": "6ac4ef9c48f2086ea2817b8080a2a8915395e58d4288d48f6c33087c99f2c929"
   }
 }

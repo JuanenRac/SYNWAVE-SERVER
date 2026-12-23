@@ -4,6 +4,7 @@
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
 import mqtt from "mqtt";
+import type { MqttSecurity } from "./mqttSecurity.ts";
 import { status } from "./status.ts";
 import type { System } from "./system.ts";
 
@@ -15,14 +16,23 @@ export const TOPICS = {
   telemetry: "synwave/server/telemetry",
 } as const;
 
+/** Version of the topics and their messages; the contract of SYNWAVE-CORE says when each number goes up. */
+export const MQTT_CONTRACT = "1.0";
+
+/** The retained status, and the last will with `offline`. */
+export const mqttStatus = () => ({ ...status(), contract: MQTT_CONTRACT });
+
 /** Publishes what the server knows. It subscribes to nothing: no order arrives by MQTT. */
-export function startMqtt(url: string, system: System) {
+export function startMqtt(url: string, system: System, security: MqttSecurity = {}) {
   // Only the status is retained: a retained reading would look current after the server is gone.
   const client = mqtt.connect(url, {
-    will: { topic: TOPICS.status, payload: Buffer.from(JSON.stringify({ ...status(), status: "offline" })), retain: true, qos: 1 },
+    ...security,
+    // Said here so that nothing in the address can switch the check of the certificate off.
+    rejectUnauthorized: true,
+    will: { topic: TOPICS.status, payload: Buffer.from(JSON.stringify({ ...mqttStatus(), status: "offline" })), retain: true, qos: 1 },
   });
   client.on("connect", () => {
-    client.publish(TOPICS.status, JSON.stringify(status()), { retain: true, qos: 1 });
+    client.publish(TOPICS.status, JSON.stringify(mqttStatus()), { retain: true, qos: 1 });
   });
   client.on("error", (error) => {
     console.error(`MQTT: ${error.message}`);

@@ -50,7 +50,8 @@
       "operator",
       "engineer",
       "administrator",
-      "service"
+      "service",
+      "auditor"
     ],
     "ErrorCode": [
       "BAD_VERSION",
@@ -92,6 +93,7 @@
       "TX_REQUEST",
       "SYSTEM_READY",
       "CONFIG_VALID",
+      "SIGNAL_READY",
       "FPGA_READY",
       "DAC_READY",
       "CLOCKS_VALID",
@@ -433,5 +435,156 @@
     "serial_number",
     "standby_option",
     "unit_uuid"
-  ]
+  ],
+  "responses": {
+    "outcomes": [
+      "ACCEPTED",
+      "REJECTED",
+      "CONFLICT"
+    ],
+    "operation_statuses": [
+      "EXECUTING",
+      "SUCCEEDED",
+      "FAILED",
+      "UNKNOWN"
+    ],
+    "api_errors": {
+      "INVALID_SCHEMA": {
+        "http": 400,
+        "retryable": false
+      },
+      "UNAUTHENTICATED": {
+        "http": 401,
+        "retryable": false
+      },
+      "PERMISSION_DENIED": {
+        "http": 403,
+        "retryable": false
+      },
+      "NOT_FOUND": {
+        "http": 404,
+        "retryable": false
+      },
+      "STALE_REVISION": {
+        "http": 409,
+        "retryable": false
+      },
+      "STALE_COMMAND": {
+        "http": 409,
+        "retryable": false
+      },
+      "ID_CONFLICT": {
+        "http": 409,
+        "retryable": false
+      },
+      "INVALID_STATE": {
+        "http": 409,
+        "retryable": false
+      },
+      "EXPIRED": {
+        "http": 409,
+        "retryable": false
+      },
+      "PAYLOAD_TOO_LARGE": {
+        "http": 413,
+        "retryable": false
+      },
+      "INCOMPATIBLE_HARDWARE": {
+        "http": 422,
+        "retryable": false
+      },
+      "MODE_NOT_SUPPORTED": {
+        "http": 422,
+        "retryable": false
+      },
+      "UNSUPPORTED_CAPABILITY": {
+        "http": 422,
+        "retryable": false
+      },
+      "RF_PLAN_CONFLICT": {
+        "http": 422,
+        "retryable": false
+      },
+      "PA_ROUTE_UNAVAILABLE": {
+        "http": 422,
+        "retryable": false
+      },
+      "CALIBRATION_INVALID": {
+        "http": 422,
+        "retryable": false
+      },
+      "INTEGRITY_ERROR": {
+        "http": 422,
+        "retryable": false
+      },
+      "INTERLOCK_OPEN": {
+        "http": 423,
+        "retryable": true
+      },
+      "RF_CHAIN_OPEN": {
+        "http": 423,
+        "retryable": true
+      },
+      "CLOCK_NOT_READY": {
+        "http": 423,
+        "retryable": true
+      },
+      "SYNC_NOT_READY": {
+        "http": 423,
+        "retryable": true
+      },
+      "REFERENCE_REQUIRED": {
+        "http": 423,
+        "retryable": true
+      },
+      "FAULT_LATCHED": {
+        "http": 423,
+        "retryable": true
+      },
+      "LOCAL_ONLY": {
+        "http": 423,
+        "retryable": true
+      },
+      "RATE_LIMITED": {
+        "http": 429,
+        "retryable": true
+      },
+      "RESOURCE_EXHAUSTED": {
+        "http": 429,
+        "retryable": true
+      },
+      "INTERNAL_FAULT": {
+        "http": 500,
+        "retryable": false
+      },
+      "BUSY": {
+        "http": 503,
+        "retryable": true
+      },
+      "TIMEOUT": {
+        "http": 503,
+        "retryable": true
+      }
+    },
+    "from_native": {
+      "BAD_VERSION": "INCOMPATIBLE_HARDWARE",
+      "BAD_LENGTH": "INTERNAL_FAULT",
+      "BAD_CRC": "INTEGRITY_ERROR",
+      "BAD_SCHEMA": "INVALID_SCHEMA",
+      "OUT_OF_RANGE": "INVALID_SCHEMA",
+      "STALE_CONTEXT": "STALE_REVISION",
+      "TXN_CONFLICT": "ID_CONFLICT",
+      "TXN_EXPIRED": "EXPIRED",
+      "SUBSYSTEM_BUSY": "BUSY",
+      "PREPARE_FAILED": "INCOMPATIBLE_HARDWARE",
+      "COMMIT_FAILED": "INTERNAL_FAULT",
+      "READBACK_MISMATCH": "INTEGRITY_ERROR",
+      "CLOCK_UNLOCKED": "CLOCK_NOT_READY",
+      "HW_PROFILE_MISMATCH": "INCOMPATIBLE_HARDWARE",
+      "INTERLOCK_ACTIVE": "INTERLOCK_OPEN",
+      "FAULT_LATCHED": "FAULT_LATCHED",
+      "PERMISSION_DENIED": "PERMISSION_DENIED",
+      "INTERNAL_ERROR": "INTERNAL_FAULT"
+    }
+  }
 }

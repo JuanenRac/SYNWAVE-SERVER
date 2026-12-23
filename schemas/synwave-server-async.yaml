@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: SYNWAVE server messages
-  version: "0.0.2"
+  version: "0.0.3"
   description: "Draft contract of the message channels of SYNWAVE-SERVER: the WebSocket /ws and the MQTT topics. The routes of /api/v1 are in synwave-server.yaml. Everything runs on a simulated subsystem and nothing has been verified on SYNWAVE hardware. No message leads to transmission or arms anything: the server publishes and never accepts an order by these channels, and the only thing a client sends is its token."
   license:
     name: GPL-3.0-or-later
@@ -15,7 +15,7 @@ servers:
   broker:
     host: "localhost:1883"
     protocol: mqtt
-    description: "Off unless the server is given the address of a broker. The server publishes and subscribes to nothing. Users, TLS and access lists are the broker's business."
+    description: "Off unless the server is given the address of a broker. The server publishes and subscribes to nothing, so no MQTT message can change anything, least of all the RF. A broker on another computer is reached with mqtts and a user; users and access lists are kept by the broker."
 channels:
   ws:
     address: /ws
@@ -37,7 +37,7 @@ channels:
     address: synwave/server/status
     servers:
       - $ref: "#/servers/broker"
-    description: "Status of the server. Retained; the last will of the connection is the same status with the value offline."
+    description: "Status of the server with the version of the MQTT contract. Retained; the last will of the connection is the same status with the value offline. A change of contract that a reader could not follow raises the number before the dot; an addition raises the one after it, so a reader accepts any minor version of the major it knows. A server without the field publishes the same topics as version 1.0."
     messages:
       status:
         $ref: "#/components/messages/MqttStatus"
@@ -186,7 +186,7 @@ components:
       name: status
       title: "Status of the server"
       payload:
-        $ref: "#/components/schemas/ServerStatus"
+        $ref: "#/components/schemas/MqttStatusPayload"
     MqttEvent:
       name: event
       title: "One event"
@@ -218,6 +218,25 @@ components:
         transmit:
           type: string
           const: inhibited
+    MqttStatusPayload:
+      type: object
+      required: [service, version, status, transmit, contract]
+      properties:
+        service:
+          type: string
+        version:
+          type: string
+        status:
+          type: string
+          enum: [ok, offline]
+          description: "offline only in the last will of the MQTT connection."
+        transmit:
+          type: string
+          const: inhibited
+        contract:
+          type: string
+          const: "1.0"
+          description: "Version of the MQTT topics and their messages, major and minor."
     Auth:
       type: object
       required: [type, token]

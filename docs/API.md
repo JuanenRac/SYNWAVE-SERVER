@@ -42,20 +42,26 @@ Behind a TLS proxy of this computer every client has the address of the proxy. W
 
 Each action has its own list; no role inherits from another. The key `permissions` of the security file replaces the list of an action.
 
-| Action | viewer | operator | engineer | service | administrator |
-|---|---|---|---|---|---|
-| `read` | yes | yes | yes | yes | yes |
-| `acknowledge` | no | yes | yes | no | no |
-| `configure` | no | no | yes | no | no |
-| `inhibit` | no | yes | yes | yes | yes |
-| `clear_fault` | no | no | no | yes | yes |
-| `audit` | no | no | yes | no | yes |
-| `simulate` | no | no | yes | yes | no |
-| `programme` | no | yes | yes | no | no |
+| Action | viewer | operator | engineer | service | administrator | auditor |
+|---|---|---|---|---|---|---|
+| `read` | yes | yes | yes | yes | yes | no |
+| `acknowledge` | no | yes | yes | yes | yes | no |
+| `configure` | no | no | yes | no | no | no |
+| `inhibit` | no | yes | yes | yes | yes | no |
+| `clear_fault` | no | no | no | yes | yes | no |
+| `audit` | no | no | no | no | yes | yes |
+| `simulate` | no | no | yes | yes | no | no |
+| `programme` | no | yes | yes | no | no | no |
+
+`GET /api/v1/me` answers every role. The `auditor` only reads the audit: the status channels and the other routes are closed to it.
+
+## Audit chain
+
+Each entry carries `prev_hash`, the hash of the entry before, and `hash`, the SHA-256 of `prev_hash` followed by the entry without its hash as JSON with sorted keys and no spaces. `GET /api/v1/audit/verify` walks the entries kept and says where the chain breaks; it repairs nothing and stops nothing. Entries written by an earlier version have no hash and are counted as `unsealed`. Restoring a backup that brings other lines chains the merged trail again and adds an `audit.merge` line that names the newest hash of the trail before. The chain detects a changed, removed or moved line; it does not protect against somebody who can write the whole file and seal it again, and dropping the newest lines shows only against a `head` noted outside.
 
 ## Users with a password
 
-With `SYNWAVE_DATA_DIR` set, an administrator (at first with a token of the security file) creates users with one of the five roles. A user signs in and gets a session token, used as `Authorization: Bearer <token>` like any other, until it is closed, expires (`SYNWAVE_SESSION_TTL_MS`), the server restarts or the user is changed. Passwords have at least 10 characters and are stored only as salted scrypt hashes. The one-time codes (TOTP, 6 digits, 30 s) are off until a user switches them on for their own account; their secrets are stored encrypted with the key of `SYNWAVE_SECRET_KEY_FILE`.
+With `SYNWAVE_DATA_DIR` set, an administrator (at first with a token of the security file) creates users with one of the six roles. A user signs in and gets a session token, used as `Authorization: Bearer <token>` like any other, until it is closed, expires (`SYNWAVE_SESSION_TTL_MS`), the server restarts or the user is changed. Passwords have at least 10 characters and are stored only as salted scrypt hashes. The one-time codes (TOTP, 6 digits, 30 s) are off until a user switches them on for their own account; their secrets are stored encrypted with the key of `SYNWAVE_SECRET_KEY_FILE`.
 
 These routes are not part of `/api/v1` nor of the radio contract of SYNWAVE-CORE. Every `POST` is written to the audit.
 
@@ -277,6 +283,29 @@ For an administrator only, apart from `/api/v1`. Nothing here touches the transm
 
 A refused restart carries `details.reason`: `restart_disabled`, `restart_unavailable` or `confirmation_missing`.
 
+## Nodes
+
+The nodes (modules) of the unit: power amplifiers, power supply and fan board. They are **simulated**: no bus exists yet. These routes are not part of `/api/v1` nor of the radio contract of SYNWAVE-CORE. Enrolling or removing a node changes only the list of nodes: it does not arm, enable or mute anything, and no transmit condition is met by it.
+
+| Route | Who | What it does |
+|---|---|---|
+| `GET /api/nodes` | every role that reads | the enrolled nodes and those that answer and are not enrolled |
+| `POST /api/nodes/{node_id}/enrol` | administrator | `{"fingerprint": ..., "confirm": true}`: enrols the unit with that fingerprint answering at that place |
+| `POST /api/nodes/{node_id}/delete` | administrator | `{"confirm": true}`: takes it off the list; if it still answers it is shown as discovered |
+
+Each node has `node_id` (its place), `kind`, `fingerprint`, `firmware`, `enrolled`, `last_seen_age_ms` and `status`:
+
+| `status` | Meaning |
+|---|---|
+| `discovered` | Answers and is not enrolled |
+| `online` | Enrolled and well |
+| `silent` | Enrolled and not heard for `SYNWAVE_FRESHNESS_MS` |
+| `fault` | Says that something is wrong |
+| `replaced` | Another unit answers at that place; `answering` holds its fingerprint. Remove the node and enrol the new unit |
+| `conflict` | Two units answer at the same place; neither can be enrolled |
+
+A change of status of an enrolled node is the event `NODE_STATUS`; `NODE_ENROLLED` and `NODE_REMOVED` record the orders, which are also written to the audit. The enrolled list is kept in `nodes.json` of the data folder and goes into backups. A refusal carries `details.reason`: `confirmation_missing`, `already_enrolled`, `fingerprint_mismatch` or `address_conflict`; a place where nothing answers is `NOT_FOUND`.
+
 ## WebSocket `/ws`
 
 On connection the server sends its status. To receive more, the first message has to be `{"type": "auth", "token": "<token>"}` within ten seconds;
@@ -287,7 +316,9 @@ A channel whose session was closed or expired, or whose account was changed or r
 
 ## MQTT
 
-Off unless `SYNWAVE_MQTT_URL` is set. The server publishes and subscribes to nothing. Broker users, TLS and access lists are the broker's business.
+Off unless `SYNWAVE_MQTT_URL` is set. The server publishes and subscribes to nothing, so no MQTT message can change anything, least of all the RF. User, password and the authority of an `mqtts://` broker come from the configuration ([CONFIGURATION.md](CONFIGURATION.md)); users and access lists are kept by the broker.
+
+The status and the last will carry `contract`, the version of these topics and messages (`1.0`).
 
 | Topic | Content | Retained |
 |---|---|---|

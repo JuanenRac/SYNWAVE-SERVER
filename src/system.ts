@@ -7,6 +7,7 @@
 // and the transmitter. With a data folder, what state.ts names outlives a restart.
 // There is no path to transmission: nothing here moves the transmitter towards
 // TX_ACTIVE, and a completed transaction changes parameters only.
+import { seal } from "./auditChain.ts";
 import { createHash, randomUUID } from "node:crypto";
 import type { Config } from "./config.ts";
 import {
@@ -20,6 +21,7 @@ import { violations } from "./limits.ts";
 import { holdoverRemaining } from "./reference.ts";
 import { ProgrammeService } from "./programme/service.ts";
 import { RdsService } from "./rds.ts";
+import { NodeRegistry, SimulatedNodes } from "./nodes.ts";
 import { Simulator, SOURCE_ID, systemClock, type Clock, type Fault, type Settings } from "./simulator.ts";
 
 const EVENTS_KEPT = 1000;
@@ -59,6 +61,9 @@ export interface AuditEntry {
   target: string;
   outcome: string;
   reason?: string;
+  /** The hash chain (auditChain.ts); absent in an entry written before it existed. */
+  prev_hash?: string;
+  hash?: string;
 }
 
 interface Record_ {
@@ -102,7 +107,7 @@ const CONDITIONS: Record<string, { severity: Severity; latched: boolean; holds: 
   // Notices have not been delivered for a long time: somebody is not being told (see notices.ts).
   NOTIFY_CHANNEL_FAILED: { severity: "WARNING", latched: false, holds: (s) => s.noticesFailing },
   // The disk does not take the state: a restart now would lose the last changes.
-  STATE_NOT_SAVED: { severity: "ERROR", latched: false, holds: (s) => s.saveFailed || s.programme.saveFailed || s.rds.saveFailed },
+  STATE_NOT_SAVED: { severity: "ERROR", latched: false, holds: (s) => s.saveFailed || s.programme.saveFailed || s.rds.saveFailed || s.nodes.saveFailed },
 };
 
 /** Objects with their keys sorted, so that the same settings always give the same digest. */
@@ -120,6 +125,10 @@ export class System {
   readonly programme: ProgrammeService;
   /** The RDS data of the FM signal; it has no way to the transmitter either. */
   readonly rds: RdsService;
+  /** The pretend nodes on the bus; a test changes them. */
+  readonly nodeSource = new SimulatedNodes();
+  /** The nodes of the unit; enrolling one has no way to the transmitter. */
+  readonly nodes: NodeRegistry;
   generation = 0;
   settings: Settings = {};
   transmitter: TransmitterState = "STOPPED";
@@ -153,8 +162,9 @@ export class System {
       const view = this.programme.view();
       return { programme: view.programme, time_zone: view.time_zone };
     });
+    this.nodes = new NodeRegistry(clock, this.nodeSource, config.freshnessMs, config.dataDir, (type, severity, payload) => this.emit(type, severity, payload));
     this.tick();
-    if (!restored || this.programme.loadFailed || this.rds.loadFailed) this.raise("STATE_NOT_RESTORED");
+    if (!restored || this.programme.loadFailed || this.rds.loadFailed || this.nodes.loadFailed) this.raise("STATE_NOT_RESTORED");
   }
 
   /** false when there was a saved state and it could not be used; the file is kept aside. */
@@ -227,9 +237,7 @@ export class System {
     for (const alarm of saved.alarms) {
       if (alarm.active && alarm.latched && !this.activeAlarm(alarm.code)) this.alarms.set(alarm.alarm_id, { ...alarm });
     }
-    const audit = new Map([...saved.audit, ...this.audit].map((entry) => [JSON.stringify(entry), entry]));
-    this.audit.length = 0;
-    this.audit.push(...[...audit.values()].sort((a, b) => a.timestamp_utc.localeCompare(b.timestamp_utc)).slice(-this.config.auditKept));
+    this.mergeAudit(saved.audit);
     this.settings = { ...saved.settings };
     this.simulator.restore(this.settings);
     // A new generation, so that anything built on the old configuration is refused.
@@ -277,8 +285,25 @@ export class System {
     return { snapshot_required: !complete, events: complete ? this.events.filter((event) => event.sequence > (sequence as number)) : [] };
   }
 
+  /**
+   * Adds the lines of another trail. When there are any, the merged trail is chained again and says so, naming the newest
+   * hash of the trail that was in force.
+   */
+  private mergeAudit(other: AuditEntry[]): void {
+    const key = ({ prev_hash: _previous, hash: _own, ...content }: AuditEntry) => JSON.stringify(content);
+    const known = new Set(this.audit.map(key));
+    const added = other.filter((entry) => !known.has(key(entry)));
+    if (added.length === 0) return;
+    const head = this.audit.at(-1)?.hash;
+    const merged = [...added, ...this.audit].sort((a, b) => a.timestamp_utc.localeCompare(b.timestamp_utc));
+    this.audit.length = 0;
+    for (const entry of merged.slice(-this.config.auditKept)) this.audit.push(seal(entry, this.audit.at(-1)));
+    this.record({ actor: "server", role: "none", action: "audit.merge", target: "audit", outcome: "ACCEPTED",
+      ...(head === undefined ? {} : { reason: `previous head ${head}` }) });
+  }
+
   record(entry: Omit<AuditEntry, "timestamp_utc">): void {
-    this.audit.push({ timestamp_utc: this.clock.wall().toISOString(), ...entry });
+    this.audit.push(seal({ timestamp_utc: this.clock.wall().toISOString(), ...entry }, this.audit.at(-1)));
     if (this.audit.length > this.config.auditKept) this.audit.shift();
     this.save();
   }
@@ -290,6 +315,8 @@ export class System {
     this.watchMute();
     this.watchReference();
     this.programme.tick();
+    // Without the link nothing is heard from the nodes either.
+    if (!this.simulator.faults.has("link_lost")) this.nodes.tick();
     this.watchConditions();
     for (const record of this.transactions.values()) this.expire(record);
     for (const listener of this.tickListeners) listener();
