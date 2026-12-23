@@ -305,6 +305,42 @@ export class Api {
         target: () => "rds",
         run: (command) => system.rds.announce(command.actor, command.parameters?.on, command.parameters?.minutes, command.parameters?.station),
       },
+      { method: "GET", path: "/api/v1/programs", permission: "read", run: () => system.inputs.view() },
+      { method: "GET", path: "/api/v1/programs/:id", permission: "read", run: ({ params }) => system.inputs.program(params[0] as string) },
+      {
+        method: "POST", path: "/api/v1/programs", permission: "configure", action: "programs.replace",
+        target: () => "programs",
+        run: (command) => system.inputs.setPrograms(command.parameters?.base_revision, command.parameters?.programs),
+      },
+      {
+        method: "POST", path: "/api/v1/programs/:id/source", permission: "programme", action: "programs.source",
+        target: (params) => params[0], run: (command, context) => system.inputs.select(context.params[0] as string, command.parameters?.source),
+      },
+      {
+        method: "GET", path: "/api/v1/programs/:id/emergency-file", permission: "read",
+        run: ({ params }) => system.inputs.emergencyFile(params[0] as string),
+      },
+      {
+        method: "POST", path: "/api/v1/programs/:id/emergency-file", permission: "programme", action: "programs.emergency",
+        target: (params) => params[0],
+        run: (command, context) => system.inputs.setEmergencyFile(context.params[0] as string, command.parameters?.file),
+      },
+      { method: "GET", path: "/api/v1/streams", permission: "read", run: () => system.inputs.streams() },
+      {
+        method: "POST", path: "/api/v1/streams", permission: "configure", action: "streams.replace",
+        target: () => "streams",
+        run: (command) => system.inputs.setStreams(command.parameters?.base_revision, command.parameters?.streams),
+      },
+      { method: "GET", path: "/api/v1/input-modules", permission: "read", run: () => system.inputs.modules() },
+      {
+        method: "POST", path: "/api/v1/input-modules/:id/authorize", permission: "administer", action: "modules.authorize",
+        target: (params) => params[0],
+        run: (command, context) => system.inputs.authorize(context.params[0] as string, command.parameters?.fingerprint),
+      },
+      {
+        method: "POST", path: "/api/v1/input-modules/:id/revoke", permission: "administer", action: "modules.revoke",
+        target: (params) => params[0], run: (_command, context) => system.inputs.revoke(context.params[0] as string),
+      },
       { method: "GET", path: "/api/v1/audit/events", permission: "audit", run: () => ({ entries: system.audit }) },
       { method: "GET", path: "/api/v1/audit/verify", permission: "audit", run: () => verifyChain(system.audit) },
       {

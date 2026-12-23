@@ -6,6 +6,7 @@ All notable changes to this project are documented here.
 
 ### Added
 
+- Programs (FM stations and DAB ensembles) with a main and a reserve stream and an emergency file (`/api/v1/programs`), content streams (`/api/v1/streams`) and network input modules that an administrator authorizes by their fingerprint (`/api/v1/input-modules`, new permission `administer`). A simulated model: no stream is opened, only the description of an emergency file is kept and nothing is played or sent to the transmitter. Kept in `inputs.json` and in backups. Contracts of SYNWAVE-CORE copied.
 - Export of the audit (`GET /api/v1/audit/export`): a JSONL file with its final hash, signed with Ed25519 when `SYNWAVE_AUDIT_SIGNING_KEY_FILE` is set. Each export is written to the audit.
 - The capabilities say what is present (`arm` false, modes, DAC module, carrier maxima, PA, analyzer, pair, input modules, services).
 - The transmitter view carries `canonical_state` and `reason`.

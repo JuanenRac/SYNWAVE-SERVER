@@ -52,6 +52,7 @@ Each action has its own list; no role inherits from another. The key `permission
 | `audit` | no | no | no | no | yes | yes |
 | `simulate` | no | no | yes | yes | no | no |
 | `programme` | no | yes | yes | no | no | no |
+| `administer` | no | no | no | no | yes | no |
 
 `GET /api/v1/me` answers every role. The `auditor` only reads the audit: the status channels and the other routes are closed to it.
 
@@ -131,6 +132,17 @@ A backup is encrypted (AES-256-GCM, key by scrypt from the passphrase) and holds
 | `POST /api/v1/alarms/{id}/acknowledge` | `acknowledge` |
 | `POST /api/v1/maintenance/clear-fault` | `clear_fault` |
 | `POST /api/v1/rf/inhibit` | `inhibit` |
+| `GET /api/v1/programs` | `read` |
+| `GET /api/v1/programs/{id}` | `read` |
+| `POST /api/v1/programs` | `configure` |
+| `POST /api/v1/programs/{id}/source` | `programme` |
+| `GET /api/v1/programs/{id}/emergency-file` | `read` |
+| `POST /api/v1/programs/{id}/emergency-file` | `programme` |
+| `GET /api/v1/streams` | `read` |
+| `POST /api/v1/streams` | `configure` |
+| `GET /api/v1/input-modules` | `read` |
+| `POST /api/v1/input-modules/{id}/authorize` | `administer` |
+| `POST /api/v1/input-modules/{id}/revoke` | `administer` |
 | `POST /api/v1/sim/faults` | `simulate`; exists only with `SYNWAVE_SIMULATOR_CONTROL=1` |
 
 `GET /api/v1/me` tells the caller who its token is and what it may do, with the lists of the security file already applied:
@@ -206,6 +218,21 @@ The RDS data of the FM signal: PI, PS (8 characters), radio text (64), PTY, TP, 
 | `POST /api/v1/rds/traffic` | `programme` | Command `rds.traffic`: `on`, `minutes` (1 to 60, needed to switch on) and `station` (the PI of another station; the own one when absent) |
 
 With `follow_programme`, the `short_label` of the programme in force is the PS, its `radiotext` is the radio text and `road_traffic` among its `announcements` sets TA. TA is only set for a station with TP. Accents of a programme text are dropped and what RDS cannot carry becomes `?`; `effective.altered` names the fields changed that way. An announcement switched on by hand is not kept over a restart. With `SYNWAVE_DATA_DIR` the settings are kept in `rds.json` and a backup carries them. No event is sent for a change of RDS: clients read the route again. Nothing of this has been checked on a receiver.
+
+## Programs, streams and input modules
+
+A model of what feeds the signal, on a simulated subsystem: no stream is opened, no audio or multiplex is received, no file is read and nothing is played. None of these routes touches the transmitter.
+
+- A **program** is an FM station or a DAB ensemble (`kind` = `fm` or `dab`) with a `primary` and a `backup` stream. Up to 16.
+- A **stream** says where content comes from: `kind`, `address`, `port` and `module_id`. An FM program takes `rtp`, `aes67`, `srt`, `icecast` or `mpx`; a DAB one `edi` or `eti`. Up to 32. No password or key is kept.
+- `POST /api/v1/programs` and `POST /api/v1/streams` replace the whole list (`parameters`: `base_revision` and `programs` or `streams`). Both share one `revision`. A stream that a program names cannot be removed.
+- `source` is what the rules choose now: `primary`, then `backup`, then `emergency`, then `none`. `POST /api/v1/programs/{id}/source` with `parameters.source` (`auto`, `primary`, `backup`, `emergency`) chooses by hand; a chosen stream that is lost ends in the emergency file, not in the other stream. No waiting times are modelled. `warnings` are `NO_EMERGENCY_FILE`, `ON_BACKUP`, `ON_EMERGENCY` and `NOTHING_TO_PLAY`; they raise no alarm.
+- The **emergency file** is registered by its description (`parameters.file`: `name`, `format`, `duration_s`, `size_bytes`, `sha256`, or `null` to forget it). FM takes `wav` or `flac`, DAB one `eti`. The audio itself is not uploaded or checked.
+- The **input modules** are simulated. One that is seen is `new` until an administrator sends the `fingerprint` it shows to `.../authorize`; until then its streams are `blocked`. Another key, type or serial makes it `new` again.
+- `input_modules` of `GET /api/v1/capabilities` lists the authorized ones that are seen.
+- `scheduled_audio_source` repeats the `audio_source` of the programme timetable in force. It changes no program.
+
+Events: `INPUTS_CHANGED` (`revision`) and `PROGRAM_SOURCE_CHANGED` (`program_id`, `source`, `before`). With `SYNWAVE_DATA_DIR` all of it is kept in `inputs.json` and goes into backups.
 
 ## Request to mute
 
