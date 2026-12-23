@@ -66,7 +66,7 @@ test("the information says how the server is, with the disk only when there is a
   assert.equal(info.restart_available, false);
   bench.close();
 
-  const kept = await serve({ SYNWAVE_DATA_DIR: data, SYNWAVE_MQTT_URL: "mqtt://broker.invalid" }, { mqttConnected: () => true });
+  const kept = await serve({ SYNWAVE_DATA_DIR: data, SYNWAVE_MQTT_URL: "mqtts://broker.invalid" }, { mqttConnected: () => true });
   const second = (await kept.call("/api/admin/system", "administrator")).body.data;
   assert.equal(second.data.persisted, true);
   assert.ok(second.data.disk.total_bytes > 0);
@@ -76,7 +76,7 @@ test("the information says how the server is, with the disk only when there is a
 
 test("the diagnostics carry no secret, path, broker address or name of a person", async () => {
   const password = randomUUID();
-  const url = `mqtt://somebody:${password}@broker.invalid`;
+  const url = `mqtts://somebody:${password}@broker.invalid`;
   const bench = await serve({ SYNWAVE_DATA_DIR: data, SYNWAVE_MQTT_URL: url });
   bench.maintenance.log.add("error", `MQTT: cannot reach ${url} with Bearer ${TOKENS.engineer}`);
   bench.prepared("t1");

@@ -5,6 +5,7 @@
 // =============================================================================
 import { readFileSync } from "node:fs";
 import { parseLimits, type Limits } from "./limits.ts";
+import { mqttSecurityFrom, type MqttSecurity } from "./mqttSecurity.ts";
 import { parseTiming, type Timing } from "./reference.ts";
 import type { UpdateConfig } from "./update/manager.ts";
 
@@ -13,6 +14,8 @@ export interface Config {
   port: number;
   /** Empty: no MQTT connection is made. */
   mqttUrl: string;
+  /** User, password and authority for the broker; none by default. */
+  mqttSecurity: MqttSecurity;
   /** Empty: there are no users, so only health and information answer. */
   securityFile: string;
   /** Folder for the state and the users; empty: everything is kept in memory and there are no users with a password. */
@@ -127,6 +130,7 @@ export function loadConfig(env: Env = process.env): Config {
     host,
     port: integer(env, "SYNWAVE_PORT", 8470, 1, 65535),
     mqttUrl: env.SYNWAVE_MQTT_URL ?? "",
+    mqttSecurity: mqttSecurityFrom(env),
     securityFile: env.SYNWAVE_SECURITY_FILE ?? "",
     dataDir: env.SYNWAVE_DATA_DIR ?? "",
     secretKeyFile: env.SYNWAVE_SECRET_KEY_FILE ?? "",

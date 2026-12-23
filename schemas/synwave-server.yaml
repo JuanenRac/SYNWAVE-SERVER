@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: SYNWAVE server API
-  version: "0.0.2"
+  version: "0.0.3"
   description: "Draft contract of SYNWAVE-SERVER. Everything runs on a simulated subsystem and nothing has been verified on SYNWAVE hardware. No route, command or message leads to transmission or arms anything: the server always reports transmit as inhibited, and the independent hardware interlock has the last word. The only routes that touch the RF side are a request to mute (rf/inhibit) and the configuration transaction, which changes parameters and never arms. The routes of /api/v1 live in this file; the WebSocket channel /ws and the MQTT topics are not part of OpenAPI: they are described in AsyncAPI in synwave-server-async.yaml, next to this file."
   license:
     name: GPL-3.0-or-later

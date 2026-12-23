@@ -6,6 +6,7 @@ All notable changes to this project are documented here.
 
 ### Added
 
+- MQTT: user, password and authority of the broker from the configuration (`SYNWAVE_MQTT_USERNAME`, `SYNWAVE_MQTT_PASSWORD`, `SYNWAVE_MQTT_CA_FILE`), with the certificate of an `mqtts://` broker always checked, and the version of the MQTT contract (`contract`, `1.0`) in the status and in the last will. The publisher stays off unless `SYNWAVE_MQTT_URL` is set and still subscribes to nothing. An unencrypted `mqtt://` link to another computer now stops the start unless `SYNWAVE_MQTT_ALLOW_PLAINTEXT=1`. Contracts of SYNWAVE-CORE copied. Tested against a stand-in broker only.
 - RDS settings (`GET /api/v1/rds`, `POST /api/v1/rds/settings` and `/api/v1/rds/traffic`): PI, PS, radio text, PTY, TP/TA, alternative frequencies, clock-time and other stations, fed by the programme in force, with a traffic announcement that ends by itself and the settings text of SYNWAVE-MUX. Nothing is sent to an encoder yet and nothing has been checked on a receiver.
 
 ## [0.0.3] - Users, updates, backups and server maintenance

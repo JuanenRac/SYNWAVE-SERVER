@@ -27,6 +27,6 @@ setInterval(() => system.tick(), config.samplePeriodMs);
 // The scheduled installation and the periodic search; an error there never stops the server.
 setInterval(() => void updates.tick().catch((error: unknown) => console.error("update tick:", (error as Error).message)), 60_000);
 if (config.mqttUrl) {
-  const broker = startMqtt(config.mqttUrl, system);
+  const broker = startMqtt(config.mqttUrl, system, config.mqttSecurity);
   maintenance.mqttConnected = () => broker.connected;
 }
