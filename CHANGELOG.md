@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- Arm, activate and stop from end to end, simulation only: `transmitter/arm-request`, `activate-request` and `stop`, each shown as asked, confirmed by a reading, refused or unconfirmed. Arming is off unless `SYNWAVE_ARM_ENABLED=1` with the simulated supervisor; nothing arms or activates by itself, an unconfirmed order asks a mute, and stop and mute are always available. The contracts of SYNWAVE-CORE are synced.
 - Link with the supervisor of SYNWAVE-CONTROL (`SYNWAVE_BACKEND=supervisor`, `SYNWAVE_SUPERVISOR_SOCKET`; the default stays the simulator): the RF state and the three mute readings come from it, a request to mute is sent to it and confirmed only by a later reading, and a critical alarm sends it too. Without an answer everything about the RF is unknown and `SUPERVISOR_HEARTBEAT_LOST` is raised. No order to arm or to transmit exists. Simulation only.
 - README (eight languages): readings, analyzer and alarm notices under what is here today and the number of automated tests.
 - Check before putting the unit to work (`GET /api/v1/preflight`): what holds, what blocks and what nobody can tell; it cannot arm.

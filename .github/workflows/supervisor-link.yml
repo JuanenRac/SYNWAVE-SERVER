@@ -50,4 +50,4 @@ jobs:
           SYNWAVE_SUPERVISOR_LIMITS: ${{ github.workspace }}/control/tests/transmitter_limits_example.cfg
         run: |
           npm ci
-          npx tsx --test tests/supervisor-link.test.ts
+          npx tsx --test tests/supervisor-link.test.ts tests/arm-activate.test.ts

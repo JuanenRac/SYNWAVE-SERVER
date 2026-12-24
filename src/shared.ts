@@ -53,7 +53,7 @@ export type Refusal = (typeof REFUSALS)[number];
 export const CANONICAL_STATES = ["BOOT_SAFE", "DISCOVERY", "SELF_TEST", "DISARMED_READY", "CONFIG_STAGING", "CONFIG_VALIDATING", "CONFIG_PREPARING", "CONFIG_COMMITTING", "ARM_PENDING", "ARMED_MUTED", "TX_ACTIVE", "FAULT_LATCHED", "RECOVERY_CHECK"] as const;
 export type CanonicalState = (typeof CANONICAL_STATES)[number];
 
-export const ACTIONS = ["read", "acknowledge", "configure", "inhibit", "clear_fault", "audit", "simulate", "programme", "administer"] as const;
+export const ACTIONS = ["read", "acknowledge", "configure", "inhibit", "clear_fault", "audit", "simulate", "programme", "administer", "arm", "transmit"] as const;
 export type Action = (typeof ACTIONS)[number];
 
 export const OUTCOMES = ["ACCEPTED", "REJECTED", "CONFLICT"] as const;
@@ -165,4 +165,6 @@ export const DEFAULT_PERMISSIONS: Record<Action, readonly Role[]> = {
   simulate: ["engineer", "service"],
   programme: ["operator", "engineer"],
   administer: ["administrator"],
+  arm: ["operator"],
+  transmit: ["operator"],
 };

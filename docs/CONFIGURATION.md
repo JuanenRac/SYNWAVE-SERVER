@@ -33,6 +33,7 @@ The server reads the environment; it does not load a file by itself (`.env.examp
 | `SYNWAVE_MUTE_CONFIRM_MS` | 3000 or twice the sample period | Time to confirm a mute before the alarm. A simulator value |
 | `SYNWAVE_BACKEND` | `simulator` | `supervisor`: the RF state and the mute readings are those of the supervisor of SYNWAVE-CONTROL, and a request to mute is sent to it. The other figures stay simulated |
 | `SYNWAVE_SUPERVISOR_SOCKET` | empty | Local socket of the supervisor; needed with `supervisor`. The user of the server needs write access to it |
+| `SYNWAVE_ARM_ENABLED` | `0` | `1` accepts arm and activate, towards the simulated supervisor of SYNWAVE-CONTROL only (needs `SYNWAVE_BACKEND=supervisor`). Nothing is transmitted. Stop and mute work either way |
 | `SYNWAVE_SIMULATOR_CONTROL` | 0 | Lets a permitted user inject faults |
 | `SYNWAVE_HISTORY_INTERVAL_MS` | 10000 | How often a line of the history of the readings is kept |
 | `SYNWAVE_HISTORY_DAYS` | 30 | Days of history kept in the data folder |
