@@ -1,5 +1,5 @@
 {
- "catalog_version": "1.1",
+ "catalog_version": "1.2",
  "status": "draft",
  "limits_note": "Provisional monitoring defaults, not validated on hardware; an installation may replace them. They are not protections: hardware protection is independent.",
  "origins": [
@@ -1053,6 +1053,46 @@
    "stale_after_ms": 3000
   },
   {
+   "id": "supply.load_shed",
+   "group": "supply",
+   "names": {
+    "en": "Loads switched off to save power",
+    "es": "Cargas apagadas para ahorrar potencia",
+    "de": "Zur Leistungseinsparung abgeschaltete Verbraucher",
+    "fr": "Charges coupées pour économiser la puissance",
+    "it": "Carichi spenti per risparmiare potenza",
+    "ja": "電力節約のため停止した負荷",
+    "zh": "为节省功率而关闭的负载",
+    "pt": "Cargas desligadas para poupar potência"
+   },
+   "unit": "enum",
+   "type": "enum",
+   "decimals": 0,
+   "range": {
+    "min": 0,
+    "max": 2
+   },
+   "instance": null,
+   "source": "reported",
+   "values": {
+    "0": "NONE",
+    "1": "USB_SERVICE",
+    "2": "USB_SERVICE_AND_LEDS"
+   },
+   "limits": {
+    "low_alarm": null,
+    "low_warning": null,
+    "high_warning": null,
+    "high_alarm": null
+   },
+   "hysteresis": 0,
+   "raise_delay_ms": 0,
+   "clear_delay_ms": 0,
+   "alarm_severity": "ERROR",
+   "sample_period_ms": 1000,
+   "stale_after_ms": 3000
+  },
+  {
    "id": "thermal.board_temperature",
    "group": "thermal",
    "names": {
@@ -1204,6 +1244,41 @@
     "ja": "基準発振器の温度",
     "zh": "参考振荡器温度",
     "pt": "Temperatura do oscilador de referência"
+   },
+   "unit": "degC",
+   "type": "number",
+   "decimals": 1,
+   "range": {
+    "min": -40,
+    "max": 150
+   },
+   "instance": null,
+   "source": "sensor",
+   "limits": {
+    "low_alarm": null,
+    "low_warning": null,
+    "high_warning": null,
+    "high_alarm": null
+   },
+   "hysteresis": 3,
+   "raise_delay_ms": 5000,
+   "clear_delay_ms": 10000,
+   "alarm_severity": "ERROR",
+   "sample_period_ms": 1000,
+   "stale_after_ms": 3000
+  },
+  {
+   "id": "thermal.heatsink_base_temperature",
+   "group": "thermal",
+   "names": {
+    "en": "Heatsink base temperature",
+    "es": "Temperatura de la base del disipador",
+    "de": "Temperatur an der Kühlkörperbasis",
+    "fr": "Température de la base du dissipateur",
+    "it": "Temperatura della base del dissipatore",
+    "ja": "ヒートシンク基部の温度",
+    "zh": "散热器底座温度",
+    "pt": "Temperatura da base do dissipador"
    },
    "unit": "degC",
    "type": "number",
@@ -1412,6 +1487,44 @@
    "stale_after_ms": 3000
   },
   {
+   "id": "fans.running_hours",
+   "group": "fans",
+   "names": {
+    "en": "Fan running hours",
+    "es": "Horas de marcha del ventilador",
+    "de": "Betriebsstunden des Lüfters",
+    "fr": "Heures de fonctionnement du ventilateur",
+    "it": "Ore di funzionamento della ventola",
+    "ja": "ファンの稼働時間",
+    "zh": "风扇运行小时数",
+    "pt": "Horas de funcionamento da ventoinha"
+   },
+   "unit": "h",
+   "type": "number",
+   "decimals": 0,
+   "range": {
+    "min": 0,
+    "max": 1000000
+   },
+   "instance": {
+    "dimension": "fan",
+    "max": 8
+   },
+   "source": "computed",
+   "limits": {
+    "low_alarm": null,
+    "low_warning": null,
+    "high_warning": null,
+    "high_alarm": null
+   },
+   "hysteresis": 0,
+   "raise_delay_ms": 0,
+   "clear_delay_ms": 0,
+   "alarm_severity": "ERROR",
+   "sample_period_ms": 1000,
+   "stale_after_ms": 3000
+  },
+  {
    "id": "frequency.carrier",
    "group": "frequency",
    "names": {
@@ -1524,6 +1637,41 @@
    "alarm_severity": "ERROR",
    "sample_period_ms": 200,
    "stale_after_ms": 1000
+  },
+  {
+   "id": "frequency.level_ceiling",
+   "group": "frequency",
+   "names": {
+    "en": "Stored output level ceiling",
+    "es": "Tope de nivel de salida guardado",
+    "de": "Gespeicherte Obergrenze des Ausgangspegels",
+    "fr": "Plafond de niveau de sortie enregistré",
+    "it": "Limite di livello di uscita memorizzato",
+    "ja": "保存された出力レベル上限",
+    "zh": "已保存的输出电平上限",
+    "pt": "Limite de nível de saída guardado"
+   },
+   "unit": "dBm",
+   "type": "number",
+   "decimals": 1,
+   "range": {
+    "min": -100,
+    "max": 40
+   },
+   "instance": null,
+   "source": "reported",
+   "limits": {
+    "low_alarm": null,
+    "low_warning": null,
+    "high_warning": null,
+    "high_alarm": null
+   },
+   "hysteresis": 0,
+   "raise_delay_ms": 0,
+   "clear_delay_ms": 0,
+   "alarm_severity": "ERROR",
+   "sample_period_ms": 1000,
+   "stale_after_ms": 3000
   },
   {
    "id": "frequency.reference_source",

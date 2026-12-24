@@ -83,6 +83,8 @@ function figure(state: PlantState, id: string, instance: string): number | null 
     case "supply.input_power": return supplyPower;
     case "supply.total_power": return supplyPower + psuPower / 0.92;
     case "supply.energy": return ((supplyPower + psuPower / 0.92) * state.sequence * state.samplePeriodMs) / 3.6e9;
+    // Nothing sheds loads here: none is switched off.
+    case "supply.load_shed": return 0;
     case "supply.rail_voltage": return RAILS[instance]?.[0] ?? null;
     case "supply.rail_current": return RAILS[instance]?.[1] ?? null;
     case "supply.rail_power": return RAILS[instance] === undefined ? null : RAILS[instance][0] * RAILS[instance][1];
@@ -91,14 +93,19 @@ function figure(state: PlantState, id: string, instance: string): number | null 
     case "thermal.fpga_temperature": return 55 + wobble(state, 0.5, 14);
     case "thermal.dac_temperature": return 38 + wobble(state, 0.3, 15);
     case "thermal.clock_temperature": return 37 + wobble(state, 0.1, 16);
+    case "thermal.heatsink_base_temperature": return (hot ? 76 : 32) + wobble(state, 0.2, 29);
     case "thermal.inlet_temperature": return 24 + wobble(state, 0.2, 17);
     case "thermal.outlet_temperature": return 31 + wobble(state, 0.3, 18);
     case "fans.speed": return running * (2400 + wobble(state, 30, 19));
     case "fans.command": return 45;
     case "fans.current": return running * 0.18;
+    // Made-up hours that fans already had, plus the time of this run while they turn.
+    case "fans.running_hours": return 1200 + (running * state.sequence * state.samplePeriodMs) / 3.6e6;
     case "frequency.carrier": return Number.isFinite(fmFrequency) ? fmFrequency : null;
     case "frequency.carrier_error": return carrier ? wobble(state, 8, 20) : null;
     case "frequency.output_level": return carrier ? Number(values["fm.1.level_db"]) : null;
+    // A made-up stored ceiling; nothing applies it.
+    case "frequency.level_ceiling": return 10;
     case "frequency.reference_source": return referenceLost ? 0 : 1;
     case "frequency.reference_locked": return referenceLost ? 0 : 1;
     case "frequency.reference_error": return referenceLost ? null : wobble(state, 0.4, 21);
