@@ -185,5 +185,6 @@ Off unless both are set. The server passes the list, the orders and the audio of
 
 | Variable | Default | Meaning |
 |---|---|---|
+| `SYNWAVE_STATION_ORDERS_PER_MINUTE` | `60` | station orders one address may send per minute, 1 to 1000 |
 | `SYNWAVE_STATIONS_URL` | empty | `http://127.0.0.1:8480`; only an address of this computer |
 | `SYNWAVE_STATIONS_TOKEN_FILE` | empty | The file with the key of the service |

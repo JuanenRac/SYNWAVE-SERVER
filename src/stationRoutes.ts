@@ -7,6 +7,7 @@
 // routes of the machine: every role that reads may look and listen, the role
 // that may configure or administer changes them, and every order is audited.
 import express, { type Request, type Response, type Router } from "express";
+import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 import type { Api } from "./api.ts";
 import { ApiError } from "./errors.ts";
 import { isObject } from "./schema.ts";
@@ -21,6 +22,12 @@ export function stationRoutes(api: Api): Router {
   const small = express.json({ limit: "16kb" });
   const picture = express.raw({ type: () => true, limit: LOGO_MAX });
   const config = () => api.system.config.stations;
+  // Orders are counted by address; reading and listening are not, a page asks for levels all the time.
+  const orders = rateLimit({
+    windowMs: 60_000, limit: api.system.config.stationOrdersPerMinute, standardHeaders: false, legacyHeaders: false,
+    keyGenerator: (request) => ipKeyGenerator(api.clientAddress(request)),
+    handler: (_request, response) => refused(response, new ApiError("RATE_LIMITED")),
+  });
 
   const refused = (response: Response, thrown: unknown) => {
     const answer = api.refusal(thrown);
@@ -98,7 +105,7 @@ export function stationRoutes(api: Api): Router {
     path: string, action: string, body: typeof small,
     run: (request: Request) => Promise<unknown>,
   ) => {
-    router.post(path, async (request: Request, response: Response) => {
+    router.post(path, orders, async (request: Request, response: Response) => {
       let identity: Identity;
       try {
         identity = api.authenticate(api.clientAddress(request), request.headers.authorization);
