@@ -317,6 +317,13 @@ export class Api {
         run: (command, { identity }) => system.rollbackSettings(identity, this.security.permissions, command.parameters?.base_generation,
           command.parameters?.confirm),
       },
+      { method: "GET", path: "/api/v1/transmitter/level-ceiling", permission: "read", run: () => system.levelCeilingView() },
+      {
+        // Lowering needs only "inhibit"; raising is checked inside against "level_ceiling".
+        method: "POST", path: "/api/v1/transmitter/level-ceiling", permission: "inhibit", action: "ceiling.set", target: () => "transmitter",
+        run: (command, { identity }) => system.setLevelCeiling(identity, this.security.permissions, command.parameters?.level_dbm,
+          command.parameters?.confirm),
+      },
       { method: "GET", path: "/api/v1/preflight", permission: "read", run: () => preflight(system, this.backups) },
       { method: "GET", path: "/api/v1/reports/monthly", permission: "read", run: ({ query }) => monthlyReport(system, query.get("month")) },
       { method: "GET", path: "/api/v1/preferences", permission: "read", run: ({ identity }) => system.preferences.view(identity.actor) },

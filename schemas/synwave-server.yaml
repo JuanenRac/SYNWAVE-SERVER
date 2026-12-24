@@ -164,6 +164,68 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalFault"
+  /api/v1/transmitter/level-ceiling:
+    get:
+      operationId: getLevelCeiling
+      tags: [read]
+      summary: "The stored ceiling of the output level"
+      description: "level_dbm is null when no ceiling was ever set. Simulation: nothing measures or applies a level on real hardware."
+      x-synwave-permission: read
+      responses:
+        "200":
+          description: "The ceiling."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/LevelCeiling"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+    post:
+      operationId: setLevelCeiling
+      tags: [commands]
+      summary: "Lower or raise the ceiling of the output level"
+      description: "Only with the RF read as off and disarmed (else INVALID_STATE with details.reason rf_not_off, or BUSY when it cannot be read). Lowering an existing ceiling needs no more than the permission of the route. Raising it, or setting the first one, also needs the permission level_ceiling (else PERMISSION_DENIED) and parameters.confirm true (else INVALID_STATE with details.reason confirmation_required). It never arms, starts or unmutes anything. The value is kept across restarts, a backup does not change it, and accepted and refused orders are written to the audit."
+      x-synwave-permission: inhibit
+      x-synwave-action: ceiling.set
+      x-synwave-target: transmitter
+      x-synwave-parameters:
+        $ref: "#/components/schemas/SetLevelCeilingParameters"
+      requestBody:
+        $ref: "#/components/requestBodies/Command"
+      responses:
+        "200":
+          description: "Stored; the resource is the ceiling."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LevelCeilingAnswer"
+        "400":
+          $ref: "#/components/responses/InvalidSchema"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+        "503":
+          $ref: "#/components/responses/Busy"
   /api/v1/telemetry:
     get:
       operationId: getTelemetry
@@ -2638,7 +2700,7 @@ components:
     Action:
       type: string
       description: "What a role may be allowed. Each list is explicit and no role inherits from another."
-      enum: [read, acknowledge, configure, inhibit, clear_fault, audit, simulate, programme, administer, arm, transmit]
+      enum: [read, acknowledge, configure, inhibit, clear_fault, audit, simulate, programme, administer, arm, transmit, level_ceiling]
     Health:
       type: string
       enum: [UNKNOWN, STARTING, ONLINE, DEGRADED, WARNING, ERROR, CRITICAL, MAINTENANCE, OFFLINE]
@@ -2742,6 +2804,35 @@ components:
         confirm:
           type: boolean
           description: "true: the person confirmed it."
+    LevelCeiling:
+      type: object
+      required: [level_dbm, set_by, set_at, simulated]
+      properties:
+        level_dbm:
+          type: [number, "null"]
+          minimum: -100
+          maximum: 40
+          description: "null: no ceiling was set."
+        set_by:
+          type: [string, "null"]
+        set_at:
+          type: [string, "null"]
+          format: date-time
+        simulated:
+          const: true
+    SetLevelCeilingParameters:
+      type: object
+      description: "The parameters of ceiling.set."
+      required: [level_dbm]
+      properties:
+        level_dbm:
+          type: number
+          minimum: -100
+          maximum: 40
+          description: "Rounded to one decimal."
+        confirm:
+          type: boolean
+          description: "Needed to raise the ceiling or to set the first one."
     SimulatorFaultParameters:
       type: object
       description: "The parameters of sim.fault."
@@ -3816,6 +3907,19 @@ components:
                   properties:
                     resource:
                       $ref: "#/components/schemas/TransmitterView"
+    LevelCeilingAnswer:
+      description: "The answer to ceiling.set."
+      allOf:
+        - $ref: "#/components/schemas/Envelope"
+        - type: object
+          properties:
+            data:
+              allOf:
+                - $ref: "#/components/schemas/CommandOutcome"
+                - type: object
+                  properties:
+                    resource:
+                      $ref: "#/components/schemas/LevelCeiling"
     SimulatorAnswer:
       description: "The answer to a simulator fault command."
       allOf:

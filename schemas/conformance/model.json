@@ -175,7 +175,8 @@
       "programme",
       "administer",
       "arm",
-      "transmit"
+      "transmit",
+      "level_ceiling"
     ]
   },
   "transitions": {
@@ -666,6 +667,9 @@
     ],
     "transmit": [
       "operator"
+    ],
+    "level_ceiling": [
+      "administrator"
     ]
   }
 }

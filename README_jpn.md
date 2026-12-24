@@ -45,7 +45,7 @@ GPL-3.0-or-later - see LICENSE
 | 技術構成 | Node.js 22.13+, TypeScript |
 | 対象 | 演算モジュール上の Linux |
 | ライセンス | GPL-3.0-or-later |
-| テスト | 369 (`node --test`) |
+| テスト | 374 (`node --test`) |
 
 ## 📡 これは何か
 
