@@ -1,0 +1,221 @@
+// =============================================================================
+// SYNWAVE - src/dabChain.ts
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
+// The statistics file of the DAB chain service of SYNWAVE-MUX (synwave_chain.py),
+// read from this computer. Off until a file is named; the server only reads it.
+// Old, missing or not understood is unknown: no figure is kept to stand in for it.
+import { closeSync, constants, fstatSync, openSync, readSync } from "node:fs";
+import { isObject } from "./schema.ts";
+import type { Clock } from "./simulator.ts";
+
+export interface DabChainConfig {
+  /** Empty: there is no file and nothing is read. */
+  file: string;
+  /** Statistics older than this are not shown. */
+  staleMs: number;
+}
+
+/** A larger file is not read: the service writes a few kilobytes. */
+export const CHAIN_FILE_MAX = 256 * 1024;
+/** How far ahead of the clock of the server the time of the file may be. */
+const AHEAD_MS = 2000;
+const SUBCHANNEL_MAX = 63;
+const PROCESS_MAX = 65;
+const STATES = ["starting", "running", "degraded", "stopped"] as const;
+const PROCESS_STATES = ["running", "waiting"] as const;
+const SOURCES = ["silence", "external", "file", "none"] as const;
+const INPUT_STATES = ["ok", "silence", "stale", "buffering", "silent"] as const;
+
+export type ChainLink = "ok" | "stale" | "unreadable" | "invalid";
+
+export interface ChainProcess {
+  name: string;
+  state: (typeof PROCESS_STATES)[number];
+  restarts: number;
+  stalls: number;
+  last_exit: number | null;
+  uptime_s: number | null;
+}
+
+export interface ChainSubchannel {
+  id: number;
+  source: (typeof SOURCES)[number] | null;
+  bitrate_kbps: number | null;
+  input_state: (typeof INPUT_STATES)[number] | null;
+  underruns: number | null;
+  encoder_frames: number | null;
+}
+
+export interface DabChain {
+  link: ChainLink;
+  /** The service is software on a computer: a file that says anything else is not accepted. */
+  origin: "SIMULATED";
+  age_ms: number | null;
+  timestamp_utc: string | null;
+  state: (typeof STATES)[number] | null;
+  uptime_s: number | null;
+  ensemble: { eid: string | null; label: string | null; short_label: string | null } | null;
+  frames: number | null;
+  alarms: number | null;
+  restarts: number | null;
+  stalls: number | null;
+  processes: ChainProcess[];
+  subchannels: ChainSubchannel[];
+}
+
+type Env = Record<string, string | undefined>;
+type Document = Record<string, unknown>;
+
+export function dabChainConfigFrom(env: Env): DabChainConfig {
+  const raw = env.SYNWAVE_DAB_CHAIN_STALE_MS ?? "";
+  const staleMs = raw === "" ? 5000 : /^[0-9]{1,6}$/.test(raw) ? Number(raw) : NaN;
+  if (!(staleMs >= 1000 && staleMs <= 180_000)) {
+    throw new Error("SYNWAVE_DAB_CHAIN_STALE_MS must be a whole number from 1000 to 180000");
+  }
+  return { file: env.SYNWAVE_DAB_CHAIN_FILE ?? "", staleMs };
+}
+
+const unknown = (link: ChainLink, age_ms: number | null = null, timestamp_utc: string | null = null): DabChain => ({
+  link, origin: "SIMULATED", age_ms, timestamp_utc, state: null, uptime_s: null, ensemble: null,
+  frames: null, alarms: null, restarts: null, stalls: null, processes: [], subchannels: [],
+});
+
+/** The text of a regular file of at most CHAIN_FILE_MAX bytes; null when it is larger. Throws when it cannot be read. */
+function readBounded(path: string): string | null {
+  // Without blocking, so that a pipe named by mistake does not stop the server.
+  const handle = openSync(path, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0));
+  try {
+    if (!fstatSync(handle).isFile()) throw new Error("not a file");
+    const buffer = Buffer.alloc(CHAIN_FILE_MAX + 1);
+    let length = 0;
+    while (length < buffer.length) {
+      const got = readSync(handle, buffer, length, buffer.length - length, length);
+      if (got === 0) break;
+      length += got;
+    }
+    return length > CHAIN_FILE_MAX ? null : buffer.toString("utf8", 0, length);
+  } finally {
+    closeSync(handle);
+  }
+}
+
+class Invalid extends Error {}
+
+const object = (value: unknown): Document => {
+  if (!isObject(value)) throw new Invalid();
+  return value;
+};
+const list = (value: unknown, max: number): Document[] => {
+  if (!Array.isArray(value) || value.length > max) throw new Invalid();
+  return value.map(object);
+};
+const count = (value: unknown): number => {
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) throw new Invalid();
+  return value;
+};
+/** A figure that may not be there; one of another kind spoils the file. */
+const optional = <T>(value: unknown, read: (given: unknown) => T): T | null => (value === null || value === undefined ? null : read(value));
+const seconds = (value: unknown): number => {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) throw new Invalid();
+  return value;
+};
+const oneOf = <T extends string>(allowed: readonly T[], value: unknown): T => {
+  if (!allowed.includes(value as T)) throw new Invalid();
+  return value as T;
+};
+const text = (value: unknown, max: number): string => {
+  // eslint-disable-next-line no-control-regex
+  if (typeof value !== "string" || value.length > max || /[\u0000-\u001f\u007f]/.test(value)) throw new Invalid();
+  return value;
+};
+const ident = (value: unknown): number => {
+  const id = count(value);
+  if (id > SUBCHANNEL_MAX) throw new Invalid();
+  return id;
+};
+
+function figures(document: Document): Pick<DabChain, "state" | "uptime_s" | "ensemble" | "frames" | "alarms" | "restarts" | "stalls" | "processes" | "subchannels"> {
+  const processes = list(document.processes, PROCESS_MAX).map((item): ChainProcess => ({
+    name: text(item.name, 32),
+    state: oneOf(PROCESS_STATES, item.state),
+    restarts: count(item.restarts),
+    stalls: count(item.stalls),
+    last_exit: optional(item.last_exit, (code) => {
+      if (!Number.isSafeInteger(code)) throw new Invalid();
+      return code as number;
+    }),
+    uptime_s: optional(item.uptime_s, seconds),
+  }));
+
+  const subchannels = new Map<number, ChainSubchannel>();
+  const subchannel = (id: number): ChainSubchannel => {
+    let found = subchannels.get(id);
+    if (found === undefined) {
+      found = { id, source: null, bitrate_kbps: null, input_state: null, underruns: null, encoder_frames: null };
+      subchannels.set(id, found);
+    }
+    return found;
+  };
+  for (const item of list(document.sources, SUBCHANNEL_MAX + 1)) {
+    const found = subchannel(ident(item.subchannel));
+    found.source = oneOf(SOURCES, item.source);
+    found.bitrate_kbps = optional(item.bitrate_kbps, count);
+  }
+  // null: the multiplexer has not written its state, or is not running.
+  const mux = optional(document.mux, object);
+  for (const item of mux === null ? [] : list(mux.inputs, SUBCHANNEL_MAX + 1)) {
+    const found = subchannel(ident(item.subchannel));
+    found.input_state = oneOf(INPUT_STATES, item.state);
+    found.underruns = count(item.underruns);
+  }
+  for (const item of list(document.encoders, SUBCHANNEL_MAX + 1)) {
+    const found = subchannel(ident(item.subchannel));
+    const status = optional(item.status, object);
+    found.encoder_frames = status === null ? null : count(status.frames);
+  }
+
+  // Not written by an older service.
+  const ensemble = optional(document.ensemble, object);
+  const label = (value: unknown) => optional(value, (given) => text(given, 64));
+  return {
+    state: oneOf(STATES, document.state),
+    uptime_s: seconds(document.uptime_s),
+    ensemble: ensemble === null ? null : { eid: label(ensemble.eid), label: label(ensemble.label), short_label: label(ensemble.short_label) },
+    frames: mux === null ? null : count(mux.frames),
+    alarms: mux === null ? null : count(mux.alarms),
+    restarts: processes.reduce((total, item) => total + item.restarts, 0),
+    stalls: processes.reduce((total, item) => total + item.stalls, 0),
+    processes,
+    subchannels: [...subchannels.values()].sort((a, b) => a.id - b.id),
+  };
+}
+
+/** Reads the file anew at every call, so what is shown is what the file says now. */
+export function readDabChain(config: DabChainConfig, clock: Clock): DabChain {
+  let raw: string | null;
+  try {
+    raw = readBounded(config.file);
+  } catch {
+    return unknown("unreadable");
+  }
+  if (raw === null) return unknown("invalid");
+  try {
+    const document = object(JSON.parse(raw));
+    if (document.service !== "synwave-chain" || document.origin !== "SIMULATED") return unknown("invalid");
+    if (typeof document.schema_version !== "string" || !/^1\.[0-9]{1,4}$/.test(document.schema_version)) return unknown("invalid");
+    const written = text(document.timestamp, 40);
+    const at = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|\+00:00)$/.test(written) ? Date.parse(written) : NaN;
+    if (Number.isNaN(at)) return unknown("invalid");
+    const age = clock.wall().getTime() - at;
+    // A time well ahead of this clock says nothing about how old the file is.
+    if (age < -AHEAD_MS) return unknown("invalid");
+    const age_ms = Math.max(0, Math.round(age));
+    const timestamp_utc = new Date(at).toISOString();
+    if (age_ms > config.staleMs) return unknown("stale", age_ms, timestamp_utc);
+    return { link: "ok", origin: "SIMULATED", age_ms, timestamp_utc, ...figures(document) };
+  } catch {
+    return unknown("invalid");
+  }
+}
