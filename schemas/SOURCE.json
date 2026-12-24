@@ -42,7 +42,7 @@
     "telemetry.schema.json": "6d20165bd07bc9a7bf50297f56f8bf1daa311b407069757a8b7cab67861f8c04"
   },
   "openapi": {
-    "synwave-server.yaml": "3c078b1cdbade09854d18c527a592931813c49c77f22e437d13d9729e7fcfe2a",
+    "synwave-server.yaml": "0d3db1d24bff45827ee90a40dbf5da08336e744ab3dc30b845731979817fad4a",
     "synwave-server-async.yaml": "e75093ea8f0c47471f7393b2ed9d49e7689cef441c87ebef8be7afb5434b7044"
   },
   "generated": {

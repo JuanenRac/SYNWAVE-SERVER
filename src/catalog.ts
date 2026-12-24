@@ -45,6 +45,8 @@ export interface FaultSpec {
   code: string;
   severity: string;
   latched: boolean;
+  /** Name in each of the eight languages. */
+  names?: Record<string, string>;
 }
 
 export const FAULT_SPECS = new Map((faults.faults as unknown as FaultSpec[]).map((fault) => [fault.code, fault]));

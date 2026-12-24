@@ -13,6 +13,8 @@ import { exportTrail, verifyChain } from "./auditChain.ts";
 import { quantityCatalog, settingsCatalog } from "./catalog.ts";
 import { API_ERRORS, ApiError, type ApiErrorCode } from "./errors.ts";
 import { POINTS_MAX, rangeOf } from "./history.ts";
+import { CHANNEL_IDS, type ChannelId } from "./noticeConfig.ts";
+import { noticesOff } from "./notices.ts";
 import { PREVIEW_DAYS_MAX } from "./programme/service.ts";
 import { ACTIONS, authorise, identify, type Action, type Identity, type Security } from "./security.ts";
 import { checkSchema, isObject } from "./schema.ts";
@@ -417,6 +419,20 @@ export class Api {
         method: "POST", path: "/api/v1/maintenance/clear-fault", permission: "clear_fault", action: "fault.clear",
         target: (_params, parameters) => (typeof parameters.alarm_id === "string" ? parameters.alarm_id : undefined),
         run: (command) => system.clearFault(command.target),
+      },
+      {
+        method: "GET", path: "/api/v1/notifications", permission: "read",
+        run: () => system.noticeHub?.view() ?? noticesOff(system.config.notices),
+      },
+      {
+        method: "POST", path: "/api/v1/notifications/test", permission: "administer", action: "notifications.test",
+        target: (_params, parameters) => (typeof parameters.channel === "string" ? parameters.channel : undefined),
+        run: (command) => {
+          const channel = command.target as ChannelId;
+          if (!CHANNEL_IDS.includes(channel)) throw new ApiError("INVALID_SCHEMA", `channel must be one of ${CHANNEL_IDS.join(", ")}.`);
+          if (!system.noticeHub?.test(channel)) throw new ApiError("INVALID_STATE", "That channel is off.");
+          return { channel, queued: true };
+        },
       },
       {
         method: "POST", path: "/api/v1/rf/inhibit", permission: "inhibit", action: "rf.inhibit",

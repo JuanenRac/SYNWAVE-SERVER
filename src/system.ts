@@ -26,6 +26,7 @@ import { holdoverRemaining } from "./reference.ts";
 import { factoryValues, settingsCatalog } from "./catalog.ts";
 import { CHANGES_MAX, checkChanges, specOf, writtenSettings, type SettingError } from "./settings.ts";
 import type { Permissions } from "./security.ts";
+import type { Notices } from "./notices.ts";
 import { alarmOf, LEVELS, LimitMonitor, withOverrides, type Level } from "./watch.ts";
 import { ProgrammeService } from "./programme/service.ts";
 import { RdsService } from "./rds.ts";
@@ -189,6 +190,8 @@ export class System {
   private saving = false;
   saveFailed = false;
   noticesFailing = false;
+  /** The channels that tell of alarms, when one is configured. */
+  noticeHub: Notices | null = null;
   /** Since when a cause differs from its alarm, while the delay of the alarm runs. */
   private readonly changing = new Map<string, number>();
   private readonly monitors = new Map<string, LimitMonitor>();

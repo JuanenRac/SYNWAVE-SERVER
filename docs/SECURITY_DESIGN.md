@@ -5,6 +5,7 @@ To report a vulnerability see [SECURITY.md](../SECURITY.md). Nothing here has ha
 - **Deny by default.** No built-in user or password. Without a security file only health and information answer.
 - **Roles.** Each action has its own list of roles; none inherits from another ([API.md](API.md)). The server checks every request, whatever a client shows.
 - **Secrets.** Tokens are kept as SHA-256 digests, passwords as salted scrypt hashes, one-time code secrets encrypted, recovery codes as digests. Backups are encrypted with a passphrase and leave out the security file, the key file and sessions.
+- **Notices.** The webhook, syslog, e-mail and Telegram channels are off until configured on the unit, never by the API. Their secrets come from the environment or a file and are never logged or answered; outside this computer each channel is encrypted. They only send.
 - **Guessing.** Failed tokens, passwords and one-time codes are limited per minute, and failed sign-ins also per address over all names.
 - **Sessions.** An account has a limit of its own, so signing in over and over ends its sessions and not those of others. An open `/ws` channel ends with its session. A user sees and closes their own sessions, and an administrator can end those of another user.
 - **Answers.** Every answer carries headers against sniffing, framing, referrers and caching. Nothing but health and information is readable without a token, so the `Host` of a request is not checked.
