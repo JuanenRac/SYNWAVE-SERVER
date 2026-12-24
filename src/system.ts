@@ -150,6 +150,15 @@ interface MuteRequest {
   mismatch: boolean;
 }
 
+/** A warning that is there while the supervisor names it; a reading that is missing closes nothing. */
+function supervisorNotice(code: string) {
+  return {
+    severity: "WARNING" as const, latched: false,
+    holds: (s: System) => s.supervisor !== null && (s.supervisor.service().alarms?.includes(code) ?? s.activeAlarm(code) !== undefined),
+    describe: () => ({ source: "supervisor", activation_condition: "named by the supervisor" }),
+  };
+}
+
 /** Why the alarm of each code is still there; an alarm is closed only when this turns false. */
 const CONDITIONS: Record<string, {
   severity: Severity; latched: boolean; holds: (system: System) => boolean;
@@ -174,6 +183,9 @@ const CONDITIONS: Record<string, {
   SIM_CRITICAL_FAULT: { severity: "CRITICAL", latched: true, holds: (s) => s.simulator.faults.has("critical_fault") },
   // The supervisor does not answer: nothing about the RF can be read.
   SUPERVISOR_HEARTBEAT_LOST: { severity: "CRITICAL", latched: false, holds: (s) => s.supervisor?.lost() === true },
+  // Notices of the supervisor about its loads and fans; they change nothing. Without an answer they stay as they were.
+  PWR_LOAD_SHED: supervisorNotice("PWR_LOAD_SHED"),
+  FAN_CHANGE_DUE: supervisorNotice("FAN_CHANGE_DUE"),
   // A mute was asked for and no reading says that it happened.
   RF_MUTE_UNCONFIRMED: {
     severity: "CRITICAL", latched: true, holds: (s) => s.muteRequest?.status === "UNCONFIRMED" && !s.muteRequest.mismatch,
@@ -274,6 +286,10 @@ export class System {
     this.analyzer = new AnalyzerLink(config.analyzer, clock);
     this.simulator.carrierAllowed = () => this.muteRequest === null;
     for (const fault of faults) this.simulator.faults.add(fault);
+    if (this.supervisor !== null) {
+      const link = this.supervisor;
+      this.simulator.overlay = (readings) => link.overlay(readings);
+    }
     this.file = config.dataDir === "" ? null : new JsonFile(config.dataDir, "state.json");
     const loaded = this.load();
     const restored = this.openTrail() && loaded;

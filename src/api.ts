@@ -264,7 +264,10 @@ export class Api {
         run: () => system.capabilities(),
       },
       { method: "GET", path: "/api/v1/transmitter", permission: "read", run: () => system.transmitterView() },
-      { method: "GET", path: "/api/v1/telemetry", permission: "read", run: () => ({ readings: system.simulator.telemetry() }) },
+      {
+        method: "GET", path: "/api/v1/telemetry", permission: "read",
+        run: () => ({ readings: system.simulator.telemetry(), ...(system.supervisor === null ? {} : { supervisor: system.supervisor.serviceView() }) }),
+      },
       { method: "GET", path: "/api/v1/telemetry/fm", permission: "read", run: () => ({ channels: system.simulator.fm() }) },
       {
         method: "GET", path: "/api/v1/telemetry/dab", permission: "read",

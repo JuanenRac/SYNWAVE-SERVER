@@ -30,6 +30,7 @@ class Stand {
   onAir = true;
   obeys = true;
   fault = "";
+  service: Record<string, unknown> = {};
   private server: Server | null = null;
 
   async listen(path: string) {
@@ -49,6 +50,7 @@ class Stand {
     return `${JSON.stringify({
       v: 1, status: "completed", state: this.fault !== "" ? "FAULT_LATCHED" : this.onAir ? "TX_ACTIVE" : "DISARMED_READY",
       rf_requested: this.onAir, fault: this.fault, command_mute: !this.onAir, rf_permit: this.onAir, rf_silent: !this.onAir, simulated: true,
+      ...this.service,
     })}\n`;
   }
 
@@ -206,4 +208,60 @@ test("end to end with the simulated supervisor of SYNWAVE-CONTROL", { skip: sim 
     child.kill();
     removeFolder(dir);
   }
+});
+
+const readingsOf = (bench: Bench, metric: string) =>
+  (data(bench.get("/api/v1/telemetry")).readings as Record<string, unknown>[]).filter((item) => item.metric_id === metric);
+const shed = (bench: Bench) => readingsOf(bench, "supply.load_shed")[0]!;
+const hours = (bench: Bench) => readingsOf(bench, "fans.running_hours").map((item) => [item.instance, item.value, item.quality]);
+
+test("the loads and fan hours of the supervisor are its readings and notices, and unknown is never zero", async () => {
+  const { dir, path } = socketPath();
+  const stand = new Stand();
+  await stand.listen(path);
+  const bench = connect(path);
+  try {
+    // A supervisor that says none of it: unknown, not the pretend figures.
+    await step(bench);
+    assert.deepEqual([shed(bench).value, shed(bench).quality], [null, "UNAVAILABLE"]);
+    assert.deepEqual(hours(bench), [["1", null, "UNAVAILABLE"], ["2", null, "UNAVAILABLE"]]);
+
+    stand.service = {
+      load_shed: "USB_SERVICE", service_usb: false, front_leds: true, fan_hours: [12, null, 0, 3], fan_test: "passed",
+      fans_saved: false, alarms: "PWR_LOAD_SHED FAN_CHANGE_DUE",
+    };
+    await step(bench);
+    await step(bench);
+    assert.deepEqual([shed(bench).value, shed(bench).quality, shed(bench).origin, shed(bench).source_id], [1, "VALID", "SIMULATED", "supervisor"]);
+    assert.deepEqual(hours(bench), [["1", 12, "VALID"], ["2", null, "UNAVAILABLE"], ["3", 0, "VALID"], ["4", 3, "VALID"]]);
+    assert.deepEqual(data(bench.get("/api/v1/telemetry")).supervisor, {
+      origin: "SIMULATED", service_usb: false, front_leds: true, fan_test: "passed", fans_saved: false,
+      alarms: ["PWR_LOAD_SHED", "FAN_CHANGE_DUE"],
+    });
+    for (const code of ["PWR_LOAD_SHED", "FAN_CHANGE_DUE"]) assert.equal(bench.system.activeAlarm(code)?.severity, "WARNING");
+
+    // Without the link nothing is known and nothing is closed.
+    await stand.close();
+    for (let i = 0; i < 6; i += 1) await step(bench);
+    assert.deepEqual([shed(bench).value, shed(bench).quality], [null, "UNAVAILABLE"]);
+    assert.deepEqual(hours(bench).map(([, value]) => value), [null, null, null, null]);
+    assert.equal((data(bench.get("/api/v1/telemetry")).supervisor as Record<string, unknown>).service_usb, null);
+    assert.ok(bench.system.activeAlarm("PWR_LOAD_SHED"));
+
+    stand.service = { load_shed: "NONE", fan_hours: [13, 1, 1, 4], alarms: "" };
+    await stand.listen(path);
+    await step(bench);
+    await step(bench);
+    assert.equal(shed(bench).value, 0);
+    assert.equal(bench.system.activeAlarm("PWR_LOAD_SHED"), undefined);
+    assert.equal(bench.system.activeAlarm("FAN_CHANGE_DUE"), undefined);
+  } finally {
+    await bench.system.supervisor!.settled();
+    await stand.close();
+    removeFolder(dir);
+  }
+});
+
+test("without the supervisor the telemetry has no member of it", () => {
+  assert.equal(data(build().get("/api/v1/telemetry")).supervisor, undefined);
 });

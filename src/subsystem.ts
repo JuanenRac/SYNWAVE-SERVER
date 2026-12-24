@@ -9,8 +9,11 @@
 // order repeated. "arm" and "activate" go to the supervisor of SYNWAVE-CONTROL
 // only when the server has them switched on: each is sent once, for one request of
 // a person, and never again. Without a fresh answer every reading is unknown.
+// The loads it switched off and the hours of its fans are given as readings in place
+// of the pretend ones, and its notices raise the alarms of the same codes.
 import { createConnection } from "node:net";
 import { CANONICAL_STATES, muteConfirmation, TX_CONDITIONS, type CanonicalState, type TxCondition } from "./contract.ts";
+import type { Reading } from "./plant.ts";
 import type { Clock } from "./simulator.ts";
 
 export interface MuteReadings {
@@ -39,6 +42,43 @@ export interface SupervisorState extends MuteReadings {
   blockers: TxCondition[] | null;
   /** true only when it says that it is a simulation. */
   simulated: boolean;
+  service: SupervisorService;
+}
+
+/** The service loads and fans as the supervisor says them; null for what it does not say. */
+export interface SupervisorService {
+  /** 0 none, 1 the service USB, 2 the USB and the front LEDs. */
+  load_shed: number | null;
+  service_usb: boolean | null;
+  front_leds: boolean | null;
+  /** Whole hours of each fan; null for one that cannot be read, and for the list when it is not said. */
+  fan_hours: (number | null)[] | null;
+  fan_test: string | null;
+  fans_saved: boolean | null;
+  alarms: string[] | null;
+}
+
+/** By their position, the value of the quantity supply.load_shed. */
+const SHED_LEVELS = ["NONE", "USB_SERVICE", "USB_SERVICE_AND_LEDS"];
+const FAN_TESTS = ["never_run", "running", "passed", "failed", "skipped"];
+const FANS_MAX = 16;
+const UNKNOWN_SERVICE: SupervisorService = {
+  load_shed: null, service_usb: null, front_leds: null, fan_hours: null, fan_test: null, fans_saved: null, alarms: null,
+};
+
+function serviceOf(value: Record<string, unknown>): SupervisorService {
+  const flag = (item: unknown) => (typeof item === "boolean" ? item : null);
+  const level = SHED_LEVELS.indexOf(value.load_shed as string);
+  const hours = (item: unknown) => (typeof item === "number" && Number.isInteger(item) && item >= 0 && item <= 1_000_000 ? item : null);
+  return {
+    load_shed: level < 0 ? null : level,
+    service_usb: flag(value.service_usb),
+    front_leds: flag(value.front_leds),
+    fan_hours: Array.isArray(value.fan_hours) && value.fan_hours.length <= FANS_MAX ? value.fan_hours.map(hours) : null,
+    fan_test: FAN_TESTS.find((item) => item === value.fan_test) ?? null,
+    fans_saved: flag(value.fans_saved),
+    alarms: typeof value.alarms === "string" ? value.alarms.split(" ").filter(Boolean) : null,
+  };
 }
 
 /** What the supervisor answered to an order towards the air; null: no whole answer in time. */
@@ -79,6 +119,7 @@ export function parseState(line: string): SupervisorState | null {
     command_mute: reading(value.command_mute), rf_permit: reading(value.rf_permit), rf_silent: reading(value.rf_silent),
     blockers: typeof value.blockers === "string" ? TX_CONDITIONS.filter((item) => (value.blockers as string).split(" ").includes(item)) : null,
     simulated: value.simulated === true,
+    service: serviceOf(value),
   };
 }
 
@@ -120,6 +161,8 @@ export class SupervisorLink implements Subsystem {
   private asking: Promise<void> | null = null;
   private muting: Promise<void> | null = null;
   private readonly ordering = new Set<Promise<void>>();
+  /** The most fans it has spoken of, so that an unknown one does not disappear. */
+  private fans = 0;
 
   constructor(path: string, clock: Clock, freshnessMs: number) {
     this.path = path;
@@ -162,6 +205,43 @@ export class SupervisorLink implements Subsystem {
   /** True only with a fresh reading of a supervisor that says it is simulated. */
   simulated(): boolean {
     return this.current()?.simulated === true;
+  }
+
+  /** What it says of its loads and fans; every figure null without a fresh reading. */
+  service(): SupervisorService {
+    return this.current()?.service ?? UNKNOWN_SERVICE;
+  }
+
+  /** For the answer of the telemetry: the figures that are not readings of the catalog. */
+  serviceView() {
+    const { service_usb, front_leds, fan_test, fans_saved, alarms } = this.service();
+    const origin = this.current()?.simulated === true ? "SIMULATED" as const : null;
+    return { origin, service_usb, front_leds, fan_test, fans_saved, alarms };
+  }
+
+  /**
+   * The readings with those of the loads switched off and of the fan hours taken from the supervisor. One it does not
+   * say, or says too long ago, carries no value.
+   */
+  overlay(readings: Reading[]): Reading[] {
+    const now = this.current();
+    const age = now === null || this.heldAt === null ? null : Math.max(0, Math.round(this.clock.mono() - this.heldAt));
+    const service = this.service();
+    const reading = (metric_id: string, unit: string, value: number | null, instance?: string): Reading => ({
+      schema_version: "0.2", metric_id, source_id: "supervisor", ...(now === null || now.simulated ? { origin: "SIMULATED" } : {}),
+      ...(instance === undefined ? {} : { instance }), value, unit, quality: value === null ? "UNAVAILABLE" : "VALID",
+      sample_period_ms: readings[0]?.sample_period_ms,
+      ...(age === null ? {} : { age_ms: age, sequence: this.held, timestamp: new Date(this.clock.wall().getTime() - age).toISOString() }),
+    });
+    this.fans = Math.max(this.fans, service.fan_hours?.length ?? 0);
+    const pretend = readings.filter((item) => item.metric_id === "fans.running_hours");
+    const fans = this.fans > 0 ? this.fans : pretend.length;
+    return readings.flatMap((item) => {
+      if (item.metric_id === "supply.load_shed") return [reading(item.metric_id, "enum", service.load_shed)];
+      if (item.metric_id !== "fans.running_hours") return [item];
+      if (item !== pretend[0]) return [];
+      return Array.from({ length: fans }, (_none, index) => reading(item.metric_id, "h", service.fan_hours?.[index] ?? null, String(index + 1)));
+    });
   }
 
   /**

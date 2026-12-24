@@ -44,6 +44,8 @@ export class Simulator {
   private readonly carrier: boolean;
   /** Off while a request to mute is in force, so that the figures agree with the answer. */
   carrierAllowed: () => boolean = () => true;
+  /** What another source says in place of some pretend readings (the supervisor). */
+  overlay: (readings: Reading[]) => Reading[] = (readings) => readings;
 
   constructor(clock: Clock, freshnessMs: number, samplePeriodMs: number, carrier = false) {
     this.carrier = carrier;
@@ -88,7 +90,7 @@ export class Simulator {
 
   /** The readings of every quantity of the catalog, one document each. All say they are simulated. */
   telemetry(): Reading[] {
-    return readingsOf(this.plant());
+    return this.overlay(readingsOf(this.plant()));
   }
 
   fm(): Record<string, unknown>[] {
