@@ -17,6 +17,8 @@ import { authorise, permissionsOf, type Identity } from "./security.ts";
 
 const KEYS = ["frequency_hz", "sample_rate_hz", "gain_db"];
 const ORDERS_PER_MINUTE = 60;
+/** Studio asks for the limits every two seconds while their card is open; several may sit behind one address. */
+export const READS_PER_MINUTE = 600;
 
 function changesOf(body: unknown): Record<string, number> {
   if (!isObject(body)) throw new ApiError("INVALID_SCHEMA");
@@ -73,7 +75,14 @@ export function analyzerRoutes(api: Api): Router {
 
   const limits = () => ({ enabled: api.system.analyzer.enabled, checks: api.system.analyzer.alarms.view(), features: api.system.analyzer.alarms.features });
 
-  router.get("/alarms", (request: Request, response: Response) => {
+  // Reads are counted apart, so that looking at the limits never uses up the orders.
+  const reads = rateLimit({
+    windowMs: 60_000, limit: READS_PER_MINUTE, standardHeaders: false, legacyHeaders: false,
+    keyGenerator: (request) => ipKeyGenerator(api.clientAddress(request)),
+    handler: (_request, response) => refused(response, new ApiError("RATE_LIMITED")),
+  });
+
+  router.get("/alarms", reads, (request: Request, response: Response) => {
     try {
       authorise(api.security, api.authenticate(api.clientAddress(request), request.headers.authorization), "read");
       response.status(200).set("Cache-Control", "no-store").json(api.reply(limits()).body);
