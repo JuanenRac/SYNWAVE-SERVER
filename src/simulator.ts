@@ -122,6 +122,13 @@ export class Simulator {
     return this.fresh(this.faults.has("local_only"));
   }
 
+  /** The pretend readings need no order: they follow the request in the same reading. */
+  orderMute(): void {}
+
+  mark(): number {
+    return this.sequence;
+  }
+
   /** True only when the three readings agree on silence (see muteConfirmation). */
   muteConfirmed(): boolean | null {
     const { command_mute, rf_permit, rf_silent } = this.muteReadings();

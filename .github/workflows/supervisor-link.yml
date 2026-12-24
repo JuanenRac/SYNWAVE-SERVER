@@ -1,0 +1,53 @@
+# =============================================================================
+# SYNWAVE - supervisor link end to end
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+# GPL-3.0-or-later - see LICENSE
+# =============================================================================
+# Builds the simulated supervisor of SYNWAVE-CONTROL and runs the server against it. No hardware and no RF.
+
+name: Supervisor link
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  end-to-end:
+    name: Server against the simulated supervisor
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check out SYNWAVE-CONTROL
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: JuanenRac/SYNWAVE-CONTROL
+          path: control
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+
+      - name: Build the simulated supervisor
+        run: |
+          cmake -S control -B "$RUNNER_TEMP/control" -DCMAKE_BUILD_TYPE=Debug
+          cmake --build "$RUNNER_TEMP/control" --target synwave-supervisor-sim
+
+      - name: Test against it
+        env:
+          SYNWAVE_SUPERVISOR_SIM: ${{ runner.temp }}/control/synwave-supervisor-sim
+          SYNWAVE_SUPERVISOR_LIMITS: ${{ github.workspace }}/control/tests/transmitter_limits_example.cfg
+        run: |
+          npm ci
+          npx tsx --test tests/supervisor-link.test.ts

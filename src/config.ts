@@ -36,6 +36,10 @@ export interface Config {
   backup: { dir: string; passphraseFile: string; hours: number; keep: number };
   /** SHA-256 of the token that may read /metrics; empty: there is no such route. */
   metricsTokenSha256: string;
+  /** Who is asked about the RF and told to mute: the simulator, or the supervisor through its socket. */
+  backend: "simulator" | "supervisor";
+  /** The local socket of the supervisor; used with the supervisor backend only. */
+  supervisorSocket: string;
   /** Lets an authorised user inject faults into the simulator. */
   simulatorControl: boolean;
   /** The simulated readings show a carrier (power, deviation on air). Nothing is emitted; off unless asked for. */
@@ -192,6 +196,14 @@ function protection(env: Env, name: string): boolean {
   return (env[name] ?? "") === "" || flag(env, name);
 }
 
+function backendFrom(env: Env): Pick<Config, "backend" | "supervisorSocket"> {
+  const backend = env.SYNWAVE_BACKEND || "simulator";
+  if (backend !== "simulator" && backend !== "supervisor") throw new Error("SYNWAVE_BACKEND must be simulator or supervisor");
+  const supervisorSocket = env.SYNWAVE_SUPERVISOR_SOCKET ?? "";
+  if (backend === "supervisor" && supervisorSocket === "") throw new Error("SYNWAVE_BACKEND=supervisor needs SYNWAVE_SUPERVISOR_SOCKET");
+  return { backend, supervisorSocket };
+}
+
 const LOOPBACK = new Set(["127.0.0.1", "::1", "localhost"]);
 
 /** The settings come from the environment; the defaults listen on this computer only and connect to no broker. */
@@ -217,6 +229,7 @@ export function loadConfig(env: Env = process.env): Config {
     auditSigningKey: signingKeyFrom(env.SYNWAVE_AUDIT_SIGNING_KEY_FILE ?? ""),
     backup: backupFrom(env),
     metricsTokenSha256: metricsDigest(env.SYNWAVE_METRICS_TOKEN_SHA256 ?? ""),
+    ...backendFrom(env),
     simulatorControl: flag(env, "SYNWAVE_SIMULATOR_CONTROL"),
     simulatorCarrier: flag(env, "SYNWAVE_SIM_CARRIER"),
     samplePeriodMs,
