@@ -59,13 +59,13 @@ The other channels and their variables are under [Notices](#notices).
 
 ## RF analyzer
 
-Off unless `SYNWAVE_ANALYZER_URL` is set. Read only.
+Off unless `SYNWAVE_ANALYZER_URL` is set. Read, and tuned (frequency, width, gain): reception only.
 
 | Variable | Default | Meaning |
 |---|---|---|
 | `SYNWAVE_ANALYZER_URL` | empty | Address of SYNWAVE-RF-ANALYZER, such as `http://127.0.0.1:8095` |
 | `SYNWAVE_ANALYZER_TOKEN_FILE` | empty | File with the token whose SHA-256 the analyzer holds as `token_sha256` (16 to 512 characters) |
-| `SYNWAVE_ANALYZER_POLL_MS` | 2000 | How often it is asked (500 to 60000) |
+| `SYNWAVE_ANALYZER_POLL_MS` | 500 | How often it is asked (500 to 60000) |
 | `SYNWAVE_ANALYZER_TIMEOUT_MS` | 5000 | Longest wait for one answer |
 | `SYNWAVE_ANALYZER_DAB_MASK` | `other_cases` | Mask the alarm follows: `other_cases` or the stricter `critical_area` |
 | `SYNWAVE_ANALYZER_ALLOW_PLAINTEXT` | 0 | 1 allows `http://` to another computer; the token then crosses the network in clear text |
