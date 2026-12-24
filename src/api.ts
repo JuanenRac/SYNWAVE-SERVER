@@ -12,6 +12,7 @@ import { Accounts } from "./accounts.ts";
 import { exportTrail, verifyChain } from "./auditChain.ts";
 import { quantityCatalog } from "./catalog.ts";
 import { API_ERRORS, ApiError, type ApiErrorCode } from "./errors.ts";
+import { POINTS_MAX, rangeOf } from "./history.ts";
 import { PREVIEW_DAYS_MAX } from "./programme/service.ts";
 import { ACTIONS, authorise, identify, type Action, type Identity, type Security } from "./security.ts";
 import { checkSchema, isObject } from "./schema.ts";
@@ -247,6 +248,26 @@ export class Api {
       { method: "GET", path: "/api/v1/telemetry/fm", permission: "read", run: () => ({ channels: system.simulator.fm() }) },
       { method: "GET", path: "/api/v1/telemetry/dab", permission: "read", run: () => ({ channels: system.simulator.dab() }) },
       { method: "GET", path: "/api/v1/telemetry/catalog", permission: "read", run: () => ({ ...quantityCatalog }) },
+      {
+        method: "GET", path: "/api/v1/history", permission: "read",
+        run: ({ query }) => {
+          const metric = query.get("metric_id") ?? "";
+          const instance = query.get("instance");
+          const limit = query.get("limit") ?? "1000";
+          if (!/^[a-z][a-z0-9_.]{0,63}$/.test(metric) || (instance !== null && !/^[a-z0-9_]{1,32}$/.test(instance))) {
+            throw new ApiError("INVALID_SCHEMA", "metric_id is needed, with instance when there are several.");
+          }
+          if (!/^[0-9]{1,4}$/.test(limit) || Number(limit) < 1 || Number(limit) > POINTS_MAX) {
+            throw new ApiError("INVALID_SCHEMA", `limit is a whole number from 1 to ${POINTS_MAX}.`);
+          }
+          const range = rangeOf(query.get("from"), query.get("to"), system.clock.wall().getTime());
+          return system.history.series(metric, instance, range, Number(limit));
+        },
+      },
+      {
+        method: "GET", path: "/api/v1/history/export", permission: "read",
+        run: ({ query }) => system.history.csv(query.get("metric_id"), rangeOf(query.get("from"), query.get("to"), system.clock.wall().getTime())),
+      },
       { method: "GET", path: "/api/v1/alarms", permission: "read", run: () => ({ alarms: [...system.alarms.values()] }) },
       {
         method: "GET", path: "/api/v1/events", permission: "read",

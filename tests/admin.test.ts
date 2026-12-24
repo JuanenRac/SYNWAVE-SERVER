@@ -109,7 +109,8 @@ test("users, sessions, roles and one-time codes", async () => {
     server.advance(STEP_MS * 2);
     assert.equal((await server.login("ana", PASSWORD, now())).status, 200);
 
-    const files = readdirSync(data).map((name) => readFileSync(join(data, name), "utf8")).join("");
+    const files = readdirSync(data, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile())
+      .map((entry) => readFileSync(join(entry.parentPath, entry.name), "utf8")).join("");
     for (const clear of [PASSWORD, started.secret, secret.toString("hex"), token]) assert.ok(!files.includes(clear));
 
     // A change of role ends the sessions.
