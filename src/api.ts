@@ -9,6 +9,7 @@ import { createHash, randomUUID } from "node:crypto";
 import type { IncomingMessage } from "node:http";
 import { isIP } from "node:net";
 import { Accounts } from "./accounts.ts";
+import { reduceWaterfall, WATERFALL_COLS_MAX, WATERFALL_ROWS_MAX } from "./analyzer.ts";
 import { exportTrail } from "./auditChain.ts";
 import { BackupSchedule } from "./backupSchedule.ts";
 import { quantityCatalog, settingsCatalog } from "./catalog.ts";
@@ -90,6 +91,16 @@ interface Order {
   /** The target the command has to name. */
   target: (params: string[], parameters: Record<string, unknown>) => string | undefined;
   run: (command: Command, context: Context) => unknown;
+}
+
+/** An optional whole number of the query, from 1 to `max`; null when it is not there. */
+function atMost(query: URLSearchParams, name: string, max: number): number | null {
+  const raw = query.get(name);
+  if (raw === null) return null;
+  if (!/^[0-9]{1,6}$/.test(raw) || Number(raw) < 1 || Number(raw) > max) {
+    throw new ApiError("INVALID_SCHEMA", `${name} is a whole number from 1 to ${max}.`);
+  }
+  return Number(raw);
 }
 
 function canonical(value: unknown): string {
@@ -316,9 +327,18 @@ export class Api {
         method: "GET", path: "/api/v1/analyzer", permission: "read",
         run: () => ({ ...system.analyzer.view("summary"), mask: system.analyzer.maskView() }),
       },
-      ...(["spectrum", "waterfall", "fm", "dab"] as const).map((part): Query => ({
+      ...(["spectrum", "fm", "dab"] as const).map((part): Query => ({
         method: "GET", path: `/api/v1/analyzer/${part}`, permission: "read", run: () => system.analyzer.view(part),
       })),
+      {
+        method: "GET", path: "/api/v1/analyzer/waterfall", permission: "read",
+        run: ({ query }) => {
+          const rows = atMost(query, "rows", WATERFALL_ROWS_MAX);
+          const cols = atMost(query, "cols", WATERFALL_COLS_MAX);
+          const view = system.analyzer.view("waterfall");
+          return view.reading === null ? view : { ...view, reading: reduceWaterfall(view.reading, rows, cols) };
+        },
+      },
       { method: "GET", path: "/api/v1/settings", permission: "read", run: () => system.settingsView() },
       { method: "GET", path: "/api/v1/settings/catalog", permission: "read", run: () => ({ ...settingsCatalog }) },
       {

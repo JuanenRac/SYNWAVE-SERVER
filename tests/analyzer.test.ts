@@ -39,6 +39,7 @@ async function fakeAnalyzer(token = "") {
     mode: "ok" as "ok" | "silent" | "garbage" | "other" | "error",
     asked: [] as string[],
     methods: new Set<string>(),
+    waterfall: { rows: [] } as Record<string, unknown>,
   };
   const server = createServer((request, response) => {
     const path = request.url ?? "";
@@ -60,7 +61,7 @@ async function fakeAnalyzer(token = "") {
     const body = path.endsWith("/dab") ? { ...head, dab: fake.passed === null ? { status: "no_dab_signal" } : { status: "ok", mask } }
       : path.endsWith("/fm") ? { ...head, fm: { status: "not_an_fm_frequency" } }
       : path.endsWith("/spectrum") ? { ...head, spectrum: { bin_hz: 1000, levels: [-80, -20] } }
-      : path.endsWith("/waterfall") ? { ...head, rows: [] }
+      : path.endsWith("/waterfall") ? { ...head, ...fake.waterfall }
       : { ...head, receive_only: true, frequency_hz: 227360000, channel: { power: -12 } };
     response.end(JSON.stringify(body));
   });
@@ -108,6 +109,34 @@ test("the five answers of the analyzer are offered with the sessions and roles o
     assert.equal(bench.api.handle({ method: "GET", url: `/api/v1/analyzer${part}`, address: "nobody" }).status, 401);
   }
   assert.ok(!JSON.stringify(bench.get("/api/v1/analyzer").body).includes(`"${token}"`));
+});
+
+test("a waterfall can be asked smaller, keeping the peaks, and is whole without asking", async () => {
+  const levels = Array.from({ length: 1000 }, (_, at) => (at === 777 ? -5 : -90));
+  const rows = [1, 2, 3].map((sequence) => ({ sequence, center_hz: 100e6, simulated: true, levels }));
+  const fake = await fakeAnalyzer();
+  fake.waterfall = { bin_hz: 100, first_offset_hz: -50000, rows };
+  const bench = build({ SYNWAVE_ANALYZER_URL: fake.url });
+  await bench.system.analyzer.poll();
+  const reading = (query: string) => data(bench.get(`/api/v1/analyzer/waterfall${query}`)).reading;
+  assert.deepEqual(reading("").rows, rows);
+  assert.equal(reading("").bin_hz, 100);
+  const small = reading("?rows=2&cols=256");
+  assert.deepEqual(small.rows.map((row: { sequence: number }) => row.sequence), [2, 3]);
+  assert.equal(small.rows[0].levels.length, 256);
+  assert.equal(small.rows[0].center_hz, 100e6);
+  assert.equal(small.rows[0].levels.filter((level: number) => level === -5).length, 1, "one narrow signal stays one");
+  assert.equal(small.rows[0].levels.indexOf(-5), 199); // the stretch of levels 777 to 780
+  assert.equal(small.bin_hz, (100 * 1000) / 256);
+  assert.equal(small.first_offset_hz, -50000);
+  assert.equal(reading("?rows=1").rows[0].levels.length, 1000);
+  assert.equal(reading("?rows=600&cols=4096").rows.length, 3);
+  assert.equal(reading("?cols=4096").bin_hz, 100);
+  for (const query of ["?rows=0", "?rows=601", "?cols=0", "?cols=16385", "?cols=a", "?rows=", "?rows=1.5"]) {
+    const answer = bench.get(`/api/v1/analyzer/waterfall${query}`);
+    assert.equal((answer.body.error as { code: string }).code, "INVALID_SCHEMA", query);
+  }
+  assert.equal(bench.get("/api/v1/analyzer/waterfall?rows=2", "auditor").status, 403);
 });
 
 test("the large documents are asked again only for a new measurement, and the age goes on", async () => {

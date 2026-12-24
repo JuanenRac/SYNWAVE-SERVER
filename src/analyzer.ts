@@ -98,6 +98,40 @@ class Failure extends Error {
   }
 }
 
+/** The most rows and levels of a row that can be asked of a waterfall. */
+export const WATERFALL_ROWS_MAX = 600;
+export const WATERFALL_COLS_MAX = 16_384;
+
+/** Each stretch of a row as its strongest level, so that a narrow signal stays; null where the stretch has none. */
+function strongest(levels: unknown[], cols: number): (number | null)[] {
+  return Array.from({ length: cols }, (_, col) => {
+    let top: number | null = null;
+    const end = Math.floor(((col + 1) * levels.length) / cols);
+    for (let at = Math.floor((col * levels.length) / cols); at < end; at++) {
+      const level = levels[at];
+      if (typeof level === "number" && (top === null || level > top)) top = level;
+    }
+    return top;
+  });
+}
+
+/**
+ * A waterfall cut to its `rows` newest rows (the analyzer gives the oldest first) with at most `cols` levels each;
+ * `bin_hz` becomes the width of a level of the newest row. Without either, it is the document as it came.
+ */
+export function reduceWaterfall(document: Document, rows: number | null, cols: number | null): Document {
+  if (!Array.isArray(document.rows) || (rows === null && cols === null)) return document;
+  const kept: unknown[] = rows === null ? document.rows : document.rows.slice(-rows);
+  if (cols === null) return { ...document, rows: kept };
+  const newest = kept.at(-1);
+  const width = isObject(newest) && Array.isArray(newest.levels) ? newest.levels.length : 0;
+  return {
+    ...document,
+    ...(typeof document.bin_hz === "number" && width > cols ? { bin_hz: (document.bin_hz * width) / cols } : {}),
+    rows: kept.map((row) => isObject(row) && Array.isArray(row.levels) && row.levels.length > cols ? { ...row, levels: strongest(row.levels, cols) } : row),
+  };
+}
+
 /** The fields every answer of the analyzer carries; anything else is not an analyzer. */
 function isAnswer(value: unknown): value is Document {
   return isObject(value) && ["waiting", "ok", "error"].includes(value.state as string) && Number.isInteger(value.sequence) &&
