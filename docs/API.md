@@ -597,6 +597,10 @@ The output level of `fm.1` by time of day. It only lowers: the level in force is
 administrator and the scheduled level. It switches no RF on, writes no setting and leaves mute, faults and protections as they are. It is off from the
 factory. Without a synchronised clock the level in force stays. Every change of level is audited (`power.level`) and announced (`POWER_LEVEL_CHANGED`).
 
+A level asked for by hand above the licensed limit is refused, not cut: writing `fm.<channel>.level_db` above `max_level_db`, or going back to such a
+value, answers `INVALID_STATE` with `details.reason` `above_licensed_limit`, `details.licensed_limit_db` and the refused settings in `details.errors`;
+nothing of the change is applied. A level written before the limit was lowered stays written, and the output is held at the limit.
+
 Simulation: the level is that of the simulated output. No transmitter is commanded, and the real chain has no command to change the level with the RF on
 (the level setting is applied with the RF off).
 

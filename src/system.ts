@@ -641,6 +641,15 @@ export class System {
     const errors: SettingError[] = checkChanges(changes, {
       current: this.written, roles: [who.role as never], rfOff: this.rfOff(), permissions,
     });
+    // A level asked for by hand above the licensed limit is refused, not taken and then cut at the output.
+    const limit = this.power.limit;
+    let overLimit = false;
+    for (const [key, value] of Object.entries(changes)) {
+      if (limit === null || !/^fm\.[1-8]\.level_db$/.test(key) || typeof value !== "number" || !(value > limit)) continue;
+      if (errors.some((error) => error.setting === key)) continue;
+      errors.push({ setting: key, code: "INVALID_STATE", reason: `above the licensed limit of ${limit} dB` });
+      overLimit = true;
+    }
     const days = changes["system.history_days"];
     const space = this.history.space();
     // Keeping more days than before needs room for them on the disk; keeping fewer is always possible.
@@ -651,7 +660,8 @@ export class System {
     if (errors.length > 0) {
       const code = (["PERMISSION_DENIED", "INVALID_SCHEMA", "RF_PLAN_CONFLICT", "INVALID_STATE"] as const)
         .find((item) => errors.some((error) => error.setting !== "" && error.code === item)) ?? "INVALID_SCHEMA";
-      throw new ApiError(code, "The change is refused; nothing was applied.", { errors });
+      throw new ApiError(code, "The change is refused; nothing was applied.",
+        { errors, ...(overLimit ? { reason: "above_licensed_limit", licensed_limit_db: limit } : {}) });
     }
     const before = this.simulator.values;
     const gaps = Object.keys(changes).filter((key) => before[key] !== changes[key] && specOf(key)?.apply !== "live")

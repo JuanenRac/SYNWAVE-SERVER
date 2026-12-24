@@ -10,6 +10,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { createSynwaveServer } from "../src/app.ts";
 import { build, TOKENS } from "./helpers.ts";
+import { ApiError } from "../src/errors.ts";
+import { settingsPermissionsOf } from "../src/security.ts";
 import type { Role } from "../src/shared.ts";
 import type { AddressInfo } from "node:net";
 import { EMPTY_POWER, parsePowerTimetable, PowerService, type PowerContext, type PowerTimetable } from "../src/powerTimetable.ts";
@@ -133,4 +135,29 @@ test("the routes ask for the role that may change each thing, and the output nev
     server.close();
     server.closeAllConnections();
   }
+});
+
+test("a level written by hand above the licensed limit is refused, with nothing applied", () => {
+  const bench = build();
+  const { system } = bench;
+  const engineer = { actor: "eng", role: "engineer" as const };
+  const permissions = settingsPermissionsOf(bench.api.security, engineer);
+  const write = (changes: Record<string, unknown>) => system.writeSettings(engineer, permissions, system.generation, changes, true);
+  write({ "fm.1.level_db": -6 });
+  system.power.setLimit(system.power.view().revision, -10);
+  const before = system.generation;
+  assert.throws(() => write({ "fm.1.level_db": -5 }), (error: ApiError) => {
+    assert.equal(error.code, "INVALID_STATE");
+    assert.deepEqual(error.details, {
+      errors: [{ setting: "fm.1.level_db", code: "INVALID_STATE", reason: "above the licensed limit of -10 dB" }],
+      reason: "above_licensed_limit", licensed_limit_db: -10,
+    });
+    return true;
+  });
+  assert.equal(system.generation, before);
+  assert.equal(system.settingsView().values["fm.1.level_db"], -6);
+  write({ "fm.1.level_db": -10 });
+  assert.equal(system.settingsView().values["fm.1.level_db"], -10);
+  // Going back to a level above the limit is a change by hand too.
+  assert.throws(() => system.rollbackSettings(engineer, permissions, system.generation, true), ApiError);
 });
