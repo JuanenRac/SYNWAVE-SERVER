@@ -12,6 +12,7 @@ import { Accounts } from "./accounts.ts";
 import { exportTrail } from "./auditChain.ts";
 import { BackupSchedule } from "./backupSchedule.ts";
 import { quantityCatalog, settingsCatalog } from "./catalog.ts";
+import { readDabChain } from "./dabChain.ts";
 import { API_ERRORS, ApiError, type ApiErrorCode } from "./errors.ts";
 import { POINTS_MAX, rangeOf } from "./history.ts";
 import { CHANNEL_IDS, type ChannelId } from "./noticeConfig.ts";
@@ -265,7 +266,13 @@ export class Api {
       { method: "GET", path: "/api/v1/transmitter", permission: "read", run: () => system.transmitterView() },
       { method: "GET", path: "/api/v1/telemetry", permission: "read", run: () => ({ readings: system.simulator.telemetry() }) },
       { method: "GET", path: "/api/v1/telemetry/fm", permission: "read", run: () => ({ channels: system.simulator.fm() }) },
-      { method: "GET", path: "/api/v1/telemetry/dab", permission: "read", run: () => ({ channels: system.simulator.dab() }) },
+      {
+        method: "GET", path: "/api/v1/telemetry/dab", permission: "read",
+        run: () => ({
+          channels: system.simulator.dab(),
+          ...(system.config.dabChain.file === "" ? {} : { chain: readDabChain(system.config.dabChain, system.clock) }),
+        }),
+      },
       { method: "GET", path: "/api/v1/telemetry/catalog", permission: "read", run: () => ({ ...quantityCatalog }) },
       {
         method: "GET", path: "/api/v1/history", permission: "read",

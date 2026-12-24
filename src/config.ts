@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
 import { parseAlarmDelays, type AlarmDelays } from "./alarmTiming.ts";
 import { analyzerConfigFrom, type AnalyzerConfig } from "./analyzer.ts";
 import { parseLimits, type Limits } from "./limits.ts";
+import { dabChainConfigFrom, type DabChainConfig } from "./dabChain.ts";
 import { mqttSecurityFrom, type MqttSecurity } from "./mqttSecurity.ts";
 import { noticesFrom, type NoticeConfig } from "./noticeConfig.ts";
 import { parseTiming, type Timing } from "./reference.ts";
@@ -98,6 +99,8 @@ export interface Config {
   allowedOrigins: string[];
   /** The read only link to the RF analyzer; off without an address. */
   analyzer: AnalyzerConfig;
+  /** The statistics file of the DAB chain service of this computer; off without a file. */
+  dabChain: DabChainConfig;
   /** Updating the programs; every way is off unless switched on. */
   update: UpdateConfig;
 }
@@ -269,6 +272,7 @@ export function loadConfig(env: Env = process.env): Config {
     restartEnabled: flag(env, "SYNWAVE_RESTART_ENABLED"),
     allowedOrigins: (env.SYNWAVE_ALLOWED_ORIGINS ?? "").split(",").map((origin) => origin.trim()).filter(Boolean),
     analyzer: analyzerConfigFrom(env),
+    dabChain: dabChainConfigFrom(env),
     update: {
       upload: flag(env, "SYNWAVE_UPDATE_UPLOAD"),
       github: flag(env, "SYNWAVE_UPDATE_GITHUB"),

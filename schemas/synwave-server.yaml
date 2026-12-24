@@ -3376,6 +3376,88 @@ components:
           type: array
           items:
             $ref: "../schemas/dab-telemetry.schema.json"
+        chain:
+          $ref: "#/components/schemas/DabChain"
+    DabChain:
+      type: object
+      description: "The DAB chain service of this computer (encoder and multiplexer), as its statistics file says. Present only when the server is told where that file is. Unless link is ok nothing of the file is shown: the figures are null and the lists empty."
+      required: [link, origin, age_ms, timestamp_utc, state, uptime_s, ensemble, frames, alarms, restarts, stalls, processes, subchannels]
+      properties:
+        link:
+          type: string
+          enum: [ok, stale, unreadable, invalid]
+        origin:
+          type: string
+          enum: [SIMULATED]
+        age_ms:
+          type: [integer, "null"]
+        timestamp_utc:
+          type: [string, "null"]
+        state:
+          type: [string, "null"]
+          enum: [starting, running, degraded, stopped, null]
+        uptime_s:
+          type: [number, "null"]
+        ensemble:
+          type: [object, "null"]
+          description: "As configured when the service started; null from a service that does not write it."
+          required: [eid, label, short_label]
+          properties:
+            eid:
+              type: [string, "null"]
+            label:
+              type: [string, "null"]
+            short_label:
+              type: [string, "null"]
+        frames:
+          type: [integer, "null"]
+          description: "Frames the multiplexer has made since it last started."
+        alarms:
+          type: [integer, "null"]
+        restarts:
+          type: [integer, "null"]
+          description: "Restarts of all the programs of the service."
+        stalls:
+          type: [integer, "null"]
+        processes:
+          type: array
+          items:
+            type: object
+            required: [name, state, restarts, stalls, last_exit, uptime_s]
+            properties:
+              name:
+                type: string
+              state:
+                type: string
+                enum: [running, waiting]
+              restarts:
+                type: integer
+              stalls:
+                type: integer
+              last_exit:
+                type: [integer, "null"]
+              uptime_s:
+                type: [number, "null"]
+        subchannels:
+          type: array
+          items:
+            type: object
+            required: [id, source, bitrate_kbps, input_state, underruns, encoder_frames]
+            properties:
+              id:
+                type: integer
+              source:
+                type: [string, "null"]
+                enum: [silence, external, file, none, null]
+              bitrate_kbps:
+                type: [integer, "null"]
+              input_state:
+                type: [string, "null"]
+                enum: [ok, silence, stale, buffering, silent, null]
+              underruns:
+                type: [integer, "null"]
+              encoder_frames:
+                type: [integer, "null"]
     QuantityCatalog:
       $ref: "../schemas/quantity-catalog.schema.json"
     HistorySeries:
