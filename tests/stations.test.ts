@@ -24,7 +24,7 @@ after(() => removeFolder(folder));
 const KEY = ["stand", "in", "for", "the", "stations"].join("-");
 const PICTURE = Buffer.from("89504e470d0a1a0a00", "hex");
 
-async function bench(context: { after: (run: () => void) => void }, enabled = true) {
+async function bench(context: { after: (run: () => void) => void }, enabled = true, more: Record<string, string> = {}) {
   const seen: { method: string; url: string; body: string; authorised: boolean }[] = [];
   const service = createServer((request, response) => {
     const pieces: Buffer[] = [];
@@ -44,7 +44,7 @@ async function bench(context: { after: (run: () => void) => void }, enabled = tr
   await new Promise<void>((done) => service.listen(0, "127.0.0.1", done));
   const tokenFile = join(folder, "key");
   writeFileSync(tokenFile, `${KEY}\n`);
-  const built = build(enabled ? { SYNWAVE_STATIONS_URL: `http://127.0.0.1:${(service.address() as AddressInfo).port}`, SYNWAVE_STATIONS_TOKEN_FILE: tokenFile } : {});
+  const built = build(enabled ? { SYNWAVE_STATIONS_URL: `http://127.0.0.1:${(service.address() as AddressInfo).port}`, SYNWAVE_STATIONS_TOKEN_FILE: tokenFile, ...more } : more);
   const server = createSynwaveServer(built.api, undefined, { log: new LogBook() });
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   context.after(() => {
@@ -100,4 +100,14 @@ test("without the service set up the list says so and orders are refused", async
   const view = (await (await call("", "viewer")).json()) as any;
   assert.deepEqual([view.data.enabled, view.data.report], [false, null]);
   assert.equal((await call("", "engineer", { name: "One" })).status, 409);
+});
+
+test("orders are limited per address; reading is not", async (context) => {
+  const { call } = await bench(context, true, { SYNWAVE_STATION_ORDERS_PER_MINUTE: "2" });
+  assert.equal((await call("", "engineer", { name: "One" })).status, 200);
+  assert.equal((await call("/1", "engineer", { text: "Hello" })).status, 200);
+  const third = await call("/1/delete", "engineer", {});
+  assert.equal(third.status, 429);
+  assert.equal(((await third.json()) as any).error.code, "RATE_LIMITED");
+  assert.equal((await call("", "viewer")).status, 200);
 });

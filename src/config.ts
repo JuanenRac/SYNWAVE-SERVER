@@ -104,6 +104,8 @@ export interface Config {
   restartEnabled: boolean;
   /** A proxy of this computer says in X-Forwarded-For who the client is. */
   trustProxy: boolean;
+  /** Station orders one address may send per minute. */
+  stationOrdersPerMinute: number;
   /** Web origins that may open the WebSocket; none by default. */
   allowedOrigins: string[];
   /** The read only link to the RF analyzer; off without an address. */
@@ -284,6 +286,7 @@ export function loadConfig(env: Env = process.env): Config {
     eventsRecheck: protection(env, "SYNWAVE_EVENTS_RECHECK"),
     wsMaxClients: integer(env, "SYNWAVE_WS_MAX_CLIENTS", 64, 0, 10_000),
     trustProxy: flag(env, "SYNWAVE_TRUST_PROXY"),
+    stationOrdersPerMinute: integer(env, "SYNWAVE_STATION_ORDERS_PER_MINUTE", 60, 1, 1000),
     restartEnabled: flag(env, "SYNWAVE_RESTART_ENABLED"),
     allowedOrigins: (env.SYNWAVE_ALLOWED_ORIGINS ?? "").split(",").map((origin) => origin.trim()).filter(Boolean),
     analyzer: analyzerConfigFrom(env),
