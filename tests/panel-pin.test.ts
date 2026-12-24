@@ -108,6 +108,46 @@ test("a PIN session never arms, and writes only what the role may", async () => 
   }
 });
 
+test("a PIN session has no configure: it writes equipment settings and nothing else that needs it", async () => {
+  const server = await serve({ SYNWAVE_PANEL_PIN: "1" });
+  try {
+    await server.user("eng", "engineer");
+    const token = (await server.signIn("eng", PIN)).body.data.token as string;
+    const me = (await server.call("/api/v1/me", token)).body.data;
+    assert.ok(!me.permissions.includes("configure"));
+    assert.equal(me.equipment_settings, true);
+    const order = (target: string, action: string, parameters: object) => ({
+      command_id: randomUUID(), actor: "eng", target, action, timestamp_utc: "2000-01-01T00:00:00Z", parameters,
+    });
+    for (const [path, action] of [
+      ["/api/v1/dab/multiplex", "multiplex.apply"], ["/api/v1/dab/multiplex/revert", "multiplex.revert"],
+      ["/api/v1/programs", "programs.replace"], ["/api/v1/streams", "streams.replace"], ["/api/v1/rds/settings", "rds.settings"],
+      ["/api/v1/programme/timetable", "programme.timetable"], ["/api/v1/config-transactions", "config.create"],
+    ] as const) {
+      const answer = await server.call(path, token, order("x", action, { confirm: true }));
+      assert.equal(answer.status, 403, path);
+    }
+    assert.ok(server.system.audit.some((entry) => entry.action === "multiplex.apply" && entry.outcome === "PERMISSION_DENIED"));
+    const generation = (await server.call("/api/v1/settings", token)).body.data.generation as number;
+    const write = await server.call("/api/v1/settings", token,
+      order("settings", "settings.write", { base_generation: generation, changes: { "fm.1.limiter": true }, confirm: true }));
+    assert.equal(write.status, 200, JSON.stringify(write.body.error));
+    assert.equal((await server.call("/api/v1/settings", token)).body.data.values["fm.1.limiter"], true);
+    const back = await server.call("/api/v1/settings/rollback", token,
+      order("settings", "settings.rollback", { base_generation: generation + 1, confirm: true }));
+    assert.equal(back.status, 200, JSON.stringify(back.body.error));
+    // an operator had no configure and gets none here
+    await server.user("ana", "operator");
+    const operator = (await server.signIn("ana", PIN)).body.data.token as string;
+    assert.equal((await server.call("/api/v1/me", operator)).body.data.equipment_settings, undefined);
+    const refused = await server.call("/api/v1/settings", operator,
+      { ...order("settings", "settings.write", { base_generation: generation + 2, changes: { "fm.1.limiter": true } }), actor: "ana" });
+    assert.equal(refused.status, 403);
+  } finally {
+    server.close();
+  }
+});
+
 test("wrong PINs wait, and too many in a row take the PIN away", async () => {
   const server = await serve({ SYNWAVE_PANEL_PIN: "1" });
   try {

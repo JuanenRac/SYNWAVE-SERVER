@@ -30,7 +30,7 @@ export interface Identity {
  * What a PIN session of the screen may do at most, whatever the role: it never raises the output ceiling or administers,
  * and it arms and transmits only when that is switched on for the screen.
  */
-export const SCREEN_ACTIONS: readonly Action[] = ["read", "acknowledge", "configure", "inhibit", "programme", "clear_fault"];
+export const SCREEN_ACTIONS: readonly Action[] = ["read", "acknowledge", "inhibit", "programme", "clear_fault"];
 /** Added for a PIN session when arming from the screen is switched on. */
 export const SCREEN_AIR_ACTIONS: readonly Action[] = ["arm", "transmit"];
 /** What the token of the screen may do while people sign in with a PIN: what needs a person goes with their session. */
@@ -42,6 +42,15 @@ export function permissionsOf(security: Security, identity: Identity): Permissio
     : identity.panel === true ? PANEL_ACTIONS : null;
   if (allowed === null) return security.permissions;
   return Object.fromEntries(ACTIONS.map((action) => [action, allowed.includes(action) ? security.permissions[action] : []])) as unknown as Permissions;
+}
+
+/**
+ * The permissions to write and take back the settings of the equipment. A PIN session has no `configure`, so that it
+ * cannot apply a multiplex or replace programmes, streams or the timetable; here, and only here, it counts.
+ */
+export function settingsPermissionsOf(security: Security, identity: Identity): Permissions {
+  const held = permissionsOf(security, identity);
+  return identity.screen === true ? { ...held, configure: security.permissions.configure } : held;
 }
 
 export interface Security {
