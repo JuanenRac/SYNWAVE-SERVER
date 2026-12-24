@@ -54,7 +54,7 @@ export function openStations(
   return new Promise((done, fail) => {
     const sent = request(new URL(path, config.url), {
       method, timeout: timeoutMs,
-      headers: { authorization: `Bearer ${key}`, ...(body === undefined ? {} : { "content-length": String(body.length) }) },
+      headers: { authorization: `Bearer ${key}`, ...(body === undefined ? {} : { "content-length": String(Buffer.byteLength(body)) }) },
     }, done);
     sent.on("timeout", () => sent.destroy(new Error("timeout")));
     sent.on("error", () => fail(unreachable()));
