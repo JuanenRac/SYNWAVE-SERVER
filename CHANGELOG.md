@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- README (eight languages): readings, analyzer and alarm notices under what is here today and the number of automated tests.
 - Check before putting the unit to work (`GET /api/v1/preflight`): what holds, what blocks and what nobody can tell; it cannot arm.
 - Report of a month (`GET /api/v1/reports/monthly`): hours recorded and with forward power, interruptions, alarms and requests to mute, from simulated readings.
 - Language, theme and units of each user (`/api/v1/preferences`), kept in the data folder and in backups.
