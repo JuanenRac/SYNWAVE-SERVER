@@ -14,6 +14,10 @@ All notable changes to this project are documented here.
 
 - README (eight languages) and architecture page: how to check a download.
 
+### Fixed
+
+- Restoring a backup is refused (`no_administrator`) when it would leave nobody who can manage the users: no enabled administrator in the backup and none in the security file.
+
 ## [0.0.4] - Accounts, contents, nodes and release public key
 
 ### Added

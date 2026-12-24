@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { createSynwaveServer } from "../src/app.ts";
+import { restoreBackup } from "../src/backup.ts";
 import { base32, code, STEP_MS } from "../src/totp.ts";
 import { build, TOKENS } from "./helpers.ts";
 
@@ -173,6 +174,28 @@ test("a backup restores on another machine and only when it is safe", async () =
   } finally {
     first.close();
     second.close();
+  }
+});
+
+test("a restore never leaves a server that nobody can manage", async () => {
+  const source = await serve({ SYNWAVE_DATA_DIR: folder() });
+  const target = build({ SYNWAVE_DATA_DIR: folder() });
+  try {
+    const admin = TOKENS.administrator;
+    await source.call("/api/admin/users", admin, { name: "ana", role: "engineer", password: PASSWORD });
+    const without = (await source.call("/api/admin/backup", admin, { passphrase: PASSPHRASE })).body.data;
+    await source.call("/api/admin/users", admin, { name: "root-1", role: "administrator", password: PASSWORD });
+    const withOne = (await source.call("/api/admin/backup", admin, { passphrase: PASSPHRASE })).body.data;
+
+    const { system, api } = target;
+    await assert.rejects(restoreBackup(system, api.accounts, PASSPHRASE, without, false), (thrown: any) => thrown.details.reason === "no_administrator");
+    assert.equal(system.generation, 0);
+    assert.deepEqual(api.accounts.list(), []);
+    await restoreBackup(system, api.accounts, PASSPHRASE, without, true);
+    await restoreBackup(system, api.accounts, PASSPHRASE, withOne, false);
+    assert.deepEqual(api.accounts.list().map((user) => user.name), ["ana", "root-1"]);
+  } finally {
+    source.close();
   }
 });
 

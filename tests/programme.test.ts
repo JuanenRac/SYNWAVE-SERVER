@@ -321,7 +321,7 @@ test("a backup carries the timetable and brings it back as a new revision", asyn
   const accounts = new Accounts(bench.system.config, bench.clock, []);
   const backup = await makeBackup(bench.system, accounts, "a passphrase of the test");
   put(bench, 1, { ...table, defaults: { dls: "other" } });
-  await restoreBackup(bench.system, accounts, "a passphrase of the test", backup);
+  await restoreBackup(bench.system, accounts, "a passphrase of the test", backup, true);
   assert.equal(bench.system.programme.timetable.defaults.dls, "base");
   assert.equal(bench.system.programme.revision, 3);
 });

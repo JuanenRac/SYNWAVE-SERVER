@@ -103,7 +103,7 @@ An alarm is active until its cause is gone; a latched one stays active until `fa
 
 With a data folder, the configuration in force and its generation, the alarms (latched faults included), the audit, the last request to mute and the start of a holdover outlive a restart. A state that cannot be read is kept aside (`state.json.bad-...`) and raises the latched alarm `STATE_NOT_RESTORED`; a state that cannot be written raises `STATE_NOT_SAVED` and never stops an order.
 
-A backup is encrypted (AES-256-GCM, key by scrypt from the passphrase) and holds that state and the users, but not the security file, the key file or sessions. Restoring needs the mute confirmed and the transmitter disarmed; it replaces settings and users, takes a new configuration generation, closes no active alarm, keeps both audits and ends every session.
+A backup is encrypted (AES-256-GCM, key by scrypt from the passphrase) and holds that state and the users, but not the security file, the key file or sessions. Restoring needs the mute confirmed and the transmitter disarmed; it replaces settings and users, takes a new configuration generation, closes no active alarm, keeps both audits and ends every session. When the security file has no token of an administrator, a backup without an enabled administrator is refused (`details.reason` = `no_administrator`), so that a restore never leaves a server that nobody can manage.
 
 ## Routes
 

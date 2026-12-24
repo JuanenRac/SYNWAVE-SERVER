@@ -178,7 +178,7 @@ test("a backup carries the inputs and brings them back as a new revision", async
   setFile(bench, "fm1", file());
   const backup = await makeBackup(bench.system, bench.api.accounts, "a long passphrase");
   const other = build();
-  await restoreBackup(other.system, other.api.accounts, "a long passphrase", backup);
+  await restoreBackup(other.system, other.api.accounts, "a long passphrase", backup, true);
   assert.equal(one(other, "fm1").emergency_file, true);
   assert.ok(data(other.get("/api/v1/programs")).revision > 0);
 });
