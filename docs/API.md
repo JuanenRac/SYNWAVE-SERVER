@@ -465,6 +465,8 @@ Everything says `"origin": "SIMULATED"`: there is no hardware and every figure i
 
 With `SYNWAVE_DAB_CHAIN_FILE` set ([CONFIGURATION.md](CONFIGURATION.md)), `GET /api/v1/telemetry/dab` carries `chain` beside `channels`: the encoder and multiplexer service of the same computer (simulation). `link` is `ok`, `stale`, `unreadable` or `invalid`; unless it is `ok` every figure is null and the lists are empty, and only the age of an old file is kept. It is not part of `channels` nor of the WebSocket message.
 
+`POST /api/v1/dab/multiplex` (permission `configure`, action `multiplex.apply`) hands a whole `multiplex.conf` to that service, with `confirm: true`; `POST /api/v1/dab/multiplex/revert` asks for the one that ran before. The server checks the shape of the text and writes it to `SYNWAVE_DAB_APPLY_FILE`; the service checks it with the multiplexer, starts it again and keeps the one before when the new one does not run, so the order is answered `pending` and `GET /api/v1/dab/multiplex` says what became of it: `applied`, `rejected` or `rolled_back` with a `detail`, or `no_answer` after a minute. The order and its result are written to the audit. Simulation; nothing is transmitted.
+
 ## RF analyzer
 
 The server reads the HTTP API of SYNWAVE-RF-ANALYZER and offers it with its own sessions and roles; a client never talks to the analyzer. It only asks (`GET`). Off until `SYNWAVE_ANALYZER_URL` is set ([CONFIGURATION.md](CONFIGURATION.md)); `capabilities.analyzer` says whether it is.

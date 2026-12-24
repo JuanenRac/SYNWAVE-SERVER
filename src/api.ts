@@ -279,6 +279,15 @@ export class Api {
           ...(system.config.dabChain.file === "" ? {} : { chain: readDabChain(system.config.dabChain, system.clock) }),
         }),
       },
+      { method: "GET", path: "/api/v1/dab/multiplex", permission: "read", run: () => system.multiplexView() },
+      {
+        method: "POST", path: "/api/v1/dab/multiplex", permission: "configure", action: "multiplex.apply", target: () => "multiplex",
+        run: (command, { identity }) => system.sendMultiplex(identity, "apply", command.parameters?.confirm, command.parameters?.multiplex),
+      },
+      {
+        method: "POST", path: "/api/v1/dab/multiplex/revert", permission: "configure", action: "multiplex.revert", target: () => "multiplex",
+        run: (command, { identity }) => system.sendMultiplex(identity, "revert", command.parameters?.confirm),
+      },
       { method: "GET", path: "/api/v1/telemetry/catalog", permission: "read", run: () => ({ ...quantityCatalog }) },
       {
         method: "GET", path: "/api/v1/history", permission: "read",
