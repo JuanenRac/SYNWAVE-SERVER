@@ -11,6 +11,15 @@ import { writtenSettings } from "./settings.ts";
 import type { Settings } from "./simulator.ts";
 import type { Alarm, AuditEntry, MuteStatus } from "./system.ts";
 
+export const CEILING_MIN_DBM = -100;
+export const CEILING_MAX_DBM = 40;
+
+export interface LevelCeiling {
+  level_dbm: number;
+  set_by: string;
+  set_at: string;
+}
+
 export interface SavedState {
   version: 1;
   generation: number;
@@ -20,6 +29,8 @@ export interface SavedState {
   mute: { status: MuteStatus; requestedAt: string; deadline: string; mismatch: boolean } | null;
   /** When the time reference was lost; absent in a state saved before it was kept. */
   reference_lost_at?: string | null;
+  /** The stored ceiling of the output level; absent or null: none was set. */
+  level_ceiling?: LevelCeiling | null;
   /** The settings of the catalog that were written, and those before the last change. Absent in an older state. */
   values?: Settings;
   previous_values?: Settings | null;
@@ -48,6 +59,9 @@ export function parseState(value: unknown): SavedState {
     texts(mute, ["requestedAt", "deadline"]) && typeof mute.mismatch === "boolean")) throw bad();
   const lostAt = value.reference_lost_at ?? null;
   if (lostAt !== null && !(typeof lostAt === "string" && Number.isFinite(Date.parse(lostAt)))) throw bad();
+  const ceiling = value.level_ceiling ?? null;
+  if (ceiling !== null && !(isObject(ceiling) && texts(ceiling, ["set_by", "set_at"]) && typeof ceiling.level_dbm === "number" &&
+    ceiling.level_dbm >= CEILING_MIN_DBM && ceiling.level_dbm <= CEILING_MAX_DBM)) throw bad();
   if (value.values !== undefined && writtenSettings(value.values) === null) throw bad();
   if (value.previous_values != null && writtenSettings(value.previous_values) === null) throw bad();
   return value as unknown as SavedState;

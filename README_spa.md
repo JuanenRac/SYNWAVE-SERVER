@@ -45,7 +45,7 @@ GPL-3.0-or-later - see LICENSE
 | Tecnología | Node.js 22.13+, TypeScript |
 | Destino | Linux en el módulo de cómputo |
 | Licencia | GPL-3.0-or-later |
-| Pruebas | 367 (`node --test`) |
+| Pruebas | 372 (`node --test`) |
 
 ## 📡 Qué es
 

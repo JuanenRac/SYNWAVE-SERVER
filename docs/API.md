@@ -189,6 +189,8 @@ With `SYNWAVE_METRICS_TOKEN_SHA256`, `GET /metrics` answers figures in the text 
 | `POST /api/v1/transmitter/activate-request` | `transmit` |
 | `POST /api/v1/transmitter/stop` | `inhibit` |
 | `POST /api/v1/clock/holdover/renew` | `arm` |
+| `GET /api/v1/transmitter/level-ceiling` | `read` |
+| `POST /api/v1/transmitter/level-ceiling` | `inhibit`; to raise it also `level_ceiling` |
 | `GET /api/v1/programs` | `read` |
 | `GET /api/v1/programs/{id}` | `read` |
 | `POST /api/v1/programs` | `configure` |
@@ -225,6 +227,7 @@ The body of every `POST` is a command of [command.schema.json](../schemas/comman
 | clear-fault | `fault.clear` | the `alarm_id` | `alarm_id` |
 | inhibit | `rf.inhibit` | `rf` | |
 | holdover renew | `holdover.renew` | `clock` | `confirm` |
+| level ceiling | `ceiling.set` | `transmitter` | `level_dbm`, `confirm` |
 | simulator fault | `sim.fault` | `simulator` | `fault`, `active` |
 
 `settings` is a flat object of 1 to 64 numbers, texts and booleans. Which radio parameters exist is not defined yet, so the server does not interpret them.
@@ -326,6 +329,8 @@ A client shows the RF as silenced only on `CONFIRMED`. `UNCONFIRMED` raises a la
 ### Time without a reference
 
 `reference` of `GET /api/v1/transmitter` shows since when the time reference is lost and what is left. `POST /api/v1/clock/holdover/renew` with `parameters.confirm` true starts a new period, by order of a person and for FM only. It is refused with `INVALID_STATE` (`details.reason`: `confirmation_required`, `reference_present`, `dab_needs_reference` while a DAB channel is enabled, or `period_not_configured`), `LOCAL_ONLY` or `BUSY`. It arms and starts nothing and closes no alarm.
+
+The ceiling of the output level (`/api/v1/transmitter/level-ceiling`) changes only with the RF off. Lowering it needs `inhibit`; raising it, or setting the first one, needs `level_ceiling` (administrator by default) and `confirm` true. It is written to the audit and kept across restarts; a backup does not change it. Simulation: no level is measured or limited.
 
 Both orders answer 202 and `tx_request` says how each one goes:
 

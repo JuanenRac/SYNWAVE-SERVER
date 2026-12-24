@@ -25,7 +25,7 @@ import { QUANTITIES } from "./catalog.ts";
 import { ApiError } from "./errors.ts";
 import { History } from "./history.ts";
 import { InputsService, SimulatedInputs } from "./inputs.ts";
-import { parseState, type SavedState } from "./state.ts";
+import { CEILING_MAX_DBM, CEILING_MIN_DBM, parseState, type LevelCeiling, type SavedState } from "./state.ts";
 import { VERSION } from "./status.ts";
 import { JsonFile, keepCopy } from "./store.ts";
 import { PreferencesStore } from "./preferences.ts";
@@ -243,6 +243,7 @@ export class System {
   private arming: Arming | null = null;
   /** When the count without a time reference started; null while there is one. */
   referenceLostAt: string | null = null;
+  private levelCeiling: LevelCeiling | null = null;
   readonly alarms = new Map<string, Alarm>();
   readonly events: Event[] = [];
   readonly audit: AuditEntry[] = [];
@@ -397,6 +398,8 @@ export class System {
     this.audit.length = 0;
     this.audit.push(...saved.audit);
     this.referenceLostAt = saved.reference_lost_at ?? null;
+    // Only a restart brings it back: a backup never changes the ceiling.
+    this.useCeiling(saved.level_ceiling ?? null);
     // A request that was pending has to be confirmed again: its deadline is over.
     this.muteRequest = saved.mute === null ? null : { ...saved.mute, expiresAt: this.clock.mono(), afterReading: this.subsystem.mark() };
     if ([...this.alarms.values()].some((alarm) => alarm.active && alarm.severity === "CRITICAL")) this.moveTransmitter("FAULT_MUTED");
@@ -408,7 +411,7 @@ export class System {
       version: 1, generation: this.generation, settings: { ...this.settings },
       alarms: [...this.alarms.values()].map((alarm) => ({ ...alarm })), audit: [...this.audit],
       mute: mute === null ? null : { status: mute.status, requestedAt: mute.requestedAt, deadline: mute.deadline, mismatch: mute.mismatch },
-      reference_lost_at: this.referenceLostAt,
+      reference_lost_at: this.referenceLostAt, level_ceiling: this.levelCeiling,
       values: { ...this.written }, previous_values: this.previous === null ? null : { ...this.previous },
     };
   }
@@ -459,6 +462,40 @@ export class System {
   private useValues(written: Settings): void {
     this.written = written;
     this.simulator.values = { ...factoryValues(), ...written };
+  }
+
+  levelCeilingView(): { level_dbm: number | null; set_by: string | null; set_at: string | null; simulated: true } {
+    return { ...(this.levelCeiling ?? { level_dbm: null, set_by: null, set_at: null }), simulated: true };
+  }
+
+  /**
+   * The stored ceiling of the output level. Only with the RF off; lowering it takes nothing more than the route, raising
+   * it or setting the first one needs "level_ceiling" and a confirmation. It arms and starts nothing. Simulation: no
+   * level is measured or applied.
+   */
+  setLevelCeiling(who: { actor: string; role: AuditEntry["role"] }, permissions: Permissions, level: unknown, confirm: unknown) {
+    if (typeof level !== "number" || !(level >= CEILING_MIN_DBM && level <= CEILING_MAX_DBM)) {
+      throw new ApiError("INVALID_SCHEMA", `level_dbm is a number from ${CEILING_MIN_DBM} to ${CEILING_MAX_DBM}.`);
+    }
+    const off = this.rfOff();
+    if (off === null) throw new ApiError("BUSY", "Without a fresh reading it is unknown whether RF is off.");
+    if (!off) throw new ApiError("INVALID_STATE", "The ceiling changes only with the RF off and disarmed.", { reason: "rf_not_off" });
+    const value = Math.round(level * 10) / 10;
+    const previous = this.levelCeiling?.level_dbm ?? null;
+    if (previous === null || value > previous) {
+      if (!permissions.level_ceiling.includes(who.role as never)) throw new ApiError("PERMISSION_DENIED", "Raising the ceiling needs the permission level_ceiling.");
+      if (confirm !== true) throw new ApiError("INVALID_STATE", "Raising the ceiling needs a confirmation.", { reason: "confirmation_required" });
+    }
+    this.useCeiling({ level_dbm: value, set_by: who.actor, set_at: this.clock.wall().toISOString() });
+    this.record({ actor: who.actor, role: who.role, action: "ceiling.value", target: "transmitter", outcome: "ACCEPTED",
+      reason: `${previous ?? "none"} -> ${value} dBm` });
+    this.emit("LEVEL_CEILING_SET", "WARNING", { actor: who.actor, level_dbm: value, previous_dbm: previous });
+    return this.levelCeilingView();
+  }
+
+  private useCeiling(ceiling: LevelCeiling | null): void {
+    this.levelCeiling = ceiling;
+    this.simulator.levelCeiling = ceiling?.level_dbm ?? null;
   }
 
   /** True only when RF is confirmed off; null when it cannot be known. A pretend carrier counts as RF on. */

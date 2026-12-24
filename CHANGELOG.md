@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- API: `GET` and `POST /api/v1/transmitter/level-ceiling` (action `ceiling.set`): the stored ceiling of the output level. Only with the RF off. Lowering it needs `inhibit`; raising it or setting the first one needs the new permission `level_ceiling` (administrator) and a confirmation. It is audited, kept across restarts and not changed by a backup. The reading `frequency.level_ceiling` gives it, or unavailable while none is set. Simulation only.
+
 - `POST /api/v1/clock/holdover/renew`: a person with the `arm` permission renews the time without a time reference, for FM only and with `confirm` true. Refused while a DAB channel is enabled, with the local only lock, without a fresh reading or without a configured period; it arms and starts nothing, and accepted and refused orders are in the audit. Simulation only. The contracts of SYNWAVE-CORE are synced.
 - README (eight languages) and project manifest: Node.js 22.13 or newer is needed; the number of automated tests of the CI.
 - Catalogs of SYNWAVE-CORE synced (quantities 1.2, faults 205 and 304): the readings add the heatsink base temperature, the running hours of each fan, the loads switched off and the stored ceiling of the output level, all simulated; nothing sheds loads or applies the ceiling.

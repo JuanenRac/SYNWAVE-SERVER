@@ -33,7 +33,7 @@ test("every quantity of the catalog is read, says it is simulated and fits the c
 
 test("the quantities of the catalog 1.2 have a simulated figure", () => {
   const bench = build();
-  for (const [id, instance] of [["supply.load_shed"], ["thermal.heatsink_base_temperature"], ["fans.running_hours", "1"], ["fans.running_hours", "2"], ["frequency.level_ceiling"]] as [string, string?][]) {
+  for (const [id, instance] of [["supply.load_shed"], ["thermal.heatsink_base_temperature"], ["fans.running_hours", "1"], ["fans.running_hours", "2"]] as [string, string?][]) {
     assert.equal(one(bench, id, instance).quality, "VALID", id);
   }
 });

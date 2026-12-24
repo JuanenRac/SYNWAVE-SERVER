@@ -22,6 +22,8 @@ export interface PlantState {
   carrier: boolean;
   values: Record<string, boolean | number | string>;
   sourceId: string;
+  /** The stored ceiling of the output level in dBm; null: none was set. */
+  levelCeiling: number | null;
 }
 
 export type Reading = Record<string, unknown> & { metric_id: string; instance?: string; value: number | null; quality: Quality };
@@ -104,8 +106,8 @@ function figure(state: PlantState, id: string, instance: string): number | null 
     case "frequency.carrier": return Number.isFinite(fmFrequency) ? fmFrequency : null;
     case "frequency.carrier_error": return carrier ? wobble(state, 8, 20) : null;
     case "frequency.output_level": return carrier ? Number(values["fm.1.level_db"]) : null;
-    // A made-up stored ceiling; nothing applies it.
-    case "frequency.level_ceiling": return 10;
+    // What was stored through the API; nothing applies it to a level.
+    case "frequency.level_ceiling": return state.levelCeiling;
     case "frequency.reference_source": return referenceLost ? 0 : 1;
     case "frequency.reference_locked": return referenceLost ? 0 : 1;
     case "frequency.reference_error": return referenceLost ? null : wobble(state, 0.4, 21);
