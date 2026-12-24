@@ -453,6 +453,11 @@ export class Api {
         run: (command) => system.clearFault(command.target),
       },
       {
+        // The command is the order of a person: nothing else in the server sends it.
+        method: "POST", path: "/api/v1/clock/holdover/renew", permission: "arm", action: "holdover.renew",
+        target: () => "clock", run: (command) => system.renewHoldover(command.actor, command.parameters?.confirm),
+      },
+      {
         method: "GET", path: "/api/v1/notifications", permission: "read",
         run: () => system.noticeHub?.view() ?? noticesOff(system.config.notices),
       },

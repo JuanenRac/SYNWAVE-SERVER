@@ -1511,6 +1511,44 @@ paths:
           $ref: "#/components/responses/PayloadTooLarge"
         "500":
           $ref: "#/components/responses/InternalFault"
+  /api/v1/clock/holdover/renew:
+    post:
+      operationId: renewHoldover
+      tags: [commands]
+      summary: "Renew the time without a reference, FM only"
+      description: "While the external time reference is lost, a person may start a new period without it, for FM only. parameters carry confirm true (else INVALID_STATE with details.reason confirmation_required). Also refused with BUSY without a fresh reading, LOCAL_ONLY with the local only lock, and INVALID_STATE with details.reason reference_present, dab_needs_reference (a DAB channel is enabled: DAB waits for the reference) or period_not_configured. It only moves reference.lost_at to now: it never arms, starts or unmutes anything and closes no alarm. Accepted and refused renewals are written to the audit."
+      x-synwave-permission: arm
+      x-synwave-action: holdover.renew
+      x-synwave-target: clock
+      x-synwave-parameters:
+        $ref: "#/components/schemas/RenewHoldoverParameters"
+      requestBody:
+        $ref: "#/components/requestBodies/Command"
+      responses:
+        "200":
+          description: "Renewed; the resource is the transmitter."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransmitterAnswer"
+        "400":
+          $ref: "#/components/responses/InvalidSchema"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "423":
+          $ref: "#/components/responses/InterlockOpen"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+        "503":
+          $ref: "#/components/responses/Busy"
   /api/v1/sim/faults:
     post:
       operationId: setSimulatorFault
@@ -2696,6 +2734,14 @@ components:
       properties:
         alarm_id:
           type: string
+    RenewHoldoverParameters:
+      type: object
+      description: "The parameters of holdover.renew."
+      required: [confirm]
+      properties:
+        confirm:
+          type: boolean
+          description: "true: the person confirmed it."
     SimulatorFaultParameters:
       type: object
       description: "The parameters of sim.fault."
