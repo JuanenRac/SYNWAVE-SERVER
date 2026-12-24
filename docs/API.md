@@ -486,6 +486,15 @@ Unless the link is `ok`, `reading` is `null`: no old figure stands in for a miss
 
 `GET /api/v1/analyzer` also carries `mask` (`limits`, `exceeded`, `worst_margin_db`, `worst_offset_hz`, `simulated`, `measured_at`). Two different measurements in a row that exceed the DAB mask raise the warning `DAB_MASK_EXCEEDED` (805), and two that pass close it. No answer, an old result or a block without a DAB signal changes nothing, also after a restart. The alarm moves nothing on the transmitter. A receiver adds its own noise, so a failure at the far end of the mask may be the receiver's.
 
+`GET /api/v1/analyzer/waterfall` can be asked for a smaller answer, for a client with little memory: `?rows=60&cols=256`. Without them it is the document of the analyzer as it is, which can take several MiB.
+
+| Parameter | Meaning |
+|---|---|
+| `rows` | Only the newest rows, at most this many (1 to 600); the order stays oldest first |
+| `cols` | At most this many levels in each row (1 to 16384). Each one is the strongest of its stretch of the row, so that a narrow signal is not lost; `bin_hz` becomes the width of a level of the newest row |
+
+Each is optional. A row that already fits is not changed, and a value outside its range answers `INVALID_SCHEMA`.
+
 ## History
 
 One line of all the readings is kept every `SYNWAVE_HISTORY_INTERVAL_MS` (10 s), in one file for each UTC day under `history/` of the data folder, for `SYNWAVE_HISTORY_DAYS` (30). Without a data folder only the latest 720 lines are kept, in memory. A figure that is not valid is kept as null. The history is not part of a backup.
