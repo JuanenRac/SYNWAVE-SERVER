@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.0.7] - Screen PIN, level ceiling and DAB multiplex apply
+
 - Copy of the server contract of SYNWAVE-CORE: it now describes `rows` and `cols` of the analyzer waterfall and its `INVALID_SCHEMA` answer. No change of behaviour.
 - RF analyzer: `POST /api/analyzer/tuning` sets the frequency, width and gain of the receiver from a client (reception only), with the role that configures or administers and an entry in the audit. The analyzer is now asked every 500 ms by default (it was 2000). Tested against a pretend analyzer.
 - `GET /api/stations/levels` and the orders `ensemble`, `order`, `output`, `setups` and `preview` under `/api/stations`, with the same roles and audit as the other station orders.
