@@ -5,13 +5,13 @@
 // =============================================================================
 // The routes of the DAB+ streaming stations, apart from /api/v1 like the other
 // routes of the machine: every role that reads may look and listen, the role
-// that may configure changes them, and every order is audited.
+// that may configure or administer changes them, and every order is audited.
 import express, { type Request, type Response, type Router } from "express";
 import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 import type { Api } from "./api.ts";
 import { ApiError } from "./errors.ts";
 import { isObject } from "./schema.ts";
-import { authorise, type Identity } from "./security.ts";
+import { authorise, permissionsOf, type Identity } from "./security.ts";
 import { askStations, LOGO_MAX, openStations, readAnswer } from "./stations.ts";
 
 /** How often a session that is listening is looked at again. */
@@ -37,6 +37,11 @@ export function stationRoutes(api: Api): Router {
     const identity = api.authenticate(api.clientAddress(request), request.headers.authorization);
     authorise(api.security, identity, "read");
     return identity;
+  };
+  /** The stations are changed by who may configure or administer: the engineer and the administrator by default. */
+  const mayChange = (identity: Identity) => {
+    const permissions = permissionsOf(api.security, identity);
+    if (!permissions.configure.includes(identity.role) && !permissions.administer.includes(identity.role)) throw new ApiError("PERMISSION_DENIED");
   };
   /** The number of a station, or null. */
   const ident = (request: Request): number => {
@@ -113,7 +118,7 @@ export function stationRoutes(api: Api): Router {
         actor: identity.actor, role: identity.role, action, target: /^[0-9]{1,2}$/.test(id) ? `station-${id}` : "stations", outcome,
       });
       try {
-        authorise(api.security, identity, "configure");
+        mayChange(identity);
         await new Promise<void>((done, fail) => body(request, response, (error?: unknown) =>
           (error ? fail(new ApiError((error as { status?: number }).status === 413 ? "PAYLOAD_TOO_LARGE" : "INVALID_SCHEMA")) : done())));
         const data = await run(request);

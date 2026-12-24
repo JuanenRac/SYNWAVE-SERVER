@@ -84,6 +84,11 @@ test("whoever reads looks and listens, whoever configures changes, and each orde
   assert.equal((await call("/1/logo/delete", "engineer", {})).status, 200);
   assert.equal((await call("/monitor", "engineer", { station: 1 })).status, 200);
   assert.equal((await call("/1/delete", "engineer", {})).status, 200);
+  assert.equal((await call("", "administrator", { name: "Two" })).status, 200);
+  assert.equal((await call("/1", "administrator", { text: "Hi" })).status, 200);
+  assert.equal((await call("/1/logo", "administrator", PICTURE)).status, 200);
+  assert.equal((await call("/1/delete", "administrator", {})).status, 200);
+  assert.equal((await call("", "operator", { name: "Three" })).status, 403);
   assert.equal((await call("/9/delete", "engineer", {})).status, 404);
   const bad = (await (await call("", "engineer", { url: "file:///x" })).json()) as any;
   assert.deepEqual([bad.error.code, bad.error.details.field], ["INVALID_SCHEMA", "url"]);

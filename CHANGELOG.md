@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- The administrator, as well as the engineer, may add, change and remove streaming stations (permission `configure` or `administer`). A PIN session of the screen still may not.
+
 ## [0.0.6] - Screen PIN, level ceiling and DAB multiplex apply
 
 - The orders for the streaming stations are limited per address, 60 a minute by default (`SYNWAVE_STATION_ORDERS_PER_MINUTE`).

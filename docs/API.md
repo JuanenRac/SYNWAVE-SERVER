@@ -534,7 +534,7 @@ Not part of `/api/v1` nor of the OpenAPI contract yet. Answers have the usual en
 | Request | Permission | What it does |
 |---|---|---|
 | `GET /api/stations` | `read` | `enabled` and the `report` of the service: each station with its source on air, levels, title, state of its multiplexer input and alarms |
-| `POST /api/stations`, `POST /api/stations/{id}`, `POST /api/stations/{id}/delete` | `configure` | add, change, remove |
+| `POST /api/stations`, `POST /api/stations/{id}`, `POST /api/stations/{id}/delete` | `configure` or `administer` | add, change, remove |
 | `GET`, `POST /api/stations/{id}/logo`, `POST /api/stations/{id}/logo/delete` | `read` / `configure` | the logo (the body of the upload is the picture, at most 2 MB) |
 | `GET /api/stations/{id}/listen` | `read` | its audio while the session lasts: 16 bit PCM, 48 kHz, stereo |
-| `POST /api/stations/monitor` `{"station": n or null}` | `configure` | play it on the audio output of the computer |
+| `POST /api/stations/monitor` `{"station": n or null}` | `configure` or `administer` | play it on the audio output of the computer |
