@@ -568,7 +568,7 @@ export class System {
   settingsView() {
     return {
       settings_version: settingsCatalog.settings_version, generation: this.generation, rf_off: this.rfOff(),
-      can_rollback: this.previous !== null, values: { ...this.simulator.values },
+      can_rollback: this.previous !== null, values: { ...this.simulator.values }, history_space: this.history.space(),
     };
   }
 
@@ -610,6 +610,13 @@ export class System {
     const errors: SettingError[] = checkChanges(changes, {
       current: this.written, roles: [who.role as never], rfOff: this.rfOff(), permissions,
     });
+    const days = changes["system.history_days"];
+    const space = this.history.space();
+    // Keeping more days than before needs room for them on the disk; keeping fewer is always possible.
+    if (errors.length === 0 && typeof days === "number" && space !== null && days > space.days_max &&
+      days > Number(this.simulator.values["system.history_days"])) {
+      errors.push({ setting: "system.history_days", code: "INVALID_STATE", reason: `the disk has room for at most ${space.days_max} days` });
+    }
     if (errors.length > 0) {
       const code = (["PERMISSION_DENIED", "INVALID_SCHEMA", "RF_PLAN_CONFLICT", "INVALID_STATE"] as const)
         .find((item) => errors.some((error) => error.setting !== "" && error.code === item)) ?? "INVALID_SCHEMA";

@@ -46,18 +46,18 @@ async function bench(context: TestContext, status = 200) {
   return { orders, tune, built };
 }
 
-test("who configures or administers tunes the receiver, and each order is audited", async (context) => {
+test("who configures, administers or maintains tunes the receiver, and each order is audited", async (context) => {
   const { orders, tune, built } = await bench(context);
   const order = { frequency_hz: 98_500_000, sample_rate_hz: 1_024_000, gain_db: 30.5 };
-  for (const role of ["engineer", "administrator"] as const) {
+  for (const role of ["engineer", "administrator", "service"] as const) {
     const answer = await tune(role, order);
     assert.equal(answer.status, 200);
     assert.deepEqual(answer.body.data.tuning, { tunable: true, ...order });
   }
   assert.deepEqual(orders[0], { path: "/api/v1/analyzer/tuning", type: "application/json", body: order });
-  for (const role of ["viewer", "operator", "service", "auditor"] as const) assert.equal((await tune(role, order)).status, 403, role);
+  for (const role of ["viewer", "operator", "auditor"] as const) assert.equal((await tune(role, order)).status, 403, role);
   assert.equal((await tune(null, order)).status, 401);
-  assert.equal(orders.length, 2);
+  assert.equal(orders.length, 3);
   const audit = JSON.stringify(built.get("/api/v1/audit/events", "administrator").body);
   assert.ok(audit.includes("analyzer.tune") && audit.includes("PERMISSION_DENIED"));
 });

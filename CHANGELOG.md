@@ -4,6 +4,9 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- History: the days kept (`system.history_days`) are now limited by the disk. `GET /api/v1/settings` carries `history_space` (bytes of a day, bytes used and the most days there is room for, a tenth of the volume left free), and raising the setting above it is refused. The factory value stays 30 days.
+- RF analyzer: the account with the role `service` may also tune the receiver (reception only), not from the screen.
+
 ## [0.0.7] - Screen PIN, level ceiling and DAB multiplex apply
 
 - Copy of the server contract of SYNWAVE-CORE: it now describes `rows` and `cols` of the analyzer waterfall and its `INVALID_SCHEMA` answer. No change of behaviour.

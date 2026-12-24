@@ -488,7 +488,7 @@ Unless the link is `ok`, `reading` is `null`: no old figure stands in for a miss
 
 ### Tuning the receiver
 
-`POST /api/analyzer/tuning` (apart from `/api/v1`, like the routes of the stations) takes one or more of `frequency_hz`, `sample_rate_hz` (the width seen) and `gain_db`, as numbers, and passes them to the analyzer, which checks their ranges. It is **reception only**: nothing of it touches the transmitter. The permission is that of the stations (`configure` or `administer`: by default the engineer and the administrator; never a PIN session of the screen). Every order is written to the audit (`analyzer.tune`) and at most 60 per minute are taken from one address. The answer carries `tuning` (`tunable`, `frequency_hz`, `sample_rate_hz`, `gain_db`, `spans_hz`), which is also in the `reading` of `GET /api/v1/analyzer`.
+`POST /api/analyzer/tuning` (apart from `/api/v1`, like the routes of the stations) takes one or more of `frequency_hz`, `sample_rate_hz` (the width seen) and `gain_db`, as numbers, and passes them to the analyzer, which checks their ranges. It is **reception only**: nothing of it touches the transmitter. It takes the permission of the stations (`configure` or `administer`: by default the engineer and the administrator) or the role `service`; never a PIN session of the screen. Every order is written to the audit (`analyzer.tune`) and at most 60 per minute are taken from one address. The answer carries `tuning` (`tunable`, `frequency_hz`, `sample_rate_hz`, `gain_db`, `spans_hz`), which is also in the `reading` of `GET /api/v1/analyzer`.
 
 | Error | Meaning |
 |---|---|
@@ -509,7 +509,7 @@ Each is optional. A row that already fits is not changed, and a value outside it
 
 ## History
 
-One line of all the readings is kept every `SYNWAVE_HISTORY_INTERVAL_MS` (10 s), in one file for each UTC day under `history/` of the data folder, for `SYNWAVE_HISTORY_DAYS` (30). Without a data folder only the latest 720 lines are kept, in memory. A figure that is not valid is kept as null. The history is not part of a backup.
+One line of all the readings is kept every `SYNWAVE_HISTORY_INTERVAL_MS` (10 s), in one file for each UTC day under `history/` of the data folder, for the days of the setting `system.history_days`, or `SYNWAVE_HISTORY_DAYS` (30) while it is not written. Without a data folder only the latest 720 lines are kept, in memory. A figure that is not valid is kept as null. The history is not part of a backup.
 
 `GET /api/v1/history?metric_id=pa.forward_power&instance=1&from=...&to=...&limit=...` answers `{metric_id, instance, unit, origin, from, to, thinned, points: [{t, value, min, max}]}`. `to` is now and `from` one hour before it when not given; the range is at most 31 days; more lines than `limit` (1000, at most 5000) are gathered in equal spans of time, with their mean, minimum and maximum.
 
@@ -517,7 +517,7 @@ One line of all the readings is kept every `SYNWAVE_HISTORY_INTERVAL_MS` (10 s),
 
 ## Settings
 
-`GET /api/v1/settings/catalog` gives every setting of SYNWAVE-CORE: type, range, factory value, permission, instances, names in eight languages and `apply` (`live`, `live_gap` or `rf_off`). `GET /api/v1/settings` answers `{settings_version, generation, rf_off, can_rollback, values}` with every value in force. Alarm limits are written as `alarm.<quantity>.<field>` and appear once written.
+`GET /api/v1/settings/catalog` gives every setting of SYNWAVE-CORE: type, range, factory value, permission, instances, names in eight languages and `apply` (`live`, `live_gap` or `rf_off`). `GET /api/v1/settings` answers `{settings_version, generation, rf_off, can_rollback, values}` with every value in force. It also carries `history_space` (`{bytes_per_day, used_bytes, days_max}`, or null without a data folder, before the first line or when the disk cannot be read): raising `system.history_days` above `days_max` is refused with `INVALID_STATE`; `days_max` leaves a tenth of the volume free. Lowering it is always accepted and the older files go at the next UTC day. Alarm limits are written as `alarm.<quantity>.<field>` and appear once written.
 
 `POST /api/v1/settings` is a command (`action` `settings.write`, `target` `settings`) with `parameters` `{base_generation, changes: {"fm.1.frequency_hz": 100500000}, confirm}`. It is all or nothing: a wrong setting refuses the whole change, and `error.details.errors` lists `{setting, code, reason}`. A change of a setting that is not `live` needs `confirm: true` (`details.reason` = `confirmation_required`). An `rf_off` setting is refused while `rf_off` is not true; unknown blocks. A change makes a new generation, the answer's `resource` is the new view, and each changed setting is written to the audit with its value before and after. `POST /api/v1/settings/rollback` (`settings.rollback`, `{base_generation, confirm}`) puts the values before the last change back, with the same checks. No setting arms or starts emission. The settings are kept in the data folder and go into backups; the simulated readings follow them. The configuration transactions do not take a setting of the catalog.
 

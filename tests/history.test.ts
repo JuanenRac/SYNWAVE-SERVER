@@ -86,3 +86,28 @@ test("what is not a real query is refused", () => {
   assert.equal(error(bench.get("/api/v1/history?metric_id=no.such")).code, "NOT_FOUND");
   assert.equal(error(bench.get("/api/v1/history/export?metric_id=no.such")).code, "NOT_FOUND");
 });
+
+test("the days kept are raised only as far as the disk has room, and always lowered", () => {
+  const bench = build({ SYNWAVE_DATA_DIR: folder() });
+  const view = () => data(bench.get("/api/v1/settings"));
+  assert.equal(data(build().get("/api/v1/settings")).history_space, null, "without a data folder");
+  bench.advance(1000);
+  const perDay = view().history_space.bytes_per_day as number;
+  assert.ok(perDay > 0 && view().history_space.used_bytes > 0);
+  // A disk with a tenth kept free and room for about forty days.
+  bench.system.history.disk = () => ({ total_bytes: perDay * 100, free_bytes: perDay * 50 });
+  const room = view().history_space.days_max as number;
+  assert.ok(room >= 39 && room <= 40, String(room));
+  const write = (days: number) => bench.post("/api/v1/settings", "engineer",
+    bench.command("engineer", "settings.write", "settings", { base_generation: bench.system.generation, changes: { "system.history_days": days } }));
+  const refused = write(200);
+  assert.equal(refused.status, 409);
+  assert.equal(error(refused).details.errors[0].reason, `the disk has room for at most ${room} days`);
+  assert.equal(view().values["system.history_days"], 30);
+  assert.equal(write(room).status, 200);
+  // The disk fills up: what was accepted stays, and fewer days are still accepted.
+  bench.system.history.disk = () => ({ total_bytes: perDay * 100, free_bytes: 0 });
+  assert.equal(view().history_space.days_max, 1);
+  assert.equal(write(7).status, 200);
+  assert.equal(write(8).status, 409);
+});
