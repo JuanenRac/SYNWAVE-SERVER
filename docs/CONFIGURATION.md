@@ -130,6 +130,18 @@ The bot of the owner of the unit, which only sends. The text passes through a th
 | `SYNWAVE_NOTICE_ESCALATE_MINUTES` | 0 | A `CRITICAL` alarm that nobody acknowledges is told again after this time, by every channel but syslog; 0: never |
 | `SYNWAVE_NOTICE_ESCALATE_TIMES` | 3 | Most times one alarm is told again |
 
+## Scheduled backup and metrics
+
+All off by default.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `SYNWAVE_BACKUP_DIR` | empty | Folder that already exists, such as a mounted disk; empty: no scheduled backup |
+| `SYNWAVE_BACKUP_PASSPHRASE_FILE` | empty | File with the passphrase (12 characters or more); needed with the folder. Readable by the account of the server only, and kept apart from the backups |
+| `SYNWAVE_BACKUP_HOURS` | 24 | Hours between backups (1 to 720) |
+| `SYNWAVE_BACKUP_KEEP` | 7 | Backups kept in the folder (1 to 365) |
+| `SYNWAVE_METRICS_TOKEN_SHA256` | empty | SHA-256, in hexadecimal, of the token that may read `/metrics`; empty: no route |
+
 ## Updates
 
 All off by default.

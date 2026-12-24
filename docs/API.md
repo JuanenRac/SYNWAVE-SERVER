@@ -95,6 +95,8 @@ These routes are not part of `/api/v1` nor of the radio contract of SYNWAVE-CORE
 | `POST /api/admin/users/{name}/delete` | administrator | `confirm` |
 | `POST /api/admin/backup` | administrator | `passphrase` (12 characters or more); answers the backup |
 | `POST /api/admin/backup/restore` | administrator | `passphrase`, `backup`, `confirm` |
+| `POST /api/admin/backup/verify` | administrator | `passphrase`, `backup`; opens and checks it and changes nothing |
+| `GET /api/admin/backup/schedule` | administrator | the backups the server makes by itself: the latest, the number kept and the last error |
 
 The `id` of a session only names it in these lists: it cannot be used to sign in. `GET /api/admin/roles` answers the lists as the security file leaves them; no route changes them.
 
@@ -116,7 +118,21 @@ Every valid reading is watched against the `limits`, `hysteresis`, `raise_delay_
 
 With a data folder, the configuration in force and its generation, the alarms (latched faults included), the audit, the last request to mute and the start of a holdover outlive a restart. A state that cannot be read is kept aside (`state.json.bad-...`) and raises the latched alarm `STATE_NOT_RESTORED`; a state that cannot be written raises `STATE_NOT_SAVED` and never stops an order.
 
-A backup is encrypted (AES-256-GCM, key by scrypt from the passphrase) and holds that state and the users, but not the security file, the key file or sessions. Restoring needs the mute confirmed and the transmitter disarmed; it replaces settings and users, takes a new configuration generation, closes no active alarm, keeps both audits and ends every session. When the security file has no token of an administrator, a backup without an enabled administrator is refused (`details.reason` = `no_administrator`), so that a restore never leaves a server that nobody can manage.
+A backup is encrypted (AES-256-GCM, key by scrypt from the passphrase) and holds that state, the users and their preferences, but not the security file, the key file or sessions. Restoring needs the mute confirmed and the transmitter disarmed; it replaces settings and users, takes a new configuration generation, closes no active alarm, keeps both audits and ends every session. When the security file has no token of an administrator, a backup without an enabled administrator is refused (`details.reason` = `no_administrator`), so that a restore never leaves a server that nobody can manage.
+
+With `SYNWAVE_BACKUP_DIR` the server also makes a backup by itself every `SYNWAVE_BACKUP_HOURS` hours, encrypted with the passphrase of the file `SYNWAVE_BACKUP_PASSPHRASE_FILE`, and keeps the latest `SYNWAVE_BACKUP_KEEP`. The folder has to exist: it is never created, so that nothing lands on the system disk when the other one is not mounted. Each backup is read back after writing; one that cannot be read is removed. A failure is the event `BACKUP_FAILED` and is tried again after an hour. To rehearse a restore without changing anything, send the file to `POST /api/admin/backup/verify`.
+
+## Preflight, monthly report and preferences
+
+`GET /api/v1/preflight` answers one line for each condition of the transmitter and of the server, with `PASS`, `WARNING`, `BLOCK`, `NOT_APPLICABLE` or `NOT_EVALUATED` (nothing reports it: the simulator says nothing about most conditions of the transmitter), and `ready` when nothing blocks or is unknown. `can_arm` is always false: there is no order that arms.
+
+`GET /api/v1/reports/monthly?month=2030-01` answers the hours recorded and with forward power, the interruptions of the readings, the alarms raised and the requests to mute. It is made from what is kept: the history (`SYNWAVE_HISTORY_DAYS`), the latest 1000 closed alarms and the latest entries of the audit, from `audit.since`. A figure without data is null, and every figure comes from the simulator.
+
+`GET /api/v1/preferences` answers the language, the theme and the units of whoever asks, with the choices. `POST /api/v1/preferences` with the action `preferences.write`, the target `preferences` and `parameters.changes` changes them. With `SYNWAVE_DATA_DIR` they are kept in `preferences.json`.
+
+## Metrics
+
+With `SYNWAVE_METRICS_TOKEN_SHA256`, `GET /metrics` answers figures in the text format of Prometheus: health, active alarms, the valid readings with their `origin`, and the state of the scheduled backup. It takes only the token with that SHA-256, sent as `Authorization: Bearer`, and that token opens nothing else. Without the variable there is no such route. It is outside the contract of `/api/v1`.
 
 ## Routes
 
@@ -125,6 +141,10 @@ A backup is encrypted (AES-256-GCM, key by scrypt from the passphrase) and holds
 | Route | Action |
 |---|---|
 | `GET /api/v1/me` | `read` |
+| `GET /api/v1/preflight` | `read` |
+| `GET /api/v1/reports/monthly` | `read` |
+| `GET /api/v1/preferences` | `read` |
+| `POST /api/v1/preferences` | `read` |
 | `GET /api/v1/system` | `read` |
 | `GET /api/v1/capabilities` | `read` |
 | `GET /api/v1/transmitter` | `read` |

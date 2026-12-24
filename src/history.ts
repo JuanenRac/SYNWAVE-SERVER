@@ -117,7 +117,7 @@ export class History {
   }
 
   /** The lines of a range, oldest first. A line that cannot be understood is passed over. */
-  private *lines({ from, to }: Range): Generator<Line> {
+  *lines({ from, to }: Range): Generator<Line> {
     if (this.folder === null) {
       for (const line of this.memory) if (line.t >= from && line.t <= to) yield line;
       return;

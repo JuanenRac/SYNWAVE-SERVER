@@ -9,7 +9,7 @@
 import express, { type Request, type Response, type Router } from "express";
 import { refuse } from "./accounts.ts";
 import type { Api } from "./api.ts";
-import { makeBackup, restoreBackup } from "./backup.ts";
+import { makeBackup, readBackup, restoreBackup } from "./backup.ts";
 import { ApiError } from "./errors.ts";
 import { ACTIONS, type Identity } from "./security.ts";
 import { ROLES } from "./shared.ts";
@@ -166,10 +166,20 @@ export function adminRoutes(api: Api): Router {
   route("post", "/admin/users/:name/delete", "user.delete", "administrator", ({ identity, param, fields }) => {
     confirmed(fields);
     accounts.remove(identity.actor, param);
+    api.system.preferences.forget(param);
     return users();
   });
 
   route("post", "/admin/backup", "backup.create", "administrator", ({ fields }) => makeBackup(api.system, accounts, fields.passphrase));
+  route("get", "/admin/backup/schedule", "backup.view", "administrator", () => api.backups.view());
+  /** The rehearsal of a restore: the backup is opened and checked, and nothing changes. */
+  route("post", "/admin/backup/verify", "backup.verify", "administrator", async ({ fields }) => {
+    const content = await readBackup(fields.passphrase, fields.backup);
+    return {
+      valid: true, config_generation: content.state.generation, users: content.users.length,
+      alarms: content.state.alarms.length, audit_entries: content.state.audit.length,
+    };
+  }, large);
   route("post", "/admin/backup/restore", "backup.restore", "administrator", async ({ fields }) => {
     confirmed(fields);
     const tokenAdministrator = api.security.users.some((user) => user.role === "administrator");

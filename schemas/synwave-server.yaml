@@ -636,6 +636,139 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/InternalFault"
+  /api/v1/preflight:
+    get:
+      operationId: getPreflight
+      tags: [read]
+      summary: "The check before putting the unit to work"
+      description: "What holds, what blocks and what nobody can tell yet, one line for each condition of the transmitter and of the server. It only reads; can_arm is always false."
+      x-synwave-permission: read
+      responses:
+        "200":
+          description: "The checks."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/Preflight"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+  /api/v1/reports/monthly:
+    get:
+      operationId: getMonthlyReport
+      tags: [read]
+      summary: "The figures of one month"
+      description: "Hours recorded and with forward power, interruptions of the readings, alarms raised and requests to mute, from what the server keeps. A figure without data is null. Every figure comes from the simulator."
+      x-synwave-permission: read
+      parameters:
+        - name: month
+          in: query
+          required: false
+          description: "A UTC month such as 2030-01. Default: the current one."
+          schema:
+            type: string
+      responses:
+        "200":
+          description: "The report."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/MonthlyReport"
+        "400":
+          $ref: "#/components/responses/InvalidSchema"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+  /api/v1/preferences:
+    get:
+      operationId: getPreferences
+      tags: [read]
+      summary: "Language, theme and units of the caller"
+      description: "Of whoever asks, with the choices there are."
+      x-synwave-permission: read
+      responses:
+        "200":
+          description: "The preferences."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/Preferences"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+    post:
+      operationId: writePreferences
+      tags: [commands]
+      summary: "Change the preferences of the caller"
+      description: "parameters.changes names what changes; the rest stays. The preferences are those of the actor, never of anybody else."
+      x-synwave-permission: read
+      x-synwave-action: preferences.write
+      x-synwave-target: "preferences"
+      x-synwave-parameters:
+        $ref: "#/components/schemas/WritePreferencesParameters"
+      requestBody:
+        $ref: "#/components/requestBodies/Command"
+      responses:
+        "200":
+          description: "The preferences now in force."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          command:
+                            $ref: "../schemas/command-result.schema.json"
+                          resource:
+                            $ref: "#/components/schemas/Preferences"
+        "400":
+          $ref: "#/components/responses/InvalidSchema"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalFault"
   /api/v1/alarms:
     get:
       operationId: listAlarms
@@ -2053,6 +2186,134 @@ components:
           schema:
             $ref: "#/components/schemas/ErrorEnvelope"
   schemas:
+    Preflight:
+      type: object
+      required: [checks, ready, can_arm, simulated]
+      properties:
+        checks:
+          type: array
+          items:
+            type: object
+            required: [id, group, result]
+            properties:
+              id:
+                type: string
+              group:
+                type: string
+                enum: [transmitter, server]
+              result:
+                type: string
+                enum: [PASS, WARNING, BLOCK, NOT_APPLICABLE, NOT_EVALUATED]
+        ready:
+          type: boolean
+          description: "Nothing blocks and nothing is left unevaluated."
+        can_arm:
+          type: boolean
+          const: false
+        simulated:
+          type: boolean
+    MonthlyReport:
+      type: object
+      required: [month, from, to, complete, simulated, readings, alarms, audit]
+      properties:
+        month:
+          type: string
+        from:
+          type: string
+          format: date-time
+        to:
+          type: string
+          format: date-time
+        complete:
+          type: boolean
+          description: "The month is over."
+        simulated:
+          type: boolean
+        readings:
+          type: object
+          required: [origin, samples, first_at, last_at, recorded_hours, on_air_hours, interruptions, interrupted_hours]
+          properties:
+            origin:
+              type: [string, "null"]
+            samples:
+              type: integer
+              minimum: 0
+            first_at:
+              type: [string, "null"]
+            last_at:
+              type: [string, "null"]
+            recorded_hours:
+              type: number
+            on_air_hours:
+              type: [number, "null"]
+              description: "Hours with forward power above zero; null without a reading."
+            interruptions:
+              type: [integer, "null"]
+              description: "Times the readings stopped for more than three intervals."
+            interrupted_hours:
+              type: [number, "null"]
+        alarms:
+          type: object
+          required: [raised, by_severity, by_code, unacknowledged]
+          properties:
+            raised:
+              type: integer
+              minimum: 0
+            by_severity:
+              type: object
+              additionalProperties:
+                type: integer
+            by_code:
+              type: object
+              additionalProperties:
+                type: integer
+            unacknowledged:
+              type: integer
+              minimum: 0
+        audit:
+          type: object
+          required: [since, mute_requests]
+          properties:
+            since:
+              type: [string, "null"]
+              description: "The oldest entry kept; what is older is not counted."
+            mute_requests:
+              type: integer
+              minimum: 0
+    Preferences:
+      type: object
+      required: [preferences, choices]
+      properties:
+        preferences:
+          $ref: "#/components/schemas/WritePreferencesChanges"
+        choices:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+    WritePreferencesChanges:
+      type: object
+      additionalProperties: false
+      properties:
+        language:
+          type: string
+          enum: [en, es, de, fr, it, ja, zh, pt]
+        theme:
+          type: string
+          enum: [system, light, dark]
+        temperature_unit:
+          type: string
+          enum: [celsius, fahrenheit]
+        power_unit:
+          type: string
+          enum: [watt, dbm]
+    WritePreferencesParameters:
+      type: object
+      required: [changes]
+      properties:
+        changes:
+          $ref: "#/components/schemas/WritePreferencesChanges"
     AnalyzerReading:
       type: object
       required: [enabled, link, link_age_ms, reading]
