@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- README (eight languages) and architecture page: what the repository does today and the current number of automated tests.
+- CI: a push starts the workflow only on `main`, so a pull request is checked once.
 - Network settings of the DAB chain from the server: `POST /api/stations/network` (switch `network`) for the multiplex of the stations, `multiplex.apply` also takes `network`, and the telemetry and the view of the multiplex say `network` and `takes_network`.
 
 - A level written by hand above the licensed limit is now refused with the reason and the limit, instead of being taken and cut at the output.
