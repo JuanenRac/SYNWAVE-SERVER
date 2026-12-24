@@ -17,6 +17,7 @@ import { createSynwaveServer } from "../src/app.ts";
 import type { Role } from "../src/contract.ts";
 import { LogBook } from "../src/logbook.ts";
 import { stationsConfigFrom } from "../src/stations.ts";
+import { StationSwitchStore } from "../src/stationSwitches.ts";
 import { build, removeFolder, TOKENS } from "./helpers.ts";
 
 const folder = mkdtempSync(join(tmpdir(), "synwave-stations-"));
@@ -117,6 +118,42 @@ test("without the service set up the list says so and orders are refused", async
   const view = (await (await call("", "viewer")).json()) as any;
   assert.deepEqual([view.data.enabled, view.data.report], [false, null]);
   assert.equal((await call("", "engineer", { name: "One" })).status, 409);
+});
+
+test("a function switched off is refused whoever asks, turning things off never is, and the switches are kept", async (context) => {
+  const data = mkdtempSync(join(folder, "data-"));
+  const { call, seen, built } = await bench(context, true, { SYNWAVE_DATA_DIR: data });
+  const view = async () => ((await (await call("", "viewer")).json()) as any).data.switches;
+  assert.ok(Object.values(await view()).every((on) => on === true));
+  assert.equal((await call("/switches", "viewer", { edit: false })).status, 403);
+  for (const bad of [{}, { edit: "no" }, { other: false }]) assert.equal((await call("/switches", "engineer", bad)).status, 400);
+  const all = Object.fromEntries(Object.keys(await view()).map((name) => [name, false]));
+  assert.equal((await call("/switches", "engineer", all)).status, 200);
+  const before = seen.length;
+  const refusals: [string, object | undefined][] = [
+    ["/levels", undefined], ["/1/listen", undefined], ["", { name: "One" }], ["/1", { text: "Hi" }], ["/1/delete", {}], ["/1/logo/delete", {}],
+    ["/ensemble", { label: "Mux" }], ["/order", { ids: [1] }], ["/setups", { action: "new" }], ["/output", { running: true }],
+    ["/preview", { url: "http://radio.example/a" }], ["/monitor", { station: 1 }],
+  ];
+  for (const [path, body] of refusals) {
+    const answer = await call(path, "engineer", body);
+    assert.deepEqual([answer.status, ((await answer.json()) as any).error.details.reason], [409, "feature_off"], path);
+  }
+  assert.equal(seen.length, before);
+  for (const [path, body] of [["/output", { running: false }], ["/preview", {}], ["/monitor", { station: null }]] as const) {
+    assert.equal((await call(path, "engineer", body)).status, 200, path);
+  }
+  assert.ok(built.system.audit.some((entry) => entry.action === "station.switches" && entry.outcome === "ACCEPTED"));
+  assert.ok(built.system.audit.some((entry) => entry.action === "station.add" && entry.outcome === "feature_off"));
+  assert.equal(new StationSwitchStore(data, () => 0).view().edit, false);
+});
+
+test("a channel mode is one of the known ones, and passed on as written", async (context) => {
+  const { call, seen } = await bench(context);
+  assert.equal((await call("", "engineer", { name: "One", channel_mode: "mono" })).status, 200);
+  const refused = (await (await call("/1", "engineer", { channel_mode: "surround" })).json()) as any;
+  assert.deepEqual([refused.error.code, refused.error.details.field], ["INVALID_SCHEMA", "channel_mode"]);
+  assert.deepEqual(seen.map((entry) => JSON.parse(entry.body)), [{ name: "One", channel_mode: "mono" }]);
 });
 
 test("orders are limited per address; reading is not", async (context) => {

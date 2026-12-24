@@ -12,16 +12,20 @@ import type { Api } from "./api.ts";
 import { ApiError } from "./errors.ts";
 import { isObject } from "./schema.ts";
 import { authorise, permissionsOf, type Identity } from "./security.ts";
+import type { StationSwitch } from "./stationSwitches.ts";
 import { askStations, LOGO_MAX, openStations, readAnswer } from "./stations.ts";
 
 /** How often a session that is listening is looked at again. */
 const RECHECK_MS = 5_000;
+/** The channel modes a station may name; which of them a codec takes is for the station service to say. */
+const CHANNEL_MODES = ["stereo", "mono", "joint_stereo", "dual_mono", "parametric_stereo"];
 
 export function stationRoutes(api: Api): Router {
   const router = express.Router();
   const small = express.json({ limit: "16kb" });
   const picture = express.raw({ type: () => true, limit: LOGO_MAX });
   const config = () => api.system.config.stations;
+  const switches = api.system.stationSwitches;
   // Orders are counted by address; reading and listening are not, a page asks for levels all the time.
   const orders = rateLimit({
     windowMs: 60_000, limit: api.system.config.stationOrdersPerMinute, standardHeaders: false, legacyHeaders: false,
@@ -55,7 +59,7 @@ export function stationRoutes(api: Api): Router {
       reader(request);
       const enabled = config().url !== "";
       const report = enabled ? await askStations(config(), "GET", "/status") : null;
-      response.status(200).set("Cache-Control", "no-store").json(api.reply({ enabled, report }).body);
+      response.status(200).set("Cache-Control", "no-store").json(api.reply({ enabled, report, switches: switches.view() }).body);
     } catch (thrown) {
       refused(response, thrown);
     }
@@ -65,6 +69,7 @@ export function stationRoutes(api: Api): Router {
   router.get("/levels", async (request: Request, response: Response) => {
     try {
       reader(request);
+      switches.need("levels");
       const enabled = config().url !== "";
       const report = enabled ? await askStations(config(), "GET", "/levels") : null;
       response.status(200).set("Cache-Control", "no-store").json(api.reply({ enabled, report }).body);
@@ -90,6 +95,7 @@ export function stationRoutes(api: Api): Router {
     try {
       reader(request);
       const authorization = request.headers.authorization ?? "";
+      switches.need("listen");
       const answer = await openStations(config(), "GET", `/listen/${ident(request)}`, undefined, 15_000);
       if (answer.statusCode !== 200) {
         answer.destroy();
@@ -146,6 +152,9 @@ export function stationRoutes(api: Api): Router {
 
   const fields = (request: Request): Buffer => {
     if (!isObject(request.body)) throw new ApiError("INVALID_SCHEMA");
+    if ("channel_mode" in request.body && !CHANNEL_MODES.includes(request.body.channel_mode as string)) {
+      throw new ApiError("INVALID_SCHEMA", `channel_mode: ${CHANNEL_MODES.join(", ")}`, { reason: "station_not_accepted", field: "channel_mode" });
+    }
     // HE-AAC is only ever on because a person said so: nothing but true or false is passed on.
     if ("sbr" in request.body && typeof request.body.sbr !== "boolean") {
       throw new ApiError("INVALID_SCHEMA", "sbr: true or false", { reason: "station_not_accepted", field: "sbr" });
@@ -153,25 +162,38 @@ export function stationRoutes(api: Api): Router {
     return Buffer.from(JSON.stringify(request.body), "utf8");
   };
 
-  order("/", "station.add", small, (request) => askStations(config(), "POST", "/stations", fields(request)));
-  order("/monitor", "station.monitor", small, (request) => askStations(config(), "POST", "/monitor", fields(request)));
+  /** The order runs only while its switch is on. */
+  const switched = (name: StationSwitch, run: (request: Request) => Promise<unknown>) => (request: Request) => {
+    switches.need(name);
+    return run(request);
+  };
+  /** As `switched`, but an order that only turns something off is never refused. */
+  const offAlways = (name: StationSwitch, off: (body: Record<string, unknown>) => boolean, run: (request: Request) => Promise<unknown>) => (request: Request) => {
+    if (!(isObject(request.body) && off(request.body))) switches.need(name);
+    return run(request);
+  };
+
+  order("/switches", "station.switches", small, async (request) => ({ switches: switches.write(request.body) }));
+  order("/", "station.add", small, switched("edit", (request) => askStations(config(), "POST", "/stations", fields(request))));
+  order("/monitor", "station.monitor", small,
+    offAlways("monitor", (body) => body.station === null, (request) => askStations(config(), "POST", "/monitor", fields(request))));
   // The multiplex as a whole. These paths come before "/:id", which would take them for a station.
   const post = (path: string) => (request: Request) => askStations(config(), "POST", path, fields(request));
   const setupAction = (request: Request): string => {
     const asked = isObject(request.body) ? String(request.body.action ?? "") : "";
     return ["save", "load", "duplicate", "delete", "new"].includes(asked) ? `station.setup_${asked}` : "station.setup";
   };
-  order("/ensemble", "station.ensemble", small, (request) => askStations(config(), "PUT", "/ensemble", fields(request)));
-  order("/output", "station.output", small, post("/output"));
-  order("/order", "station.order", small, post("/order"));
-  order("/setups", setupAction, small, post("/setups"));
-  order("/preview", "station.preview", small, post("/preview"));
-  order("/:id", "station.change", small, (request) => askStations(config(), "PUT", `/stations/${ident(request)}`, fields(request)));
-  order("/:id/delete", "station.remove", small, (request) => askStations(config(), "DELETE", `/stations/${ident(request)}`));
-  order("/:id/logo", "station.logo", picture, (request) => {
+  order("/ensemble", "station.ensemble", small, switched("ensemble", (request) => askStations(config(), "PUT", "/ensemble", fields(request))));
+  order("/output", "station.output", small, offAlways("output", (body) => body.running === false, post("/output")));
+  order("/order", "station.order", small, switched("order", post("/order")));
+  order("/setups", setupAction, small, switched("setups", post("/setups")));
+  order("/preview", "station.preview", small, offAlways("preview", (body) => Object.keys(body).length === 0, post("/preview")));
+  order("/:id", "station.change", small, switched("edit", (request) => askStations(config(), "PUT", `/stations/${ident(request)}`, fields(request))));
+  order("/:id/delete", "station.remove", small, switched("edit", (request) => askStations(config(), "DELETE", `/stations/${ident(request)}`)));
+  order("/:id/logo", "station.logo", picture, switched("edit", (request) => {
     if (!Buffer.isBuffer(request.body) || request.body.length === 0) throw new ApiError("INVALID_SCHEMA");
     return askStations(config(), "PUT", `/stations/${ident(request)}/logo`, request.body);
-  });
-  order("/:id/logo/delete", "station.logo_remove", small, (request) => askStations(config(), "DELETE", `/stations/${ident(request)}/logo`));
+  }));
+  order("/:id/logo/delete", "station.logo_remove", small, switched("edit", (request) => askStations(config(), "DELETE", `/stations/${ident(request)}/logo`)));
   return router;
 }

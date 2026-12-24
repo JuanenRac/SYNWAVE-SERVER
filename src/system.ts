@@ -30,6 +30,7 @@ import { CEILING_MAX_DBM, CEILING_MIN_DBM, parseState, type LevelCeiling, type S
 import { VERSION } from "./status.ts";
 import { JsonFile, keepCopy } from "./store.ts";
 import { PreferencesStore } from "./preferences.ts";
+import { StationSwitchStore } from "./stationSwitches.ts";
 import { violations } from "./limits.ts";
 import { holdoverRemaining } from "./reference.ts";
 import { factoryValues, settingsCatalog } from "./catalog.ts";
@@ -204,7 +205,7 @@ const CONDITIONS: Record<string, {
   // Notices have not been delivered for a long time: somebody is not being told (see notices.ts).
   NOTIFY_CHANNEL_FAILED: { severity: "WARNING", latched: false, holds: (s) => s.noticesFailing },
   // The disk does not take the state: a restart now would lose the last changes.
-  STATE_NOT_SAVED: { severity: "ERROR", latched: false, holds: (s) => s.saveFailed || s.auditNotSaved || s.history.saveFailed || s.programme.saveFailed || s.rds.saveFailed || s.rdsSources.saveFailed || s.power.saveFailed || s.nodes.saveFailed || s.inputs.saveFailed || s.preferences.saveFailed },
+  STATE_NOT_SAVED: { severity: "ERROR", latched: false, holds: (s) => s.saveFailed || s.auditNotSaved || s.history.saveFailed || s.programme.saveFailed || s.rds.saveFailed || s.rdsSources.saveFailed || s.power.saveFailed || s.nodes.saveFailed || s.inputs.saveFailed || s.preferences.saveFailed || s.stationSwitches.saveFailed },
 };
 
 /** The level behind an alarm of the limits of a quantity (the first word of its activation condition); null for any other. */
@@ -250,6 +251,7 @@ export class System {
   readonly inputs: InputsService;
   /** What each user likes to see. */
   readonly preferences: PreferencesStore;
+  readonly stationSwitches: StationSwitchStore;
   /** Handing a multiplex to the DAB chain service; off unless both its files are named. */
   private readonly dabMultiplex: DabMultiplex;
   /** The order whose result has not reached the audit yet. */
@@ -332,6 +334,7 @@ export class System {
     this.inputs = new InputsService(clock, this.inputSource, config.dataDir, (type, payload) => this.emit(type, "INFO", payload),
       () => this.programme.view().programme.audio_source ?? null);
     this.preferences = new PreferencesStore(config.dataDir, () => clock.wall().getTime());
+    this.stationSwitches = new StationSwitchStore(config.dataDir, () => clock.wall().getTime());
     this.history = new History(clock, config.dataDir, config.historyIntervalMs, () => Number(this.written["system.history_days"] ?? config.historyDays));
     // Up to 0.0.7 the factory value was 30 days. More than two days of files with nothing chosen is such an installation:
     // it keeps the 30, so that an upgrade removes nothing.
@@ -346,7 +349,7 @@ export class System {
         this.watchAir();
       };
     }
-    if (!restored || this.programme.loadFailed || this.rds.loadFailed || this.rdsSources.loadFailed || this.power.loadFailed || this.nodes.loadFailed || this.inputs.loadFailed || this.preferences.loadFailed) this.raise("STATE_NOT_RESTORED");
+    if (!restored || this.programme.loadFailed || this.rds.loadFailed || this.rdsSources.loadFailed || this.power.loadFailed || this.nodes.loadFailed || this.inputs.loadFailed || this.preferences.loadFailed || this.stationSwitches.loadFailed) this.raise("STATE_NOT_RESTORED");
   }
 
   /** false when there was a saved state and it could not be used; the file is kept aside. */

@@ -479,6 +479,8 @@ Everything says `"origin": "SIMULATED"`: there is no hardware and every figure i
 
 With `SYNWAVE_DAB_CHAIN_FILE` set ([CONFIGURATION.md](CONFIGURATION.md)), `GET /api/v1/telemetry/dab` carries `chain` beside `channels`: the encoder and multiplexer service of the same computer (simulation). `link` is `ok`, `stale`, `unreadable` or `invalid`; unless it is `ok` every figure is null and the lists are empty, and only the age of an old file is kept. It is not part of `channels` nor of the WebSocket message.
 
+`chain` also carries what the multiplexer of SYNWAVE-MUX writes about its network use, which is switched on only in the settings of the chain service (`mux.zmq_enabled`, `mux.watch_multiplex`, `mux.destination.N` and `mux.destination.N.enabled`, all off as shipped): `level_left` and `level_right` of a sub-channel fed by a ZeroMQ encoder (highest sample, 0 to 32767), the input state `disabled` (a ZeroMQ input whose switch is off), `multiplex_updates`, `multiplex_refused` and `destinations` (`id`, `kind`, `enabled`, `packets`, and `errors` for UDP or `connected`, `connections` and `discarded` for TCP). No address of a destination is reported. No route of the server writes these settings.
+
 `POST /api/v1/dab/multiplex` (permission `configure`, action `multiplex.apply`) hands a whole `multiplex.conf` to that service, with `confirm: true`; `POST /api/v1/dab/multiplex/revert` asks for the one that ran before. The server checks the shape of the text and writes it to `SYNWAVE_DAB_APPLY_FILE`; the service checks it with the multiplexer, starts it again and keeps the one before when the new one does not run, so the order is answered `pending` and `GET /api/v1/dab/multiplex` says what became of it: `applied`, `rejected` or `rolled_back` with a `detail`, or `no_answer` after a minute. The order and its result are written to the audit. Simulation; nothing is transmitted.
 
 ## RF analyzer
@@ -568,7 +570,8 @@ Not part of `/api/v1` nor of the OpenAPI contract yet. Answers have the usual en
 
 | Request | Permission | What it does |
 |---|---|---|
-| `GET /api/stations` | `read` | `enabled` and the `report` of the service: each station with its source on air, levels, title, state of its multiplexer input and alarms |
+| `GET /api/stations` | `read` | `enabled` and the `report` of the service: each station with its source on air, levels, title, state of its multiplexer input and alarms; and `switches` of the editor |
+| `POST /api/stations/switches` | `configure` or `administer` | turn functions of the editor on or off (below) |
 | `POST /api/stations`, `POST /api/stations/{id}`, `POST /api/stations/{id}/delete` | `configure` or `administer` | add, change, remove |
 | `GET`, `POST /api/stations/{id}/logo`, `POST /api/stations/{id}/logo/delete` | `read` / `configure` | the logo (the body of the upload is the picture, at most 2 MB) |
 | `GET /api/stations/{id}/listen` | `read` | its audio while the session lasts: 16 bit PCM, 48 kHz, stereo |
@@ -581,6 +584,12 @@ Not part of `/api/v1` nor of the OpenAPI contract yet. Answers have the usual en
 | `POST /api/stations/preview` | `configure` or `administer` | measure (and listen to, as station 0) a stream that is not in the multiplex, or stop with `{}` |
 
 `sbr` (true or false) in the body of an add or a change asks for HE-AAC (SBR) on that station. It is off as shipped: the server never adds it, and refuses any other value. It is meant for about 32 to 80 kbit/s and has only been checked with software decoders. A station service that offers it says `"sbr_available": true` in its `report`; one that does not refuses the field.
+
+`channel_mode` (`stereo`, `mono`, `joint_stereo`, `dual_mono` or `parametric_stereo`) in the body of an add or a change is passed to the service; any other value is refused. A station service says which ones it takes in `report.channel_modes`, per codec (`{"dab+": [...], "dab": [...]}`). Without that field the service takes no channel mode: a client must not send it, and the audio goes out as the service makes it (stereo). `report.outputs`, when a service writes it, names where ETI and EDI go (`eti_file`, `edi_file`, `eti_tcp_listen`, `edi_tcp_listen`, `edi_udp`, each a text or empty); without it they are not reported.
+
+### Switches of the editor
+
+Every function of the editor can be turned off: `edit` (add, change, remove, logos), `ensemble`, `order`, `setups` (saved multiplexes), `output` (starting it), `preview`, `listen`, `monitor` and `levels` (the fast level meters). All are on as shipped, and work only where the station service is set up. `POST /api/stations/switches` takes one or more of them as true or false; they are kept in the data folder and in the backups, and the order is audited (`station.switches`). An order of a function that is off answers `INVALID_STATE` with `details.reason` `feature_off` and `details.feature`. Stopping the output, the monitor or the stream under test is never refused. None of them reaches a transmitter.
 
 ## Output level timetable
 

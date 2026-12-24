@@ -28,7 +28,12 @@ const PROCESS_MAX = 65;
 const STATES = ["starting", "running", "degraded", "stopped"] as const;
 const PROCESS_STATES = ["running", "waiting"] as const;
 const SOURCES = ["silence", "external", "file", "none"] as const;
-const INPUT_STATES = ["ok", "silence", "stale", "buffering", "silent"] as const;
+const INPUT_STATES = ["ok", "silence", "stale", "buffering", "silent", "disabled"] as const;
+const DESTINATION_KINDS = ["udp", "tcp"] as const;
+/** destination.1 to destination.16 of synwave-muxd. */
+const DESTINATION_MAX = 16;
+/** The highest sample an encoder reports over ZeroMQ. */
+const LEVEL_MAX = 32767;
 
 export type ChainLink = "ok" | "stale" | "unreadable" | "invalid";
 
@@ -48,6 +53,23 @@ export interface ChainSubchannel {
   input_state: (typeof INPUT_STATES)[number] | null;
   underruns: number | null;
   encoder_frames: number | null;
+  /** Highest sample of each channel, 0 to 32767, as a ZeroMQ encoder reports it; null from any other source. */
+  level_left: number | null;
+  level_right: number | null;
+}
+
+/** One further place the EDI is sent to. The multiplexer does not write its address. */
+export interface ChainDestination {
+  id: number;
+  kind: (typeof DESTINATION_KINDS)[number];
+  enabled: boolean;
+  packets: number | null;
+  /** UDP only. */
+  errors: number | null;
+  /** TCP only. */
+  connected: boolean | null;
+  connections: number | null;
+  discarded: number | null;
 }
 
 export interface DabChain {
@@ -65,6 +87,9 @@ export interface DabChain {
   stalls: number | null;
   processes: ChainProcess[];
   subchannels: ChainSubchannel[];
+  multiplex_updates: number | null;
+  multiplex_refused: string | null;
+  destinations: ChainDestination[];
 }
 
 type Env = Record<string, string | undefined>;
@@ -87,6 +112,7 @@ export function dabChainConfigFrom(env: Env): DabChainConfig {
 const unknown = (link: ChainLink, age_ms: number | null = null, timestamp_utc: string | null = null): DabChain => ({
   link, origin: "SIMULATED", age_ms, timestamp_utc, state: null, uptime_s: null, ensemble: null,
   frames: null, alarms: null, restarts: null, stalls: null, processes: [], subchannels: [],
+  multiplex_updates: null, multiplex_refused: null, destinations: [],
 });
 
 /** The text of a regular file of at most CHAIN_FILE_MAX bytes; null when it is larger. Throws when it cannot be read. */
@@ -143,7 +169,34 @@ const ident = (value: unknown): number => {
   return id;
 };
 
-function figures(document: Document): Pick<DabChain, "state" | "uptime_s" | "ensemble" | "frames" | "alarms" | "restarts" | "stalls" | "processes" | "subchannels"> {
+const flag = (value: unknown): boolean => {
+  if (typeof value !== "boolean") throw new Invalid();
+  return value;
+};
+const level = (value: unknown): number => {
+  const sample = count(value);
+  if (sample > LEVEL_MAX) throw new Invalid();
+  return sample;
+};
+/** The reason of the multiplexer, shortened and without control characters; empty is none. */
+const reason = (value: unknown): string | null => {
+  if (typeof value !== "string") throw new Invalid();
+  // eslint-disable-next-line no-control-regex
+  return value.replace(/[\u0000-\u001f\u007f]/g, " ").slice(0, 200) || null;
+};
+
+const destination = (item: Document): ChainDestination => ({
+  id: count(item.destination),
+  kind: oneOf(DESTINATION_KINDS, item.kind),
+  enabled: flag(item.enabled),
+  packets: optional(item.packets, count),
+  errors: optional(item.errors, count),
+  connected: optional(item.connected, flag),
+  connections: optional(item.connections, count),
+  discarded: optional(item.discarded, count),
+});
+
+function figures(document: Document): Omit<DabChain, "link" | "origin" | "age_ms" | "timestamp_utc"> {
   const processes = list(document.processes, PROCESS_MAX).map((item): ChainProcess => ({
     name: text(item.name, 32),
     state: oneOf(PROCESS_STATES, item.state),
@@ -160,7 +213,7 @@ function figures(document: Document): Pick<DabChain, "state" | "uptime_s" | "ens
   const subchannel = (id: number): ChainSubchannel => {
     let found = subchannels.get(id);
     if (found === undefined) {
-      found = { id, source: null, bitrate_kbps: null, input_state: null, underruns: null, encoder_frames: null };
+      found = { id, source: null, bitrate_kbps: null, input_state: null, underruns: null, encoder_frames: null, level_left: null, level_right: null };
       subchannels.set(id, found);
     }
     return found;
@@ -176,6 +229,8 @@ function figures(document: Document): Pick<DabChain, "state" | "uptime_s" | "ens
     const found = subchannel(ident(item.subchannel));
     found.input_state = oneOf(INPUT_STATES, item.state);
     found.underruns = count(item.underruns);
+    found.level_left = optional(item.level_left, level);
+    found.level_right = optional(item.level_right, level);
   }
   for (const item of list(document.encoders, SUBCHANNEL_MAX + 1)) {
     const found = subchannel(ident(item.subchannel));
@@ -196,6 +251,9 @@ function figures(document: Document): Pick<DabChain, "state" | "uptime_s" | "ens
     stalls: processes.reduce((total, item) => total + item.stalls, 0),
     processes,
     subchannels: [...subchannels.values()].sort((a, b) => a.id - b.id),
+    multiplex_updates: mux === null ? null : optional(mux.multiplex_updates, count),
+    multiplex_refused: mux === null ? null : optional(mux.multiplex_refused, reason),
+    destinations: mux === null || mux.destinations === undefined ? [] : list(mux.destinations, DESTINATION_MAX).map(destination),
   };
 }
 
