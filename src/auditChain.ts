@@ -35,24 +35,31 @@ export interface AuditCheck {
   head: string | null;
 }
 
-/** Walks the entries, oldest first. Only entries from before the chain may lack a hash, and only at the start. */
-export function verifyChain(entries: AuditEntry[]): AuditCheck {
+/**
+ * Walks the entries, oldest first. Only entries from before the chain may lack a hash, and only at the start. With an
+ * `anchor`, the first sealed entry has to follow that hash.
+ */
+export function verifyChain(entries: Iterable<AuditEntry>, anchor?: string): AuditCheck {
   let unsealed = 0;
   let brokenAt: number | null = null;
   let previous: string | undefined;
-  for (const [index, entry] of entries.entries()) {
-    if (entry.hash === undefined && previous === undefined) {
-      unsealed += 1;
-      continue;
+  let head: string | null = null;
+  let index = 0;
+  for (const entry of entries) {
+    head = entry.hash ?? null;
+    if (brokenAt === null) {
+      if (entry.hash === undefined && previous === undefined) {
+        unsealed += 1;
+      } else {
+        // Without an anchor the oldest sealed entry kept may follow one that was dropped as the trail filled.
+        const expected = previous ?? anchor;
+        if (entry.hash !== hashOf(entry) || (expected !== undefined && entry.prev_hash !== expected)) brokenAt = index;
+        else previous = entry.hash;
+      }
     }
-    // The oldest sealed entry kept may follow one that was dropped as the trail filled.
-    if (entry.hash !== hashOf(entry) || (previous !== undefined && entry.prev_hash !== previous)) {
-      brokenAt = index;
-      break;
-    }
-    previous = entry.hash;
+    index += 1;
   }
-  return { intact: brokenAt === null, entries: entries.length, unsealed, broken_at: brokenAt, head: entries.at(-1)?.hash ?? null };
+  return { intact: brokenAt === null, entries: index, unsealed, broken_at: brokenAt, head };
 }
 
 /** The entries as a file of one JSON for each line, with what is needed to check it elsewhere. Unsigned without a key. */

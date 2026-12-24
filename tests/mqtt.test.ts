@@ -8,7 +8,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer, type AddressInfo, type Server, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -16,7 +16,7 @@ import { test } from "node:test";
 import { createServer as createTlsServer } from "node:tls";
 import { loadConfig } from "../src/config.ts";
 import { MQTT_CONTRACT, startMqtt, TOPICS } from "../src/mqtt.ts";
-import { build } from "./helpers.ts";
+import { build, removeFolder } from "./helpers.ts";
 
 const folder = () => mkdtempSync(join(tmpdir(), "synwave-mqtt-"));
 
@@ -55,7 +55,7 @@ test("a setting that would be ignored or cannot be used stops the start, without
       assert.throws(() => loadConfig(env), (error: Error) => /MQTT/.test(error.message) && !error.message.includes(secret), Object.keys(env).join());
     }
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    removeFolder(dir);
   }
 });
 
@@ -182,6 +182,6 @@ test("over mqtts the broker has to be vouched for by the authority of the instal
     trusted.end(true);
     stand.close();
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    removeFolder(dir);
   }
 });

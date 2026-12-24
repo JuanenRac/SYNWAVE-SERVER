@@ -5,14 +5,14 @@
 // =============================================================================
 // The limits of the readings: the shared cases of SYNWAVE-CORE and the alarms they raise in the server.
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { QUANTITIES } from "../src/catalog.ts";
 import { checkSchema } from "../src/schema.ts";
 import { LimitMonitor, withOverrides } from "../src/watch.ts";
-import { build, data, error, resource } from "./helpers.ts";
+import { build, data, error, resource, removeFolder } from "./helpers.ts";
 
 const shared = JSON.parse(readFileSync(new URL("../schemas/catalog/alarm-cases.json", import.meta.url), "utf8")) as {
   cases: (Record<string, any> & { name: string; steps: { at_ms: number; value: number | null; level: string | null }[] })[];
@@ -111,6 +111,6 @@ test("a lost link neither raises nor clears, and an alarm outlives a restart", (
     pass(again, 8);
     assert.deepEqual(limitAlarms(again), [], "the pretend fault is gone after the restart, and the alarm clears");
   } finally {
-    rmSync(dataDir, { recursive: true, force: true });
+    removeFolder(dataDir);
   }
 });

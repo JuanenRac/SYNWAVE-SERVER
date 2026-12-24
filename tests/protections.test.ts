@@ -6,7 +6,7 @@
 // Limits of sign ins and sessions, open status channels and the headers of the answers.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -17,7 +17,7 @@ import { createSynwaveServer } from "../src/app.ts";
 import { loadConfig } from "../src/config.ts";
 import { ApiError } from "../src/errors.ts";
 import { base32, code, STEP_MS } from "../src/totp.ts";
-import { build, TOKENS } from "./helpers.ts";
+import { build, TOKENS, removeFolder } from "./helpers.ts";
 
 const folders: string[] = [];
 const folder = () => {
@@ -25,7 +25,7 @@ const folder = () => {
   folders.push(path);
   return path;
 };
-after(() => folders.forEach((path) => rmSync(path, { recursive: true, force: true })));
+after(() => folders.forEach((path) => removeFolder(path)));
 
 /** Made up for each run: no password is written anywhere. */
 const PASSWORD = randomUUID();

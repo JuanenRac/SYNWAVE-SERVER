@@ -5,17 +5,17 @@
 // =============================================================================
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { createSynwaveServer } from "../src/app.ts";
 import { readBackup, restoreBackup } from "../src/backup.ts";
-import { build, data, error, resource, TOKENS } from "./helpers.ts";
+import { build, data, error, resource, TOKENS, removeFolder } from "./helpers.ts";
 
 const folder = mkdtempSync(join(tmpdir(), "synwave-service-"));
-after(() => rmSync(folder, { recursive: true, force: true }));
+after(() => removeFolder(folder));
 const PASSPHRASE = "a passphrase of the test";
 
 const prefer = (bench: ReturnType<typeof build>, role: "viewer" | "operator", changes: unknown) =>

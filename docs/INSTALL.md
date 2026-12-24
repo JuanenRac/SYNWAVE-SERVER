@@ -1,6 +1,6 @@
 # Installing SYNWAVE-SERVER
 
-Needs Node.js 22 or newer. The subsystem behind the server is simulated: nothing transmits.
+Needs Node.js 22.13 or newer (the database is the SQLite that Node.js carries; no other package is needed). The subsystem behind the server is simulated: nothing transmits.
 
 ## On a development computer
 

@@ -10,9 +10,13 @@
 // nothing here sends either by itself, at start, after a loss or on reconnection.
 // A completed transaction changes parameters only.
 import { AnalyzerLink } from "./analyzer.ts";
-import { seal } from "./auditChain.ts";
+import { seal, verifyChain } from "./auditChain.ts";
+import { AuditTrail } from "./auditTrail.ts";
 import { createHash, randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import type { Config } from "./config.ts";
+import { DATABASE_FILE, openDatabase, type Opened } from "./database.ts";
 import {
   canMoveConfig, canonicalState, commitBlockers, eventsMissed, passes, rfCondition, txBlockers, UNCOMMITTED, TRANSMITTER_TRANSITIONS,
   type AbiError, type CanonicalState, type TxCondition, type ConfigState, type RuleResult, type Severity, type Transaction, type TransmitterState,
@@ -22,7 +26,8 @@ import { ApiError } from "./errors.ts";
 import { History } from "./history.ts";
 import { InputsService, SimulatedInputs } from "./inputs.ts";
 import { parseState, type SavedState } from "./state.ts";
-import { JsonFile } from "./store.ts";
+import { VERSION } from "./status.ts";
+import { JsonFile, keepCopy } from "./store.ts";
 import { PreferencesStore } from "./preferences.ts";
 import { violations } from "./limits.ts";
 import { holdoverRemaining } from "./reference.ts";
@@ -39,6 +44,9 @@ import { SupervisorLink, type Subsystem } from "./subsystem.ts";
 
 const EVENTS_KEPT = 1000;
 const TRANSACTIONS_KEPT = 1000;
+const DAY_MS = 86_400_000;
+/** The most lines one export of the audit holds, the newest ones. */
+export const AUDIT_EXPORT_MAX = 100_000;
 export const SETTINGS_MAX = 64;
 
 export interface Alarm {
@@ -181,7 +189,7 @@ const CONDITIONS: Record<string, {
   // Notices have not been delivered for a long time: somebody is not being told (see notices.ts).
   NOTIFY_CHANNEL_FAILED: { severity: "WARNING", latched: false, holds: (s) => s.noticesFailing },
   // The disk does not take the state: a restart now would lose the last changes.
-  STATE_NOT_SAVED: { severity: "ERROR", latched: false, holds: (s) => s.saveFailed || s.history.saveFailed || s.programme.saveFailed || s.rds.saveFailed || s.nodes.saveFailed || s.inputs.saveFailed || s.preferences.saveFailed },
+  STATE_NOT_SAVED: { severity: "ERROR", latched: false, holds: (s) => s.saveFailed || s.auditNotSaved || s.history.saveFailed || s.programme.saveFailed || s.rds.saveFailed || s.nodes.saveFailed || s.inputs.saveFailed || s.preferences.saveFailed },
 };
 
 /** The level behind an alarm of the limits of a quantity (the first word of its activation condition); null for any other. */
@@ -243,6 +251,9 @@ export class System {
   private readonly listeners = new Set<(event: Event) => void>();
   private readonly tickListeners = new Set<() => void>();
   private readonly file: JsonFile | null;
+  /** The whole audit, in the database of the data folder; null without one, and `audit` is then all there is. */
+  private trail: AuditTrail | null = null;
+  private auditCutAt: number | null = null;
   private saving = false;
   saveFailed = false;
   noticesFailing = false;
@@ -263,7 +274,8 @@ export class System {
     this.simulator.carrierAllowed = () => this.muteRequest === null;
     for (const fault of faults) this.simulator.faults.add(fault);
     this.file = config.dataDir === "" ? null : new JsonFile(config.dataDir, "state.json");
-    const restored = this.load();
+    const loaded = this.load();
+    const restored = this.openTrail() && loaded;
     this.programme = new ProgrammeService(clock, config.dataDir, (type, payload) => this.emit(type, "INFO", payload));
     this.rds = new RdsService(clock, config.dataDir, () => {
       const view = this.programme.view();
@@ -288,6 +300,8 @@ export class System {
   /** false when there was a saved state and it could not be used; the file is kept aside. */
   private load(): boolean {
     if (this.file === null) return true;
+    // The state as a version without a database left it, kept once before anything of it changes.
+    if (!existsSync(join(this.config.dataDir, DATABASE_FILE))) keepCopy(this.file.path, `${this.file.path}.before-database`);
     try {
       const document = this.file.read();
       if (document !== null) this.apply(parseState(document));
@@ -299,6 +313,79 @@ export class System {
     }
   }
 
+  /** The database of the audit did not take a line, or cannot be used. */
+  get auditNotSaved(): boolean {
+    return this.trail?.saveFailed === true;
+  }
+
+  /** false when there was a database and it was not understood. */
+  private openTrail(): boolean {
+    const folder = this.config.dataDir;
+    if (folder === "") return true;
+    const opened: Opened = openDatabase(folder, this.clock.wall(), VERSION);
+    this.trail = new AuditTrail(opened.db);
+    // What the state file holds and the database does not: the first start with one, or a run of an earlier version.
+    try {
+      this.trail.adopt(this.audit, this.clock.wall().toISOString());
+    } catch (error) {
+      console.error("the audit of the state cannot be taken into the database:", (error as Error).message);
+      this.trail.saveFailed = true;
+    }
+    this.reloadAudit();
+    this.audit.splice(0, this.audit.length - this.config.auditKept);
+    return !opened.damaged;
+  }
+
+  /** The newest lines of the database are the ones kept in memory and in the state file. */
+  private reloadAudit(): void {
+    const tail = this.trail?.tail(this.config.auditKept) ?? [];
+    if (tail.length === 0) return;
+    this.audit.length = 0;
+    this.audit.push(...tail);
+  }
+
+  verifyAudit() {
+    return this.trail?.verify() ?? verifyChain(this.audit);
+  }
+
+  /** The lines an export holds, oldest first. */
+  auditForExport(): AuditEntry[] {
+    return this.trail?.usable ? this.trail.tail(AUDIT_EXPORT_MAX) : this.audit;
+  }
+
+  /** How far the audit goes back and how many lines of an action it has in a span of time. */
+  auditSummary(action: string, from: number, to: number): { since: string | null; count: number } {
+    if (this.trail?.usable) {
+      return { since: this.trail.oldestTime(), count: this.trail.count(action, new Date(from).toISOString(), new Date(to).toISOString()) };
+    }
+    const found = this.audit.filter((entry) => entry.action === action && Date.parse(entry.timestamp_utc) >= from && Date.parse(entry.timestamp_utc) < to);
+    return { since: this.audit[0]?.timestamp_utc ?? null, count: found.length };
+  }
+
+  /** Once a day: lines older than the time they are kept go, and one more line says where the chain was cut. */
+  private cutAudit(): void {
+    const days = this.config.auditRetentionDays;
+    const now = this.clock.mono();
+    if (this.trail === null || days === 0 || (this.auditCutAt !== null && now - this.auditCutAt < DAY_MS)) return;
+    this.auditCutAt = now;
+    try {
+      // The newest lines stay whatever the clock says.
+      const cut = this.trail.cut(new Date(this.clock.wall().getTime() - days * DAY_MS).toISOString(), this.config.auditKept);
+      if (cut === null) return;
+      this.record({
+        actor: "server", role: "none", action: "audit.cut", target: "audit", outcome: "ACCEPTED",
+        reason: `${cut.lines} lines older than ${days} days, last hash ${cut.lastHash ?? "none"}`,
+      });
+    } catch (error) {
+      console.error("the old audit cannot be removed:", (error as Error).message);
+    }
+  }
+
+  /** Closes the database; only needed by whoever removes the data folder. */
+  closeDatabase(): void {
+    this.trail?.close();
+  }
+
   private apply(saved: SavedState): void {
     this.generation = saved.generation;
     this.settings = { ...saved.settings };
@@ -308,7 +395,7 @@ export class System {
     this.alarms.clear();
     for (const alarm of saved.alarms) this.alarms.set(alarm.alarm_id, { ...alarm });
     this.audit.length = 0;
-    this.audit.push(...saved.audit.slice(-this.config.auditKept));
+    this.audit.push(...saved.audit);
     this.referenceLostAt = saved.reference_lost_at ?? null;
     // A request that was pending has to be confirmed again: its deadline is over.
     this.muteRequest = saved.mute === null ? null : { ...saved.mute, expiresAt: this.clock.mono(), afterReading: this.subsystem.mark() };
@@ -503,6 +590,11 @@ export class System {
    * hash of the trail that was in force.
    */
   private mergeAudit(other: AuditEntry[]): void {
+    if (this.trail?.usable) {
+      this.trail.adopt(other, this.clock.wall().toISOString());
+      this.reloadAudit();
+      return;
+    }
     const key = ({ prev_hash: _previous, hash: _own, ...content }: AuditEntry) => JSON.stringify(content);
     const known = new Set(this.audit.map(key));
     const added = other.filter((entry) => !known.has(key(entry)));
@@ -516,7 +608,9 @@ export class System {
   }
 
   record(entry: Omit<AuditEntry, "timestamp_utc">): void {
-    this.audit.push(seal({ timestamp_utc: this.clock.wall().toISOString(), ...entry }, this.audit.at(-1)));
+    const sealed = seal({ timestamp_utc: this.clock.wall().toISOString(), ...entry }, this.audit.at(-1));
+    this.audit.push(sealed);
+    this.trail?.append(sealed);
     if (this.audit.length > this.config.auditKept) this.audit.shift();
     this.save();
   }
@@ -538,8 +632,10 @@ export class System {
     this.inputs.tick();
     // Without the link nothing is heard from the nodes either.
     if (!this.simulator.faults.has("link_lost")) this.nodes.tick();
+    this.trail?.flush();
     this.watchConditions();
     this.watchLimits();
+    this.cutAudit();
     for (const record of this.transactions.values()) this.expire(record);
     for (const listener of this.tickListeners) listener();
   }

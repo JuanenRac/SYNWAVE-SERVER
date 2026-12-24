@@ -6,7 +6,7 @@
 // Discovery, enrolment, health and removal of the simulated nodes, and that none
 // of it moves the transmitter.
 import assert from "node:assert/strict";
-import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, writeFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -14,7 +14,7 @@ import { after, test } from "node:test";
 import { createSynwaveServer } from "../src/app.ts";
 import { makeBackup, restoreBackup } from "../src/backup.ts";
 import { LogBook } from "../src/logbook.ts";
-import { build, TOKENS } from "./helpers.ts";
+import { build, TOKENS, removeFolder } from "./helpers.ts";
 
 const folders: string[] = [];
 const folder = () => {
@@ -22,7 +22,7 @@ const folder = () => {
   folders.push(made);
   return made;
 };
-after(() => folders.forEach((path) => rmSync(path, { recursive: true, force: true })));
+after(() => folders.forEach((path) => removeFolder(path)));
 
 const status = (bench: ReturnType<typeof build>, id: string) => bench.system.nodes.view().nodes.find((node) => node.node_id === id)?.status;
 const nodeEvents = (bench: ReturnType<typeof build>) =>

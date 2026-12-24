@@ -4,13 +4,13 @@
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { makeBackup, restoreBackup } from "../src/backup.ts";
 import type { Role } from "../src/contract.ts";
-import { build, data, error, resource } from "./helpers.ts";
+import { build, data, error, resource, removeFolder } from "./helpers.ts";
 
 type Bench = ReturnType<typeof build>;
 
@@ -169,7 +169,7 @@ test("the inputs outlive a restart and a file that is not understood is kept asi
     assert.deepEqual(data(broken.get("/api/v1/programs")).programs, []);
     assert.ok([...broken.system.alarms.values()].some((alarm) => alarm.code === "STATE_NOT_RESTORED" && alarm.active));
   } finally {
-    rmSync(folder, { recursive: true, force: true });
+    removeFolder(folder);
   }
 });
 

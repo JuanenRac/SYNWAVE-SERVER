@@ -7,17 +7,17 @@
 // nothing of it arms or starts the transmitter.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { createSynwaveServer } from "../src/app.ts";
 import { ROLES, type Role } from "../src/contract.ts";
-import { build, TOKENS } from "./helpers.ts";
+import { build, TOKENS, removeFolder } from "./helpers.ts";
 
 const data = mkdtempSync(join(tmpdir(), "synwave-fuzz-"));
-after(() => rmSync(data, { recursive: true, force: true }));
+after(() => removeFolder(data));
 
 /** mulberry32: the same seed gives the same run. */
 function random(seed: number) {

@@ -9,7 +9,7 @@ import { createHash, randomUUID } from "node:crypto";
 import type { IncomingMessage } from "node:http";
 import { isIP } from "node:net";
 import { Accounts } from "./accounts.ts";
-import { exportTrail, verifyChain } from "./auditChain.ts";
+import { exportTrail } from "./auditChain.ts";
 import { BackupSchedule } from "./backupSchedule.ts";
 import { quantityCatalog, settingsCatalog } from "./catalog.ts";
 import { API_ERRORS, ApiError, type ApiErrorCode } from "./errors.ts";
@@ -414,13 +414,13 @@ export class Api {
         target: (params) => params[0], run: (_command, context) => system.inputs.revoke(context.params[0] as string),
       },
       { method: "GET", path: "/api/v1/audit/events", permission: "audit", run: () => ({ entries: system.audit }) },
-      { method: "GET", path: "/api/v1/audit/verify", permission: "audit", run: () => verifyChain(system.audit) },
+      { method: "GET", path: "/api/v1/audit/verify", permission: "audit", run: () => system.verifyAudit() },
       {
         method: "GET", path: "/api/v1/audit/export", permission: "audit",
         run: ({ identity }) => {
           // Noted first, so that the file says who took it.
           this.audit(identity, "audit.export", "audit", "ACCEPTED");
-          return exportTrail(system.audit, system.config.auditSigningKey);
+          return exportTrail(system.auditForExport(), system.config.auditSigningKey);
         },
       },
       {

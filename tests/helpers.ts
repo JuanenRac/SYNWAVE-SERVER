@@ -4,6 +4,7 @@
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
 import { createHash, randomUUID } from "node:crypto";
+import { rmSync } from "node:fs";
 import { Api, type Response } from "../src/api.ts";
 import { loadConfig } from "../src/config.ts";
 import { ROLES, type Role } from "../src/contract.ts";
@@ -20,11 +21,23 @@ export function securityDocument() {
   };
 }
 
+const built: System[] = [];
+
+/** Removes a data folder; the databases opened in it are closed first, which some systems need. */
+export function removeFolder(folder: string): void {
+  for (const system of built) if (system.config.dataDir.startsWith(folder)) system.closeDatabase();
+  rmSync(folder, { recursive: true, force: true });
+}
+
+/** Notes a system made by a test itself, so that removeFolder() closes it too. */
+export const keep = (system: System): System => (built.push(system), system);
+
 export function build(env: Record<string, string> = {}) {
   let now = 0;
   const start = Date.parse("2000-01-01T00:00:00Z");
   const clock = { mono: () => now, wall: () => new Date(start + now) };
   const system = new System(loadConfig({ SYNWAVE_SIMULATOR_CONTROL: "1", ...env }), clock);
+  built.push(system);
   const api = new Api(system, parseSecurity(securityDocument()));
 
   const get = (url: string, role: Role = "viewer") =>

@@ -5,7 +5,7 @@
 // =============================================================================
 // The JSON files the server keeps in its data folder. A file is replaced whole
 // or not at all, and only the account of the server may read it.
-import { closeSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeSync } from "node:fs";
+import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeSync } from "node:fs";
 import { join } from "node:path";
 
 export function writePrivate(path: string, data: string | Buffer): void {
@@ -19,6 +19,16 @@ export function writePrivate(path: string, data: string | Buffer): void {
     closeSync(handle);
   }
   renameSync(part, path);
+}
+
+/** A copy made once and never written over; nothing happens without the file, and a failure stops nothing. */
+export function keepCopy(path: string, copy: string): void {
+  if (!existsSync(path) || existsSync(copy)) return;
+  try {
+    writePrivate(copy, readFileSync(path));
+  } catch (error) {
+    console.error("the copy of the state cannot be made:", (error as Error).message);
+  }
 }
 
 export class JsonFile {

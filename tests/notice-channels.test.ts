@@ -8,7 +8,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer as createHttp } from "node:http";
 import { createServer as createTcp, type AddressInfo, type Server, type Socket } from "node:net";
 import { tmpdir } from "node:os";
@@ -20,7 +20,7 @@ import { anyChannel } from "../src/noticeConfig.ts";
 import { syslogMessage } from "../src/noticeSend.ts";
 import { textOf } from "../src/noticeText.ts";
 import { Notices } from "../src/notices.ts";
-import { build, data, error, resource } from "./helpers.ts";
+import { build, data, error, resource, removeFolder } from "./helpers.ts";
 
 const PASSWORD = `pw-${randomUUID()}`;
 const TOKEN = `123456:${randomUUID().replaceAll("-", "")}`;
@@ -124,7 +124,7 @@ test("an alarm goes by e-mail with the password from a file, in the chosen langu
   const mails: Mail[] = [];
   const port = await listen(context, createTcp(smtp(mails)));
   const dir = mkdtempSync(join(tmpdir(), "synwave-mail-"));
-  context.after(() => rmSync(dir, { recursive: true, force: true }));
+  context.after(() => removeFolder(dir));
   const file = join(dir, "password");
   writeFileSync(file, `${PASSWORD}\n`);
   const { bench, notices, channel } = hub(mailEnv(port, {
@@ -311,7 +311,7 @@ try {
 
 test("e-mail and syslog over TLS only reach a server the authority vouches for", { skip: openssl ? false : "openssl is not here" }, async (context) => {
   const dir = mkdtempSync(join(tmpdir(), "synwave-notice-tls-"));
-  context.after(() => rmSync(dir, { recursive: true, force: true }));
+  context.after(() => removeFolder(dir));
   const settings = join(dir, "openssl.cnf");
   writeFileSync(settings, "[req]\ndistinguished_name=dn\n[dn]\n[ca]\nbasicConstraints=critical,CA:TRUE\n");
   const certificate = (name: string) => {

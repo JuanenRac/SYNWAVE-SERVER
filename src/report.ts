@@ -40,6 +40,7 @@ export function monthlyReport(system: System, month: string | null) {
     if ([...line.values].some(([key, value]) => key.split("#")[0] === "pa.forward_power" && value !== null && value > 0)) onAir += 1;
   }
   const inMonth = (time: string) => Date.parse(time) >= from && Date.parse(time) < end;
+  const audit = system.auditSummary("rf.inhibit", from, end);
   const alarms = [...system.alarms.values()].filter((alarm) => inMonth(alarm.started_at));
   const hours = (lines: number) => Math.round((lines * interval) / 36_000) / 100;
   return {
@@ -65,10 +66,7 @@ export function monthlyReport(system: System, month: string | null) {
       by_code: count(alarms.map((alarm) => alarm.code)),
       unacknowledged: alarms.filter((alarm) => alarm.acknowledged_by === undefined).length,
     },
-    audit: {
-      // Only the latest entries are kept: what is older than this is not counted.
-      since: system.audit[0]?.timestamp_utc ?? null,
-      mute_requests: system.audit.filter((entry) => entry.action === "rf.inhibit" && inMonth(entry.timestamp_utc)).length,
-    },
+    // What is older than `since` is no longer kept and is not counted.
+    audit: { since: audit.since, mute_requests: audit.count },
   };
 }

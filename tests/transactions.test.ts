@@ -6,13 +6,13 @@
 // The switch, the limits and the revert of the configuration transactions.
 // Everything runs on the simulator and a fake clock; there is no network.
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { loadConfig } from "../src/config.ts";
 import { parseLimits, violations } from "../src/limits.ts";
-import { build, data, error, resource } from "./helpers.ts";
+import { build, data, error, resource, removeFolder } from "./helpers.ts";
 
 const LIMITS = { rules: { alpha: { type: "number", min: 0, max: 10 }, beta: { type: "string", values: ["one", "two"] }, gamma: { type: "boolean" } } };
 
@@ -23,7 +23,7 @@ function withLimitsFile<T>(document: unknown, body: (path: string) => T): T {
     writeFileSync(path, typeof document === "string" ? document : JSON.stringify(document));
     return body(path);
   } finally {
-    rmSync(folder, { recursive: true, force: true });
+    removeFolder(folder);
   }
 }
 
