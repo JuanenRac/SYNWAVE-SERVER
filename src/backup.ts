@@ -12,6 +12,7 @@ import { derive, parseUser, refuse, type Accounts, type ExportedUser } from "./a
 import { parseInputsDocument, type InputsDocument } from "./inputs.ts";
 import { parseNodeDocument, type NodeDocument } from "./nodes.ts";
 import { parsePreferencesDocument, type PreferencesDocument } from "./preferences.ts";
+import { parseStationSwitchesDocument, type StationSwitchesDocument } from "./stationSwitches.ts";
 import { parseProgrammeDocument, type ProgrammeDocument } from "./programme/service.ts";
 import { parseRdsDocument, type RdsDocument } from "./rds.ts";
 import { isObject } from "./schema.ts";
@@ -40,7 +41,7 @@ export async function makeBackup(system: System, accounts: Accounts, passphrase:
   const salt = randomBytes(16);
   const iv = randomBytes(12);
   const key = await derive(secret, salt);
-  const plain = JSON.stringify({ state: system.savedState(), users: accounts.exportUsers(), programme: system.programme.document(), rds: system.rds.document(), nodes: system.nodes.document(), inputs: system.inputs.document(), preferences: system.preferences.document() });
+  const plain = JSON.stringify({ state: system.savedState(), users: accounts.exportUsers(), programme: system.programme.document(), rds: system.rds.document(), nodes: system.nodes.document(), inputs: system.inputs.document(), preferences: system.preferences.document(), stationSwitches: system.stationSwitches.document() });
   const cipher = createCipheriv("aes-256-gcm", key, iv).setAAD(Buffer.from(`${FORMAT}/1`));
   const data = Buffer.concat([cipher.update(plain, "utf8"), cipher.final()]);
   return { format: FORMAT, version: 1, salt: salt.toString("hex"), iv: iv.toString("hex"), tag: cipher.getAuthTag().toString("hex"), data: data.toString("base64") };
@@ -69,8 +70,9 @@ export async function readBackup(passphrase: unknown, document: unknown) {
   let nodes: NodeDocument | null = null;
   let inputs: InputsDocument | null = null;
   let preferences: PreferencesDocument | null = null;
+  let stationSwitches: StationSwitchesDocument | null = null;
   try {
-    const parts = content as { state: unknown; users: unknown[]; programme?: unknown; rds?: unknown; nodes?: unknown; inputs?: unknown; preferences?: unknown };
+    const parts = content as { state: unknown; users: unknown[]; programme?: unknown; rds?: unknown; nodes?: unknown; inputs?: unknown; preferences?: unknown; stationSwitches?: unknown };
     state = parseState(parts.state);
     users = parts.users.map(parseUser);
     if (parts.programme !== undefined) programme = parseProgrammeDocument(parts.programme);
@@ -78,10 +80,11 @@ export async function readBackup(passphrase: unknown, document: unknown) {
     if (parts.nodes !== undefined) nodes = parseNodeDocument(parts.nodes);
     if (parts.inputs !== undefined) inputs = parseInputsDocument(parts.inputs);
     if (parts.preferences !== undefined) preferences = parsePreferencesDocument(parts.preferences);
+    if (parts.stationSwitches !== undefined) stationSwitches = parseStationSwitchesDocument(parts.stationSwitches);
   } catch {
     throw refuse("INVALID_SCHEMA", "bad_backup");
   }
-  return { state, users, programme, rds, nodes, inputs, preferences };
+  return { state, users, programme, rds, nodes, inputs, preferences, stationSwitches };
 }
 
 /**
@@ -89,7 +92,7 @@ export async function readBackup(passphrase: unknown, document: unknown) {
  * file has an administrator; without one the backup has to bring an enabled administrator, or nobody could manage the users.
  */
 export async function restoreBackup(system: System, accounts: Accounts, passphrase: unknown, document: unknown, tokenAdministrator: boolean): Promise<void> {
-  const { state, users, programme, rds, nodes, inputs, preferences } = await readBackup(passphrase, document);
+  const { state, users, programme, rds, nodes, inputs, preferences, stationSwitches } = await readBackup(passphrase, document);
   if (!tokenAdministrator && !users.some((user) => user.role === "administrator" && !user.disabled)) {
     throw refuse("INVALID_STATE", "no_administrator");
   }
@@ -100,5 +103,6 @@ export async function restoreBackup(system: System, accounts: Accounts, passphra
   if (nodes !== null) system.nodes.restore(nodes);
   if (inputs !== null) system.inputs.restore(inputs);
   if (preferences !== null) system.preferences.restore(preferences);
+  if (stationSwitches !== null) system.stationSwitches.restore(stationSwitches);
   takeUsers();
 }

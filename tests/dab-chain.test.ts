@@ -50,8 +50,8 @@ test("a current file is shown: ensemble, sub-channels, frames, restarts and age"
   assert.deepEqual(chain.ensemble, { eid: "4FFF", label: "Laboratory", short_label: null });
   assert.deepEqual([chain.frames, chain.alarms, chain.restarts, chain.stalls], [500, 0, 3, 1]);
   assert.deepEqual(chain.subchannels, [
-    { id: 1, source: "silence", bitrate_kbps: 64, input_state: "ok", underruns: 3, encoder_frames: 490 },
-    { id: 5, source: null, bitrate_kbps: null, input_state: "silence", underruns: 0, encoder_frames: null },
+    { id: 1, source: "silence", bitrate_kbps: 64, input_state: "ok", underruns: 3, encoder_frames: 490, level_left: null, level_right: null },
+    { id: 5, source: null, bitrate_kbps: null, input_state: "silence", underruns: 0, encoder_frames: null, level_left: null, level_right: null },
   ]);
   assert.equal(chain.processes[0].pid, undefined);
 });
@@ -60,7 +60,32 @@ test("what an older service or a stopped program does not write is null, not zer
   write(statistics({ ensemble: undefined, mux: null, encoders: [{ subchannel: 1, status: null }], sources: [{ subchannel: 1, source: "silence" }] }));
   const chain = chainOf(on())!;
   assert.deepEqual([chain.link, chain.ensemble, chain.frames, chain.alarms], ["ok", null, null, null]);
-  assert.deepEqual(chain.subchannels, [{ id: 1, source: "silence", bitrate_kbps: null, input_state: null, underruns: null, encoder_frames: null }]);
+  assert.deepEqual(chain.subchannels, [{ id: 1, source: "silence", bitrate_kbps: null, input_state: null, underruns: null, encoder_frames: null, level_left: null, level_right: null }]);
+});
+
+test("ZeroMQ levels, the switched off input, further destinations and live changes are shown as written", () => {
+  write(statistics({
+    mux: {
+      frames: 500, alarms: 1, multiplex_updates: 2, multiplex_refused: "the sub-channels changed",
+      inputs: [{ subchannel: 1, state: "ok", underruns: 0, level_left: 16384, level_right: 32767 }, { subchannel: 5, state: "disabled", underruns: 0 }],
+      destinations: [
+        { destination: 1, kind: "udp", enabled: true, packets: 40, errors: 1 },
+        { destination: 2, kind: "tcp", enabled: false, packets: 0, connected: false, connections: 0, discarded: 0 },
+      ],
+    },
+  }));
+  const chain = chainOf(on())!;
+  assert.deepEqual([chain.link, chain.multiplex_updates, chain.multiplex_refused], ["ok", 2, "the sub-channels changed"]);
+  assert.deepEqual(chain.subchannels.map((item: any) => [item.input_state, item.level_left, item.level_right]), [["ok", 16384, 32767], ["disabled", null, null]]);
+  assert.deepEqual(chain.destinations, [
+    { id: 1, kind: "udp", enabled: true, packets: 40, errors: 1, connected: null, connections: null, discarded: null },
+    { id: 2, kind: "tcp", enabled: false, packets: 0, errors: null, connected: false, connections: 0, discarded: 0 },
+  ]);
+  // An empty reason is none, and a level out of its range spoils the file.
+  write(statistics({ mux: { frames: 1, alarms: 0, multiplex_refused: "", inputs: [] } }));
+  assert.deepEqual([chainOf(on())!.multiplex_refused, chainOf(on())!.destinations], [null, []]);
+  write(statistics({ mux: { frames: 1, alarms: 0, inputs: [{ subchannel: 1, state: "ok", underruns: 0, level_left: 40000 }] } }));
+  assert.equal(chainOf(on())!.link, "invalid");
 });
 
 const nothing = (chain: Record<string, any>) => {

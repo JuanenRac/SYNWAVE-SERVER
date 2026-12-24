@@ -4,6 +4,9 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- A level written by hand above the licensed limit is now refused with the reason and the limit, instead of being taken and cut at the output.
+- Multiplex editor of the streaming stations: every function has a switch (`POST /api/stations/switches`, kept in the data folder and the backups, audited); an order of a function that is off is refused with `feature_off`, and turning something off never is. `channel_mode` of a station is checked and passed to a station service that says it takes it.
+- DAB chain: `GET /api/v1/telemetry/dab` shows the further EDI destinations, the live multiplex changes, the levels of a ZeroMQ encoder and the input state `disabled` (a chain with that state was read as invalid before).
 - Reading the data sources of RDS and the output level timetable is rate limited, as their orders already were.
 - Output level timetable (off from the factory): weekly slots, date exceptions, an override until a set time and a ramp, under a licensed limit the administrator sets. It only lowers the level, switches nothing on and is audited. Simulated output only.
 - RDS: a name frame or a timed name may hold placeholders longer than 8 characters; only the rest has to fit, and the result is cut once filled.

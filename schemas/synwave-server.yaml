@@ -3984,11 +3984,49 @@ components:
                 type: [integer, "null"]
               input_state:
                 type: [string, "null"]
-                enum: [ok, silence, stale, buffering, silent, null]
+                enum: [ok, silence, stale, buffering, silent, disabled, null]
+                description: "disabled: a ZeroMQ input whose switch is off; it opens nothing and sends zeros."
               underruns:
                 type: [integer, "null"]
               encoder_frames:
                 type: [integer, "null"]
+              level_left:
+                type: [integer, "null"]
+                description: "Highest sample of the left channel, 0 to 32767, as an encoder reports it over ZeroMQ; null from any other source."
+              level_right:
+                type: [integer, "null"]
+        multiplex_updates:
+          type: [integer, "null"]
+          description: "Changed multiplex files taken without stopping (watch_multiplex); null from a service that does not write it."
+        multiplex_refused:
+          type: [string, "null"]
+          description: "Why the last changed multiplex file was not taken; null when it was, or when there is none."
+        destinations:
+          type: array
+          description: "The further places the EDI is sent to (destination.1 to destination.16); empty when none is written. Over UDP nothing tells whether anything arrives."
+          items:
+            type: object
+            required: [id, kind, enabled, packets, errors, connected, connections, discarded]
+            properties:
+              id:
+                type: integer
+              kind:
+                type: string
+                enum: [udp, tcp]
+              enabled:
+                type: boolean
+              packets:
+                type: [integer, "null"]
+              errors:
+                type: [integer, "null"]
+                description: "UDP: datagrams the system did not take."
+              connected:
+                type: [boolean, "null"]
+              connections:
+                type: [integer, "null"]
+              discarded:
+                type: [integer, "null"]
+                description: "TCP: packets made while there was no connection."
     QuantityCatalog:
       $ref: "../schemas/quantity-catalog.schema.json"
     HistorySeries:
