@@ -8,6 +8,8 @@ All notable changes to this project are documented here.
 
 ### Added
 
+- Open sessions: a user lists and closes their own, and an administrator lists all of them and ends those of another user (`GET /api/auth/sessions`, `GET /api/admin/sessions`).
+- `GET /api/admin/roles`: what each role may do, as the security file leaves it, and who has it.
 - The public key that verifies the signed release packages (`docs/synwave-update-key.pem`) and how to check a download (`docs/VERIFYING_DOWNLOADS.md`).
 
 ### Changed

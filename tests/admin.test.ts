@@ -199,6 +199,48 @@ test("a restore never leaves a server that nobody can manage", async () => {
   }
 });
 
+test("sessions are listed and closed, by their user or by an administrator", async () => {
+  const server = await serve({ SYNWAVE_DATA_DIR: folder() });
+  try {
+    const admin = TOKENS.administrator;
+    await server.call("/api/admin/users", admin, { name: "ana", role: "operator", password: PASSWORD });
+    const first = (await server.login("ana", PASSWORD)).body.data.token as string;
+    const second = (await server.login("ana", PASSWORD)).body.data.token as string;
+    const listed = (await server.call("/api/auth/sessions", first)).body.data.sessions;
+    assert.equal(listed.length, 2);
+    assert.deepEqual(listed.map((item: any) => item.current), [true, false]);
+    assert.ok(!JSON.stringify(listed).includes(second));
+
+    const close = (body: unknown) => server.call("/api/auth/sessions/close", first, body);
+    assert.equal((await close({})).status, 400);
+    assert.equal((await close({ id: "nothing" })).body.error.details.reason, "no_such_session");
+    assert.equal((await close({ id: listed[1].id })).body.data.closed, 1);
+    assert.equal((await server.call("/api/v1/me", second)).status, 401);
+    const third = (await server.login("ana", PASSWORD)).body.data.token as string;
+    assert.equal((await close({ others: true })).body.data.closed, 1);
+    assert.equal((await server.call("/api/v1/me", third)).status, 401);
+    assert.equal((await server.call("/api/v1/me", first)).status, 200);
+
+    assert.equal((await server.call("/api/auth/sessions", TOKENS.viewer)).status, 409);
+    assert.equal((await server.call("/api/admin/sessions", first)).status, 403);
+    assert.equal((await server.call("/api/admin/roles", first)).status, 403);
+    assert.equal((await server.call("/api/admin/sessions", admin)).body.data.sessions[0].user, "ana");
+    assert.equal((await server.call("/api/admin/users/nobody/sign-out", admin, {})).status, 404);
+    assert.equal((await server.call("/api/admin/users/ana/sign-out", admin, {})).status, 200);
+    assert.equal((await server.call("/api/v1/me", first)).status, 401);
+    assert.equal((await server.login("ana", PASSWORD)).status, 200, "the account is as it was");
+    assert.ok(server.system.audit.some((entry) => entry.action === "user.sign_out" && entry.target === "ana"));
+
+    const roles = (await server.call("/api/admin/roles", admin)).body.data.roles as any[];
+    const operator = roles.find((item) => item.role === "operator");
+    assert.ok(operator.permissions.includes("inhibit") && !operator.permissions.includes("administer"));
+    assert.deepEqual(operator.users.map((person: any) => [person.actor, person.kind]), [["ana", "user"], ["operator-1", "token"]]);
+    assert.ok(!JSON.stringify(roles).includes("digest"));
+  } finally {
+    server.close();
+  }
+});
+
 test("the address a proxy sends is believed only when switched on and from this computer", () => {
   const request = (peer: string, header?: string) =>
     ({ socket: { remoteAddress: peer }, headers: header === undefined ? {} : { "x-forwarded-for": header } }) as unknown as IncomingMessage;

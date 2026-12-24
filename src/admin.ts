@@ -11,7 +11,8 @@ import { refuse } from "./accounts.ts";
 import type { Api } from "./api.ts";
 import { makeBackup, restoreBackup } from "./backup.ts";
 import { ApiError } from "./errors.ts";
-import type { Identity } from "./security.ts";
+import { ACTIONS, type Identity } from "./security.ts";
+import { ROLES } from "./shared.ts";
 
 interface Call {
   identity: Identity;
@@ -125,6 +126,29 @@ export function adminRoutes(api: Api): Router {
     return {};
   });
 
+  route("get", "/auth/sessions", "auth.sessions", "user", ({ identity, token }) => ({ sessions: accounts.openSessions(token, identity.actor) }));
+  route("post", "/auth/sessions/close", "auth.sessions_close", "user", ({ identity, token, fields }) => {
+    const closed = accounts.closeOwn(identity.actor, token, fields.id, fields.others);
+    return { closed, sessions: accounts.openSessions(token, identity.actor) };
+  });
+  route("get", "/admin/sessions", "session.view", "administrator", ({ token }) => ({ sessions: accounts.openSessions(token) }));
+
+  /** What each role may do, as the security file leaves it, and who has it. Only read: the lists are changed in that file. */
+  route("get", "/admin/roles", "role.view", "administrator", () => {
+    const people = [
+      ...accounts.list().map((user) => ({ actor: user.name, role: user.role, kind: "user", disabled: user.disabled })),
+      ...api.security.users.map((user) => ({ actor: user.actor, role: user.role, kind: "token", disabled: false })),
+    ];
+    return {
+      actions: ACTIONS,
+      roles: ROLES.map((role) => ({
+        role,
+        permissions: ACTIONS.filter((action) => api.security.permissions[action].includes(role)),
+        users: people.filter((person) => person.role === role).map(({ role: _role, ...person }) => person),
+      })),
+    };
+  });
+
   const users = () => ({ available: accounts.available, users: accounts.list() });
   route("get", "/admin/users", "user.view", "administrator", users);
   route("post", "/admin/users", "user.create", "administrator", async ({ fields }) => {
@@ -133,6 +157,10 @@ export function adminRoutes(api: Api): Router {
   });
   route("post", "/admin/users/:name", "user.change", "administrator", async ({ identity, param, fields }) => {
     await accounts.change(identity.actor, param, fields);
+    return users();
+  });
+  route("post", "/admin/users/:name/sign-out", "user.sign_out", "administrator", ({ identity, param }) => {
+    accounts.signOut(identity.actor, param);
     return users();
   });
   route("post", "/admin/users/:name/delete", "user.delete", "administrator", ({ identity, param, fields }) => {

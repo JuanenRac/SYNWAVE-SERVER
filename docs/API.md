@@ -84,12 +84,19 @@ These routes are not part of `/api/v1` nor of the radio contract of SYNWAVE-CORE
 | `POST /api/auth/two-factor/confirm` | the user | `code`; answers `recovery_codes`, once |
 | `POST /api/auth/two-factor/recovery` | the user | `password`; answers new `recovery_codes`, once, and the old ones stop working |
 | `POST /api/auth/two-factor/off` | the user | `password` |
+| `GET /api/auth/sessions` | the user | their open sessions: `id`, `address`, `created_at`, `expires_at`, `current` |
+| `POST /api/auth/sessions/close` | the user | `id` of one of their sessions, or `others`: true for all but the one that asks |
+| `GET /api/admin/sessions` | administrator | the open sessions of everybody |
+| `GET /api/admin/roles` | administrator | the actions, and for each role what it may do and who has it |
 | `GET /api/admin/users` | administrator | |
 | `POST /api/admin/users` | administrator | `name`, `role`, `password` |
 | `POST /api/admin/users/{name}` | administrator | any of `role`, `disabled`, `password`, `reset_two_factor`; not on oneself |
+| `POST /api/admin/users/{name}/sign-out` | administrator | ends every session of that user; not on oneself |
 | `POST /api/admin/users/{name}/delete` | administrator | `confirm` |
 | `POST /api/admin/backup` | administrator | `passphrase` (12 characters or more); answers the backup |
 | `POST /api/admin/backup/restore` | administrator | `passphrase`, `backup`, `confirm` |
+
+The `id` of a session only names it in these lists: it cannot be used to sign in. `GET /api/admin/roles` answers the lists as the security file leaves them; no route changes them.
 
 ### Recovery codes
 
