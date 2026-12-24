@@ -3406,6 +3406,29 @@ components:
           type: array
           items:
             $ref: "../schemas/telemetry.schema.json"
+        supervisor:
+          $ref: "#/components/schemas/SupervisorService"
+    SupervisorService:
+      type: object
+      description: "What the supervisor of SYNWAVE-CONTROL says of its service loads and fans besides the readings. Present only when the server is linked to it (simulation). Without a fresh answer, or when the supervisor does not say it, each figure is null."
+      required: [origin, service_usb, front_leds, fan_test, fans_saved, alarms]
+      properties:
+        origin:
+          type: [string, "null"]
+          enum: [SIMULATED, null]
+        service_usb:
+          type: [boolean, "null"]
+        front_leds:
+          type: [boolean, "null"]
+        fan_test:
+          type: [string, "null"]
+          enum: [never_run, running, passed, failed, skipped, null]
+        fans_saved:
+          type: [boolean, "null"]
+        alarms:
+          type: [array, "null"]
+          items:
+            type: string
     FmSnapshotList:
       type: object
       required: [channels]
