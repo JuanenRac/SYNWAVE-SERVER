@@ -42,10 +42,10 @@ GPL-3.0-or-later - see LICENSE
 |---|---|
 | Versão | `0.0.5` |
 | Maturidade | Fase inicial |
-| Tecnologia | Node.js 22+, TypeScript |
+| Tecnologia | Node.js 22.13+, TypeScript |
 | Destino | Linux no módulo de computação |
 | Licença | GPL-3.0-or-later |
-| Testes | 338 (`node --test`) |
+| Testes | 367 (`node --test`) |
 
 ## 📡 O que é
 

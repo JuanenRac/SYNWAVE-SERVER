@@ -4,7 +4,7 @@
   "name": "SYNWAVE-SERVER",
   "version": "0.0.5",
   "role": "API, state and orchestration for every client",
-  "stack": "Node.js 22+, TypeScript",
+  "stack": "Node.js 22.13+, TypeScript",
   "technologies": [
     "TypeScript",
     "Node.js",

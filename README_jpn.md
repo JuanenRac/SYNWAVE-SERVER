@@ -42,10 +42,10 @@ GPL-3.0-or-later - see LICENSE
 |---|---|
 | バージョン | `0.0.5` |
 | 成熟度 | 初期段階 |
-| 技術構成 | Node.js 22+, TypeScript |
+| 技術構成 | Node.js 22.13+, TypeScript |
 | 対象 | 演算モジュール上の Linux |
 | ライセンス | GPL-3.0-or-later |
-| テスト | 338 (`node --test`) |
+| テスト | 367 (`node --test`) |
 
 ## 📡 これは何か
 
