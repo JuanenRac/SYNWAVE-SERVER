@@ -10,9 +10,12 @@
 import { ApiError } from "./errors.ts";
 import { localText } from "./programme/time.ts";
 import {
-  fillPlaceholders, inForce, isSeconds, parseFrames, parseMessages, parseSchedule, parseSequence, PS_ALIGNS, PS_MODES, PS_TEXT_MAX,
+  inForce, isSeconds, DEFAULT_SWITCHES, parseFrames, parseMessages, parseSchedule, parseSwitches, parseSequence, PS_ALIGNS, PS_MODES, PS_TEXT_MAX,
   RDS_LEVEL_MAX, RDS_LEVEL_MIN, STATION_NAME_MAX, UNSUPPORTED, type PsFrame, type RtMessage, type Scheduled,
+  type Switches,
 } from "./rdsModes.ts";
+import { fillPlaceholders, STATION_LANGUAGES, type StationLanguage, type When } from "./rdsPlaceholders.ts";
+import { activeAt, EMPTY_TIMETABLE, parseTimetable, type RdsTimetable } from "./rdsTimetable.ts";
 import type { Programme } from "./programme/timetable.ts";
 import { isObject } from "./schema.ts";
 import type { Clock } from "./simulator.ts";
@@ -58,7 +61,21 @@ export interface RdsSettings {
   ps_frames: PsFrame[];
   /** What {station} stands for. */
   station_name: string;
+  /** Language of the day and month names and of the decimal separator. */
+  station_language: StationLanguage;
+  /** Shown in place of a text whose date, time or frequency is not known; empty leaves it out. */
+  unknown_text: string;
+  /** The frequency the placeholders show, in MHz; 0 takes the one the transmitter is set to. */
+  frequency_mhz: number;
+  /** The data sources these settings use; empty for every enabled one. */
+  source_ids: string[];
+  /** What is switched on; see DEFAULT_SWITCHES. */
+  switches: Switches;
+  /** Which preset is taken at each time. */
+  timetable: RdsTimetable;
   rt_messages: RtMessage[];
+  /** A new radio text clears the screen of the receiver (the A/B flag); SYNWAVE-MUX always does. */
+  rt_clear: boolean;
   schedule: Scheduled[];
   /** Order of the groups; empty for the order of the encoder. */
   sequence: string[];
@@ -68,8 +85,8 @@ export interface RdsSettings {
   presets: RdsPreset[];
 }
 
-/** A preset holds everything but the switch and the presets, so that applying one never switches RDS on. */
-export type PresetSettings = Omit<RdsSettings, "enabled" | "presets">;
+/** A preset holds everything but the switches, the presets and the timetable, so that taking one never switches anything on. */
+export type PresetSettings = Omit<RdsSettings, "enabled" | "presets" | "timetable" | "switches">;
 export interface RdsPreset {
   name: string;
   settings: PresetSettings;
@@ -83,8 +100,8 @@ export interface RdsDocument {
 
 export const DEFAULT_RDS: RdsSettings = {
   enabled: false, pi: "", ps: "", radiotext: "", pty: 0, tp: false, music: true, clock_time: false, af: [], follow_programme: true,
-  other_stations: [], ps_mode: "static", ps_align: "left", ps_text: "", ps_step: 1, ps_seconds: 2, ps_frames: [], station_name: "",
-  rt_messages: [], schedule: [], sequence: [], rds_level: 0.03, presets: [],
+  other_stations: [], ps_mode: "static", ps_align: "left", ps_text: "", ps_step: 1, ps_seconds: 2, ps_frames: [], station_name: "", station_language: "en", unknown_text: "", frequency_mhz: 0, source_ids: [], timetable: EMPTY_TIMETABLE, switches: DEFAULT_SWITCHES,
+  rt_messages: [], rt_clear: true, schedule: [], sequence: [], rds_level: 0.03, presets: [],
 };
 
 export interface Problem {
@@ -183,6 +200,13 @@ export function parseRdsSettings(given: unknown, base: RdsSettings = DEFAULT_RDS
   if (!(typeof level === "number" && level >= RDS_LEVEL_MIN && level <= RDS_LEVEL_MAX)) {
     report("rds_level", `must be from ${RDS_LEVEL_MIN} to ${RDS_LEVEL_MAX}`);
   }
+  if (typeof value.rt_clear !== "boolean") report("rt_clear", "must be true or false");
+  const tuned = value.frequency_mhz;
+  if (tuned !== 0 && !isFrequencies([tuned])) report("frequency_mhz", "must be 0 or from 87.6 to 107.9 MHz in steps of 0.1");
+  const chosen = value.source_ids;
+  if (!Array.isArray(chosen) || chosen.length > 8 || !chosen.every((id) => typeof id === "string" && /^[a-z0-9-]{1,32}$/.test(id))) {
+    report("source_ids", "must list the names of data sources");
+  }
   const presets: RdsPreset[] = [];
   if (!Array.isArray(value.presets) || value.presets.length > PRESETS_MAX) report("presets", `must list at most ${PRESETS_MAX} presets`);
   else {
@@ -195,18 +219,22 @@ export function parseRdsSettings(given: unknown, base: RdsSettings = DEFAULT_RDS
       const label = text(item, "name", 32, `${name}.name`);
       if (label === "" || names.has(label)) report(`${name}.name`, "must be given and not repeated");
       names.add(label);
-      if ("enabled" in item.settings || "presets" in item.settings) return report(`${name}.settings`, "holds neither the switch nor presets");
+      if ("enabled" in item.settings || "presets" in item.settings || "timetable" in item.settings || "switches" in item.settings) {
+        return report(`${name}.settings`, "holds neither switches, presets nor a timetable");
+      }
       const inside = parseRdsSettings({ ...item.settings, enabled: false, presets: [] });
       if ("problems" in inside) return inside.problems.forEach((found) => report(`${name}.${found.field}`, found.problem));
-      const { enabled: _enabled, presets: _presets, ...kept } = inside.settings;
+      const { enabled: _enabled, presets: _presets, timetable: _timetable, switches: _switches, ...kept } = inside.settings;
       presets.push({ name: label, settings: kept });
     });
   }
   const settings: RdsSettings = {
     ps_mode: choice("ps_mode", PS_MODES), ps_align: choice("ps_align", PS_ALIGNS), ps_text: text(value, "ps_text", PS_TEXT_MAX),
     ps_step: step as number, ps_seconds: value.ps_seconds as number, ps_frames: parseFrames(value.ps_frames, report, text),
-    station_name: text(value, "station_name", STATION_NAME_MAX), rt_messages: parseMessages(value.rt_messages, report, text),
-    schedule: parseSchedule(value.schedule, report, text),
+    station_name: text(value, "station_name", STATION_NAME_MAX), station_language: choice("station_language", STATION_LANGUAGES),
+    unknown_text: text(value, "unknown_text", 8), frequency_mhz: tuned as number, source_ids: Array.isArray(chosen) ? [...(chosen as string[])] : [],
+    switches: parseSwitches(value.switches, report), timetable: parseTimetable(value.timetable, presets.map((preset) => preset.name), report), rt_messages: parseMessages(value.rt_messages, report, text),
+    rt_clear: value.rt_clear === true, schedule: parseSchedule(value.schedule, report, text),
     sequence: parseSequence(value.sequence, Array.isArray(others) && others.length > 0, report), rds_level: level as number, presets,
     enabled: flag(value, "enabled"), pi: own, ps: text(value, "ps", 8), radiotext: text(value, "radiotext", 64), pty: type(value),
     tp: flag(value, "tp"), music: flag(value, "music"), clock_time: flag(value, "clock_time"), af: frequencies(value),
@@ -255,10 +283,13 @@ export class RdsService {
   private readonly clock: Clock;
   private readonly file: JsonFile | null;
   private readonly programme: () => { programme: Programme; time_zone: string };
-  private readonly external: (station: string, timeZone: string) => { ps?: string; radiotext?: string };
+  private readonly external: (when: When) => { ps?: string; radiotext?: string };
+  private readonly equipment: () => { synced: boolean; frequency: number | null };
 
   constructor(clock: Clock, dataDir: string, programme: () => { programme: Programme; time_zone: string },
-    external: (station: string, timeZone: string) => { ps?: string; radiotext?: string } = () => ({})) {
+    external: (when: When) => { ps?: string; radiotext?: string } = () => ({}),
+    equipment: () => { synced: boolean; frequency: number | null } = () => ({ synced: true, frequency: null })) {
+    this.equipment = equipment;
     this.clock = clock;
     this.external = external;
     this.programme = programme;
@@ -303,8 +334,27 @@ export class RdsService {
     return found;
   }
 
-  private effective(programme: Programme, timeZone: string): Effective {
+  /** The settings in force: the saved ones, with the preset the timetable asks for over them. */
+  private inUse(timeZone: string): { settings: RdsSettings; active: ReturnType<typeof activeAt> } {
     const { settings } = this;
+    const active = settings.switches.timetable
+      ? activeAt(settings.timetable, timeZone, this.clock.wall().getTime()) : { preset: "", reason: "default" as const };
+    const preset = settings.presets.find((item) => item.name === active.preset);
+    if (preset === undefined) return { settings, active };
+    const pi = settings.timetable.change_pi && preset.settings.pi !== "" ? preset.settings.pi : settings.pi;
+    // The switches are those of the station: a preset brings content, it does not switch anything on.
+    return { settings: { ...settings, ...preset.settings, pi, switches: settings.switches }, active };
+  }
+
+  /** What the placeholders stand for now. */
+  when(timeZone: string): When {
+    const { station_name: station, station_language: language, frequency_mhz: manual, source_ids: sources } = this.inUse(timeZone).settings;
+    const { synced, frequency } = this.equipment();
+    return { station, timeZone, instant: this.clock.wall().getTime(), language, synced, frequency: manual || frequency, sources };
+  }
+
+  private effective(programme: Programme, timeZone: string): Effective {
+    const { settings } = this.inUse(timeZone);
     const altered: string[] = [];
     const taken = (field: "short_label" | "radiotext", own: string, max: number) => {
       const given = programme[field];
@@ -319,11 +369,12 @@ export class RdsService {
     const ta = settings.tp && (manual || announced);
     const now = this.clock.wall().getTime();
     const scheduled: ("ps" | "radiotext")[] = [];
-    const given = this.external(settings.station_name, timeZone);
+    const when = this.when(timeZone);
+    const given = settings.switches.sources ? this.external(when) : {};
     const sourced: ("ps" | "radiotext")[] = [];
     // A timed message in force goes first, then a data source, the programme and the fixed text.
     const shown = (target: "ps" | "radiotext", field: "short_label" | "radiotext", max: number) => {
-      const timed = inForce(settings.schedule, target, timeZone, now);
+      const timed = settings.switches.schedule ? inForce(settings.schedule, target, timeZone, now) : undefined;
       if (timed !== undefined) scheduled.push(target);
       // What comes from outside is ready to show; no placeholder is read in it.
       const outside = timed === undefined ? given[target] : undefined;
@@ -333,7 +384,7 @@ export class RdsService {
       }
       const own = timed?.text ?? settings[target];
       const chosen = timed === undefined ? taken(field, own, max) : own;
-      return airable(fillPlaceholders(chosen, settings.station_name, timeZone, now), max);
+      return airable(settings.switches.placeholders ? fillPlaceholders(chosen, when) ?? settings.unknown_text : chosen, max);
     };
     const ps = shown("ps", "short_label", 8);
     const radiotext = shown("radiotext", "radiotext", 64);
@@ -346,7 +397,7 @@ export class RdsService {
 
   /** The settings text that SYNWAVE-MUX reads (docs/examples/mux.conf there). */
   private encoderSettings(effective: Effective, timeZone: string): string {
-    const { settings } = this;
+    const { settings } = this.inUse(timeZone);
     const now = Math.floor(this.clock.wall().getTime() / 60_000) * 60_000;
     const offset = Math.round((Date.parse(`${localText(timeZone, now)}:00Z`) - now) / 1_800_000);
     const list = (af: number[]) => af.map((mhz) => mhz.toFixed(1)).join(",");
@@ -359,12 +410,12 @@ export class RdsService {
       `rds_tp = ${settings.tp}`,
       `rds_ta = ${effective.ta}`,
       `rds_music = ${settings.music}`,
-      `rds_af = ${list(settings.af)}`,
+      `rds_af = ${list(settings.switches.af ? settings.af : [])}`,
       `rds_ct = ${settings.clock_time}`,
       `rds_ct_offset = ${offset}`,
       `rds_level = ${settings.rds_level}`,
-      ...(settings.sequence.length === 0 ? [] : [`rds_sequence = ${settings.sequence.join(",")}`]),
-      ...settings.other_stations.flatMap((station, index) => {
+      ...(!settings.switches.sequence || settings.sequence.length === 0 ? [] : [`rds_sequence = ${settings.sequence.join(",")}`]),
+      ...(settings.switches.other_stations ? settings.other_stations : []).flatMap((station, index) => {
         const key = `rds_eon${index + 1}`;
         return [
           `${key}_pi = ${station.pi}`, `${key}_ps = ${station.ps}`, `${key}_pty = ${station.pty}`, `${key}_tp = ${station.tp}`,
@@ -392,6 +443,10 @@ export class RdsService {
       encoder_connected: false,
       /** What can be set up here but SYNWAVE-MUX cannot send yet. */
       unsupported: [...UNSUPPORTED],
+      /** What the placeholders are filled from. */
+      clock: { now: this.clock.wall().toISOString(), time_zone, synchronised: this.equipment().synced },
+      frequency_mhz: this.when(time_zone).frequency,
+      active: this.inUse(time_zone).active,
     };
   }
 

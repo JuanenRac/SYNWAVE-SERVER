@@ -25,23 +25,58 @@ export const RDS_LEVEL_MAX = 0.06;
 
 /** What can be prepared but SYNWAVE-MUX cannot send yet. */
 export const UNSUPPORTED = [
-  "ps_modes", "ps_align", "rt_messages", "rtplus", "ptyn", "long_ps", "ecc_lic", "free_groups", "oda", "tmc", "uecp",
+  "ps_modes", "ps_align", "rt_messages", "rt_keep_screen", "rtplus", "ptyn", "long_ps", "ecc_lic", "free_groups", "oda", "tmc", "uecp",
   // Data sources not read yet.
   "source_webhook", "source_hls", "source_playout", "source_rss", "source_sensors",
 ] as const;
 
+/**
+ * The switches of the features. What acts by itself or goes to the network starts off; the rest does nothing until it is
+ * filled in. Switching one off keeps what was set up.
+ */
+export const DEFAULT_SWITCHES = {
+  af: true, other_stations: true, ps_modes: true, rt_messages: true, placeholders: true, sequence: true,
+  schedule: false, timetable: false, sources: false,
+};
+export type Switches = typeof DEFAULT_SWITCHES;
+
+export function parseSwitches(value: unknown, report: Report): Switches {
+  if (!isObject(value) || !Object.entries(value).every(([key, item]) => Object.hasOwn(DEFAULT_SWITCHES, key) && typeof item === "boolean")) {
+    report("switches", `holds true or false for ${Object.keys(DEFAULT_SWITCHES).join(", ")}`);
+    return { ...DEFAULT_SWITCHES };
+  }
+  return { ...DEFAULT_SWITCHES, ...(value as Partial<Switches>) };
+}
+
 export interface PsFrame {
+  /** A frame, message or slot that is switched off is kept and not used; left out, it is on. */
+  enabled?: boolean;
   text: string;
   seconds: number;
   repeats: number;
 }
 
+/** One place of the rotation of radio texts. */
 export interface RtMessage {
   text: string;
+  /** Texts that take turns with `text` each time this place comes. */
+  also: string[];
+  /** How long it stays: for some seconds, or until it was sent whole some times. */
+  by: "time" | "count";
   seconds: number;
+  count: number;
+  /** 1: every turn; 3: one turn in three. */
+  every: number;
+  enabled: boolean;
+  /** Days it is valid from and until, "YYYY-MM-DD", or "" for no end. */
+  from: string;
+  until: string;
 }
+export const ALSO_MAX = 8;
+const DAY = /^$|^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 
 export interface Scheduled {
+  enabled?: boolean;
   target: "ps" | "radiotext";
   text: string;
   /** 1 (Monday) to 7 (Sunday). */
@@ -78,22 +113,39 @@ function entries<T>(value: unknown, field: string, max: number, fields: string[]
 }
 
 export const parseFrames = (value: unknown, report: Report, text: Text): PsFrame[] =>
-  entries(value, "ps_frames", FRAMES_MAX, ["text", "seconds", "repeats"], report, (item, name) => {
+  entries(value, "ps_frames", FRAMES_MAX, ["enabled", "text", "seconds", "repeats"], report, (item, name) => {
+    if (item.enabled !== undefined && typeof item.enabled !== "boolean") report(`${name}.enabled`, "must be true or false");
     if (!isSeconds(item.seconds, 0.5, 60)) report(`${name}.seconds`, "must be from 0.5 to 60 seconds in steps of 0.1");
     if (!whole(item.repeats, 1, 16)) report(`${name}.repeats`, "must be a whole number from 1 to 16");
-    return { text: text(item, "text", 8, `${name}.text`), seconds: item.seconds as number, repeats: item.repeats as number };
+    return { enabled: item.enabled !== false, text: text(item, "text", 8, `${name}.text`), seconds: item.seconds as number, repeats: item.repeats as number };
   });
 
 export const parseMessages = (value: unknown, report: Report, text: Text): RtMessage[] =>
-  entries(value, "rt_messages", MESSAGES_MAX, ["text", "seconds"], report, (item, name) => {
+  entries(value, "rt_messages", MESSAGES_MAX, ["text", "also", "by", "seconds", "count", "every", "enabled", "from", "until"], report, (given, name) => {
+    const item: Record<string, unknown> = { also: [], by: "time", seconds: 30, count: 3, every: 1, enabled: true, from: "", until: "", ...given };
+    if (item.by !== "time" && item.by !== "count") report(`${name}.by`, "must be time or count");
     if (!isSeconds(item.seconds, 5, 600)) report(`${name}.seconds`, "must be from 5 to 600 seconds");
-    return { text: text(item, "text", 64, `${name}.text`), seconds: item.seconds as number };
+    if (!whole(item.count, 1, 32)) report(`${name}.count`, "must be a whole number from 1 to 32");
+    if (!whole(item.every, 1, 10)) report(`${name}.every`, "must be a whole number from 1 to 10");
+    if (typeof item.enabled !== "boolean") report(`${name}.enabled`, "must be true or false");
+    for (const key of ["from", "until"]) {
+      if (typeof item[key] !== "string" || !DAY.test(item[key] as string)) report(`${name}.${key}`, "must be a date such as 2030-01-31, or empty");
+    }
+    if (item.from !== "" && item.until !== "" && (item.until as string) < (item.from as string)) report(`${name}.until`, "must not be before the first day");
+    let also: string[] = [];
+    if (!Array.isArray(item.also) || item.also.length > ALSO_MAX) report(`${name}.also`, `must list at most ${ALSO_MAX} texts`);
+    else also = item.also.map((other: unknown, index) => text({ other }, "other", 64, `${name}.also[${index}]`));
+    return {
+      text: text(item, "text", 64, `${name}.text`), also, by: item.by === "count" ? "count" : "time", seconds: item.seconds as number,
+      count: item.count as number, every: item.every as number, enabled: item.enabled === true, from: item.from as string, until: item.until as string,
+    };
   });
 
 const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export const parseSchedule = (value: unknown, report: Report, text: Text): Scheduled[] =>
-  entries(value, "schedule", SCHEDULE_MAX, ["target", "text", "days", "from", "to", "priority"], report, (item, name) => {
+  entries(value, "schedule", SCHEDULE_MAX, ["enabled", "target", "text", "days", "from", "to", "priority"], report, (item, name) => {
+    if (item.enabled !== undefined && typeof item.enabled !== "boolean") report(`${name}.enabled`, "must be true or false");
     const { target, days, from, to, priority } = item;
     if (target !== "ps" && target !== "radiotext") report(`${name}.target`, "must be ps or radiotext");
     const validDays = Array.isArray(days) && days.length > 0 && days.every((day) => whole(day, 1, 7)) && new Set(days).size === days.length;
@@ -102,7 +154,7 @@ export const parseSchedule = (value: unknown, report: Report, text: Text): Sched
     if (typeof to !== "string" || !CLOCK.test(to) || to === from) report(`${name}.to`, "must be a time such as 09:00, other than the start");
     if (!whole(priority, 0, 9)) report(`${name}.priority`, "must be a whole number from 0 to 9");
     return {
-      target: target === "radiotext" ? "radiotext" : "ps", text: text(item, "text", target === "radiotext" ? 64 : 8, `${name}.text`),
+      enabled: item.enabled !== false, target: target === "radiotext" ? "radiotext" : "ps", text: text(item, "text", target === "radiotext" ? 64 : 8, `${name}.text`),
       days: validDays ? [...(days as number[])].sort() : [], from: from as string, to: to as string, priority: priority as number,
     };
   });
@@ -127,7 +179,7 @@ export function inForce(schedule: Scheduled[], target: Scheduled["target"], time
   const yesterday = today === 1 ? 7 : today - 1;
   let found: Scheduled | undefined;
   for (const item of schedule) {
-    if (item.target !== target || (found !== undefined && item.priority <= found.priority)) continue;
+    if (item.enabled === false || item.target !== target || (found !== undefined && item.priority <= found.priority)) continue;
     const overnight = item.to < item.from;
     const holds = overnight
       ? (item.days.includes(today) && time >= item.from) || (item.days.includes(yesterday) && time < item.to)
@@ -135,12 +187,4 @@ export function inForce(schedule: Scheduled[], target: Scheduled["target"], time
     if (holds) found = item;
   }
   return found;
-}
-
-/** {station}, {date} (day-month) and {time}; any other text between braces stays as written. */
-export function fillPlaceholders(text: string, station: string, timeZone: string, instant: number): string {
-  if (!text.includes("{")) return text;
-  const local = localText(timeZone, instant);
-  const known: Record<string, string> = { station, date: `${local.slice(8, 10)}-${local.slice(5, 7)}`, time: local.slice(11) };
-  return text.replace(/\{(station|date|time)\}/g, (_, name: string) => known[name] as string);
 }

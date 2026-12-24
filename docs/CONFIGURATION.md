@@ -11,6 +11,7 @@ The server reads the environment; it does not load a file by itself (`.env.examp
 | `SYNWAVE_DATA_DIR` | empty | State and users on disk; empty: in memory, no users with a password |
 | `SYNWAVE_RDS_SOURCE_HOSTS` | empty | Hosts of this computer or of an internal network that the data sources of RDS may reach, separated by commas; empty: public hosts only |
 | `SYNWAVE_RDS_SOURCE_DIR` | empty | The only folder the file sources of RDS read; empty: no file source |
+| `SYNWAVE_CLOCK_SYNC_FILE` | empty | A file that exists while the clock is synchronised (`/run/systemd/timesync/synchronized` with systemd-timesyncd); while it is missing RDS shows no date or time. Empty: the clock is trusted |
 | `SYNWAVE_SECRET_KEY_FILE` | empty | Key of the one-time code secrets; empty: `secret.key` in the data folder |
 | `SYNWAVE_SESSION_TTL_MS` | 43200000 | 60000 to 604800000 |
 | `SYNWAVE_AUTH_FAILURES_PER_MINUTE` | 10 | 1 to 1000: wrong tokens per address; wrong passwords and codes per address and name |
@@ -43,7 +44,7 @@ The server reads the environment; it does not load a file by itself (`.env.examp
 | `SYNWAVE_PANEL_SESSION_S` | 300 | Time without anybody at the screen after which such a session ends, 60 to 1800 s (1 to 30 minutes) |
 | `SYNWAVE_PANEL_ARM` | 0 | `1` lets a PIN session arm and activate, for the roles that may (needs `SYNWAVE_PANEL_PIN=1`; arming itself still needs `SYNWAVE_ARM_ENABLED=1`) |
 | `SYNWAVE_HISTORY_INTERVAL_MS` | 10000 | How often a line of the history of the readings is kept |
-| `SYNWAVE_HISTORY_DAYS` | 30 | Days of history kept in the data folder |
+| `SYNWAVE_HISTORY_DAYS` | 1 | Days of history kept in the data folder (1: 24 hours). An installation that already holds more days keeps 30 until the setting is written |
 | `SYNWAVE_SIM_CARRIER` | 0 | Shows the figures of a pretend carrier in the simulated readings; nothing is emitted |
 | `SYNWAVE_TXN_ENABLED` | 1 | Configuration transactions |
 | `SYNWAVE_TXN_TTL_MS` | 60000 | Time to commit, 1000 to 3600000 |

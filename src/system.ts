@@ -308,12 +308,24 @@ export class System {
     this.rds = new RdsService(clock, config.dataDir, () => {
       const view = this.programme.view();
       return { programme: view.programme, time_zone: view.time_zone };
-    }, (station, timeZone) => this.rdsSources.current(station, timeZone));
+    }, (when) => this.rdsSources.current(when), () => {
+      const hz = Number(this.simulator.values["fm.1.frequency_hz"]);
+      return {
+        synced: config.clockSyncFile === "" || existsSync(config.clockSyncFile),
+        frequency: Number.isFinite(hz) && hz > 0 ? Math.round(hz / 100_000) / 10 : null,
+      };
+    });
+    this.rdsSources.wanted = () => this.rds.settings.switches.sources;
     this.nodes = new NodeRegistry(clock, this.nodeSource, config.freshnessMs, config.dataDir, (type, severity, payload) => this.emit(type, severity, payload));
     this.inputs = new InputsService(clock, this.inputSource, config.dataDir, (type, payload) => this.emit(type, "INFO", payload),
       () => this.programme.view().programme.audio_source ?? null);
     this.preferences = new PreferencesStore(config.dataDir, () => clock.wall().getTime());
     this.history = new History(clock, config.dataDir, config.historyIntervalMs, () => Number(this.written["system.history_days"] ?? config.historyDays));
+    // Up to 0.0.7 the factory value was 30 days. More than two days of files with nothing chosen is such an installation:
+    // it keeps the 30, so that an upgrade removes nothing.
+    if (!config.historyDaysChosen && this.written["system.history_days"] === undefined && this.history.storedDays() > 2) {
+      this.useValues({ ...this.written, "system.history_days": 30 });
+    }
     this.tick();
     // A reading that arrives between two ticks confirms a mute without waiting for the next one.
     if (this.supervisor !== null) {
@@ -890,11 +902,11 @@ export class System {
   }
 
   rdsSourcesView() {
-    return this.rdsSources.view(this.rds.settings.station_name, this.programme.view().time_zone);
+    return this.rdsSources.view(this.rds.when(this.programme.view().time_zone));
   }
 
   testRdsSource(source: unknown) {
-    return this.rdsSources.test(source, this.rds.settings.station_name, this.programme.view().time_zone);
+    return this.rdsSources.test(source, this.rds.when(this.programme.view().time_zone));
   }
 
   /** Records who saw it first; the alarm stays as it is. A closed one keeps in updated_at the time it was closed. */

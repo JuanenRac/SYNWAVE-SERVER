@@ -14,15 +14,20 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { createSynwaveServer } from "../src/app.ts";
-import { compose, isInternal, NEW_SOURCE, parseSource, type Source } from "../src/rdsSources.ts";
+import { isInternal } from "../src/rdsReaders.ts";
+import { compose, NEW_SOURCE, parseSource, type Source } from "../src/rdsSources.ts";
 import { build, data, removeFolder, TOKENS } from "./helpers.ts";
 
 const source = (changes: Partial<Source>): Source => ({ ...NEW_SOURCE, id: "one", enabled: true, insecure: true, ...changes });
 const listen = (server: Server) => new Promise<number>((done) => server.listen(0, "127.0.0.1", () => done((server.address() as AddressInfo).port)));
 const HERE = { SYNWAVE_RDS_SOURCE_HOSTS: "127.0.0.1" };
 type Bench = ReturnType<typeof build>;
-const put = (bench: Bench, ...list: unknown[]) => bench.system.rdsSources.replace(bench.system.rdsSources.revision, list);
+const put = (bench: Bench, ...list: unknown[]) => {
+  bench.system.rds.settings = { ...bench.system.rds.settings, switches: { ...bench.system.rds.settings.switches, sources: true } };
+  bench.system.rdsSources.replace(bench.system.rdsSources.revision, list);
+};
 const shown = (bench: Bench) => data(bench.get("/api/v1/rds")).effective;
+const WHEN = { station: "WAVE", timeZone: "UTC", instant: 0, language: "en", synced: true, frequency: null } as const;
 const test1 = async (bench: Bench, value: Source) => bench.system.testRdsSource(value);
 
 test("internal addresses are told from public ones", () => {
@@ -44,13 +49,13 @@ test("a source is checked: TLS unless said otherwise, no credentials in the addr
 
 test("the templates take artist and title, and what arrives is never read as a placeholder or a command", () => {
   const made = compose(source({ ps_template: "{artist}", rt_template: "{artist} - {title} @ {station}", blocked_words: ["bad"] }),
-    "The Band - Song {time} <b>BAD</b>\u0007", "WAVE", "UTC", 0);
+    "The Band - Song {time} <b>BAD</b>\u0007", WHEN);
   assert.equal(made.ps, "The Band");
   assert.equal(made.radiotext, "The Band - Song {time} <b></b> @ WAVE");
-  assert.equal(compose(source({ rt_template: "{artist} - {title}" }), "Only a title", "", "UTC", 0).radiotext, "Only a title");
-  assert.equal(compose(source({}), { artist: "Ana", title: "Uno" }, "", "UTC", 0).radiotext, "Ana - Uno");
+  assert.equal(compose(source({ rt_template: "{artist} - {title}" }), "Only a title", WHEN).radiotext, "Only a title");
+  assert.equal(compose(source({}), { artist: "Ana", title: "Uno" }, WHEN).radiotext, "Ana - Uno");
   const changed = source({ title_case: true, replacements: [{ from: "featuring", to: "ft." }] });
-  assert.equal(compose(changed, "ANA FEATURING EVA - THE SONG'S END", "", "UTC", 0).radiotext, "Ana ft. Eva - The Song's End");
+  assert.equal(compose(changed, "ANA FEATURING EVA - THE SONG'S END", WHEN).radiotext, "Ana ft. Eva - The Song's End");
 });
 
 test("a JSON answer over HTTP gives the text, only to an address that is allowed, and goes stale", async () => {

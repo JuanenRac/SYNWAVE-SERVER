@@ -3375,13 +3375,58 @@ components:
           type: array
           items:
             type: object
-            required: [text, seconds]
+            required: [text]
             properties:
               text:
                 type: string
                 maxLength: 64
+              also:
+                type: array
+                items:
+                  type: string
+                  maxLength: 64
+              by:
+                type: string
+                enum: [time, count]
               seconds:
                 type: number
+              count:
+                type: integer
+                minimum: 1
+                maximum: 32
+              every:
+                type: integer
+                minimum: 1
+                maximum: 10
+              enabled:
+                type: boolean
+              from:
+                type: string
+              until:
+                type: string
+        rt_clear:
+          type: boolean
+        station_language:
+          type: string
+          enum: [en, es, de, fr, it, pt]
+        unknown_text:
+          type: string
+          maxLength: 8
+        frequency_mhz:
+          type: number
+          description: "0 takes the frequency of the transmitter."
+        source_ids:
+          type: array
+          items:
+            type: string
+        switches:
+          type: object
+          description: "What is switched on."
+          additionalProperties:
+            type: boolean
+        timetable:
+          type: object
+          description: "Which preset is taken at each time: week, dates, default_preset, override_preset, override_until, change_pi."
         schedule:
           type: array
           items:
@@ -3490,6 +3535,27 @@ components:
           description: "What can be set up but cannot be sent yet."
           items:
             type: string
+        clock:
+          type: object
+          required: [now, time_zone, synchronised]
+          properties:
+            now:
+              type: string
+            time_zone:
+              type: string
+            synchronised:
+              type: boolean
+        frequency_mhz:
+          type: [number, "null"]
+        active:
+          type: object
+          required: [preset, reason]
+          properties:
+            preset:
+              type: string
+            reason:
+              type: string
+              enum: [override, date, week, default]
     SetRdsParameters:
       type: object
       description: "The parameters of rds.settings."

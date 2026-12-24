@@ -103,11 +103,26 @@ test("the days kept are raised only as far as the disk has room, and always lowe
   const refused = write(200);
   assert.equal(refused.status, 409);
   assert.equal(error(refused).details.errors[0].reason, `the disk has room for at most ${room} days`);
-  assert.equal(view().values["system.history_days"], 30);
+  assert.equal(view().values["system.history_days"], 1);
   assert.equal(write(room).status, 200);
   // The disk fills up: what was accepted stays, and fewer days are still accepted.
   bench.system.history.disk = () => ({ total_bytes: perDay * 100, free_bytes: 0 });
   assert.equal(view().history_space.days_max, 1);
   assert.equal(write(7).status, 200);
   assert.equal(write(8).status, 409);
+});
+
+test("24 hours are kept from the factory, and an installation that already held more keeps 30 days", () => {
+  const folder = mkdtempSync(join(tmpdir(), "synwave-keep-"));
+  try {
+    const fresh = build({ SYNWAVE_DATA_DIR: folder });
+    assert.equal(data(fresh.get("/api/v1/settings")).values["system.history_days"], 1);
+    for (const day of ["1999-12-01", "1999-12-02", "1999-12-03"]) writeFileSync(join(folder, "history", `${day}.jsonl`), "");
+    const upgraded = build({ SYNWAVE_DATA_DIR: folder });
+    assert.equal(data(upgraded.get("/api/v1/settings")).values["system.history_days"], 30);
+    const chosen = build({ SYNWAVE_DATA_DIR: folder, SYNWAVE_HISTORY_DAYS: "5" });
+    assert.equal(data(chosen.get("/api/v1/settings")).values["system.history_days"], 1);
+  } finally {
+    removeFolder(folder);
+  }
 });
