@@ -169,7 +169,7 @@
           "bitrate_kbps": {
             "type": "integer",
             "minimum": 8,
-            "maximum": 1728
+            "maximum": 1824
           },
           "protection": {
             "type": "object",

@@ -74,13 +74,40 @@
           },
           "bitrate_kbps": {
             "type": "integer",
+            "description": "eep-a: a multiple of 8 up to 1728; eep-b: a multiple of 32 up to 1824; uep: one of the bit rates of table 8 of ETSI EN 300 401.",
             "minimum": 8,
-            "maximum": 1728
+            "maximum": 1824
+          },
+          "protection": {
+            "description": "Equal error protection of set A (the value when absent) or set B, or unequal error protection (DAB audio).",
+            "enum": [
+              "eep-a",
+              "eep-b",
+              "uep"
+            ]
           },
           "level": {
             "type": "integer",
+            "description": "1 to 4; 5 only with uep.",
             "minimum": 1,
-            "maximum": 4
+            "maximum": 5
+          }
+        },
+        "if": {
+          "properties": {
+            "level": {
+              "const": 5
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "protection"
+          ],
+          "properties": {
+            "protection": {
+              "const": "uep"
+            }
           }
         }
       }

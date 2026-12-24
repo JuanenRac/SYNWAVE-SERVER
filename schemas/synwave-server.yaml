@@ -272,6 +272,141 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalFault"
+  /api/v1/analyzer:
+    get:
+      operationId: getAnalyzer
+      tags: [read]
+      summary: "RF analyzer: state of the link, its channel figures and the DAB mask"
+      description: "What SYNWAVE-RF-ANALYZER last answered to the server, and what the DAB spectrum mask says. Off until the server is given the address of an analyzer. Levels are relative and uncalibrated. reading is null when the analyzer does not answer: the server keeps no old figure to show in its place. A mask exceeded in two measurements in a row raises DAB_MASK_EXCEEDED; no answer, an old or a missing measurement changes nothing."
+      x-synwave-permission: read
+      responses:
+        "200":
+          description: "What is known now."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/AnalyzerView"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+  /api/v1/analyzer/spectrum:
+    get:
+      operationId: getAnalyzerSpectrum
+      tags: [read]
+      summary: "RF analyzer: spectrum"
+      description: "The answer of /api/v1/analyzer/spectrum of the analyzer."
+      x-synwave-permission: read
+      responses:
+        "200":
+          description: "What is known now."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/AnalyzerReading"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+  /api/v1/analyzer/waterfall:
+    get:
+      operationId: getAnalyzerWaterfall
+      tags: [read]
+      summary: "RF analyzer: waterfall"
+      description: "The answer of /api/v1/analyzer/waterfall of the analyzer."
+      x-synwave-permission: read
+      responses:
+        "200":
+          description: "What is known now."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/AnalyzerReading"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+  /api/v1/analyzer/fm:
+    get:
+      operationId: getAnalyzerFm
+      tags: [read]
+      summary: "RF analyzer: FM figures"
+      description: "The answer of /api/v1/analyzer/fm of the analyzer: deviation, pilot, composite spectrum and RDS."
+      x-synwave-permission: read
+      responses:
+        "200":
+          description: "What is known now."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/AnalyzerReading"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+  /api/v1/analyzer/dab:
+    get:
+      operationId: getAnalyzerDab
+      tags: [read]
+      summary: "RF analyzer: DAB figures"
+      description: "The answer of /api/v1/analyzer/dab of the analyzer: synchronisation, occupancy, MER, mask and multiplex."
+      x-synwave-permission: read
+      responses:
+        "200":
+          description: "What is known now."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/AnalyzerReading"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalFault"
   /api/v1/history:
     get:
       operationId: getHistory
@@ -1842,6 +1977,52 @@ components:
           schema:
             $ref: "#/components/schemas/ErrorEnvelope"
   schemas:
+    AnalyzerReading:
+      type: object
+      required: [enabled, link, link_age_ms, reading]
+      properties:
+        enabled:
+          type: boolean
+          description: "An address of an analyzer is configured."
+        link:
+          type: string
+          enum: [off, waiting, ok, unreachable, refused, invalid]
+          description: "off: none configured. refused: the analyzer did not take the token. invalid: the answer is not the one of an analyzer."
+        link_age_ms:
+          type: [integer, "null"]
+          minimum: 0
+          description: "Time since the analyzer last answered."
+        reading:
+          type: [object, "null"]
+          description: "The document of the analyzer (docs/RECEIVER.md of SYNWAVE-RF-ANALYZER) with its state, stale, age_s, simulated and calibrated; null while the link is not ok. simulated true is a synthetic signal; null is an origin nobody knows."
+    AnalyzerMask:
+      type: object
+      required: [limits, exceeded, worst_margin_db, worst_offset_hz, simulated, measured_at]
+      properties:
+        limits:
+          type: string
+          enum: [critical_area, other_cases]
+          description: "The mask of EN 300 401 the alarm follows."
+        exceeded:
+          type: [boolean, "null"]
+          description: "null: no measurement has decided it."
+        worst_margin_db:
+          type: [number, "null"]
+        worst_offset_hz:
+          type: [number, "null"]
+        simulated:
+          type: [boolean, "null"]
+        measured_at:
+          type: [string, "null"]
+          description: "When the server read the last measurement that counted."
+    AnalyzerView:
+      allOf:
+        - $ref: "#/components/schemas/AnalyzerReading"
+        - type: object
+          required: [mask]
+          properties:
+            mask:
+              $ref: "#/components/schemas/AnalyzerMask"
     ServerStatus:
       type: object
       required: [service, version, status, transmit]

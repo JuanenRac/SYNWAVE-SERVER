@@ -268,6 +268,13 @@ export class Api {
         method: "GET", path: "/api/v1/history/export", permission: "read",
         run: ({ query }) => system.history.csv(query.get("metric_id"), rangeOf(query.get("from"), query.get("to"), system.clock.wall().getTime())),
       },
+      {
+        method: "GET", path: "/api/v1/analyzer", permission: "read",
+        run: () => ({ ...system.analyzer.view("summary"), mask: system.analyzer.maskView() }),
+      },
+      ...(["spectrum", "waterfall", "fm", "dab"] as const).map((part): Query => ({
+        method: "GET", path: `/api/v1/analyzer/${part}`, permission: "read", run: () => system.analyzer.view(part),
+      })),
       { method: "GET", path: "/api/v1/settings", permission: "read", run: () => system.settingsView() },
       { method: "GET", path: "/api/v1/settings/catalog", permission: "read", run: () => ({ ...settingsCatalog }) },
       {

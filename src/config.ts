@@ -6,6 +6,7 @@
 import { createPrivateKey, type KeyObject } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { parseAlarmDelays, type AlarmDelays } from "./alarmTiming.ts";
+import { analyzerConfigFrom, type AnalyzerConfig } from "./analyzer.ts";
 import type { Severity } from "./contract.ts";
 import { parseLimits, type Limits } from "./limits.ts";
 import { mqttSecurityFrom, type MqttSecurity } from "./mqttSecurity.ts";
@@ -84,6 +85,8 @@ export interface Config {
   trustProxy: boolean;
   /** Web origins that may open the WebSocket; none by default. */
   allowedOrigins: string[];
+  /** The read only link to the RF analyzer; off without an address. */
+  analyzer: AnalyzerConfig;
   /** Updating the programs; every way is off unless switched on. */
   update: UpdateConfig;
 }
@@ -249,6 +252,7 @@ export function loadConfig(env: Env = process.env): Config {
     trustProxy: flag(env, "SYNWAVE_TRUST_PROXY"),
     restartEnabled: flag(env, "SYNWAVE_RESTART_ENABLED"),
     allowedOrigins: (env.SYNWAVE_ALLOWED_ORIGINS ?? "").split(",").map((origin) => origin.trim()).filter(Boolean),
+    analyzer: analyzerConfigFrom(env),
     update: {
       upload: flag(env, "SYNWAVE_UPDATE_UPLOAD"),
       github: flag(env, "SYNWAVE_UPDATE_GITHUB"),

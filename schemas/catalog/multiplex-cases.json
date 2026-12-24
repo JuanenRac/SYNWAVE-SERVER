@@ -1,0 +1,786 @@
+{
+ "version": "1.0",
+ "note": "Cases every implementation of the multiplex rules reproduces: whether the configuration is accepted and, if so, the capacity units it takes. uep_cu gives the capacity units of unequal protection by bit rate at the levels 1 to 5 (table 8 of ETSI EN 300 401); null is not provided.",
+ "uep_cu": {
+  "32": [
+   35,
+   29,
+   24,
+   21,
+   16
+  ],
+  "48": [
+   52,
+   42,
+   35,
+   29,
+   24
+  ],
+  "56": [
+   null,
+   52,
+   42,
+   35,
+   29
+  ],
+  "64": [
+   70,
+   58,
+   48,
+   42,
+   32
+  ],
+  "80": [
+   84,
+   70,
+   58,
+   52,
+   40
+  ],
+  "96": [
+   104,
+   84,
+   70,
+   58,
+   48
+  ],
+  "112": [
+   null,
+   104,
+   84,
+   70,
+   58
+  ],
+  "128": [
+   140,
+   116,
+   96,
+   84,
+   64
+  ],
+  "160": [
+   168,
+   140,
+   116,
+   104,
+   80
+  ],
+  "192": [
+   208,
+   168,
+   140,
+   116,
+   96
+  ],
+  "224": [
+   232,
+   208,
+   168,
+   140,
+   116
+  ],
+  "256": [
+   280,
+   232,
+   192,
+   168,
+   128
+  ],
+  "320": [
+   null,
+   280,
+   null,
+   208,
+   160
+  ],
+  "384": [
+   416,
+   null,
+   280,
+   null,
+   192
+  ]
+ },
+ "cases": [
+  {
+   "name": "equal protection of set A when none is named",
+   "config": {
+    "schema_version": "1.0",
+    "ensemble": {
+     "id": "4FFF",
+     "label": "Example",
+     "short_label": "Ex",
+     "ecc": "E1"
+    },
+    "subchannels": [
+     {
+      "id": 0,
+      "bitrate_kbps": 96,
+      "level": 3
+     }
+    ],
+    "services": [
+     {
+      "sid": "4FF1",
+      "label": "Example 1",
+      "short_label": "Ex1",
+      "components": [
+       {
+        "subchannel": 0,
+        "type": "dab+"
+       }
+      ]
+     }
+    ]
+   },
+   "accepted": true,
+   "used_cu": 72
+  },
+  {
+   "name": "equal protection of set A by name",
+   "config": {
+    "schema_version": "1.0",
+    "ensemble": {
+     "id": "4FFF",
+     "label": "Example",
+     "short_label": "Ex",
+     "ecc": "E1"
+    },
+    "subchannels": [
+     {
+      "id": 0,
+      "bitrate_kbps": 96,
+      "protection": "eep-a",
+      "level": 3
+     }
+    ],
+    "services": [
+     {
+      "sid": "4FF1",
+      "label": "Example 1",
+      "short_label": "Ex1",
+      "components": [
+       {
+        "subchannel": 0,
+        "type": "dab+"
+       }
+      ]
+     }
+    ]
+   },
+   "accepted": true,
+   "used_cu": 72
+  },
+  {
+   "name": "equal protection of set B",
+   "config": {
+    "schema_version": "1.0",
+    "ensemble": {
+     "id": "4FFF",
+     "label": "Example",
+     "short_label": "Ex",
+     "ecc": "E1"
+    },
+    "subchannels": [
+     {
+      "id": 0,
+      "bitrate_kbps": 64,
+      "protection": "eep-b",
+      "level": 2
+     }
+    ],
+    "services": [
+     {
+      "sid": "4FF1",
+      "label": "Example 1",
+      "short_label": "Ex1",
+      "components": [
+       {
+        "subchannel": 0,
+        "type": "dab+"
+       }
+      ]
+     }
+    ]
+   },
+   "accepted": true,
+   "used_cu": 42
+  },
+  {
+   "name": "unequal protection, level 5",
+   "config": {
+    "schema_version": "1.0",
+    "ensemble": {
+     "id": "4FFF",
+     "label": "Example",
+     "short_label": "Ex",
+     "ecc": "E1"
+    },
+    "subchannels": [
+     {
+      "id": 0,
+      "bitrate_kbps": 32,
+      "protection": "uep",
+      "level": 5
+     }
+    ],
+    "services": [
+     {
+      "sid": "4FF1",
+      "label": "Example 1",
+      "short_label": "Ex1",
+      "components": [
+       {
+        "subchannel": 0,
+        "type": "dab"
+       }
+      ]
+     }
+    ]
+   },
+   "accepted": true,
+   "used_cu": 16
+  },
+  {
+   "name": "unequal and equal protection together",
+   "config": {
+    "schema_version": "1.0",
+    "ensemble": {
+     "id": "4FFF",
+     "label": "Example",
+     "short_label": "Ex",
+     "ecc": "E1"
+    },
+    "subchannels": [
+     {
+      "id": 0,
+      "bitrate_kbps": 128,
+      "protection": "uep",
+      "level": 3
+     },
+     {
+      "id": 1,
+      "bitrate_kbps": 64,
+      "protection": "eep-b",
+      "level": 2
+     },
+     {
+      "id": 2,
+      "bitrate_kbps": 32,
+      "protection": "uep",
+      "level": 5
+     }
+    ],
+    "services": [
+     {
+      "sid": "4FF1",
+      "label": "Example 1",
+      "short_label": "Ex1",
+      "components": [
+       {
+        "subchannel": 0,
+        "type": "dab"
+       }
+      ]
+     },
+     {
+      "sid": "4FF2",
+      "label": "Example 2",
+      "short_label": "Ex2",
+      "components": [
+       {
+        "subchannel": 1,
+        "type": "dab+"
+       }
+      ]
+     },
+     {
+      "sid": "4FF3",
+      "label": "Example 3",
+      "short_label": "Ex3",
+      "components": [
+       {
+        "subchannel": 2,
+        "type": "dab"
+       }
+      ]
+     }
+    ]
+   },
+   "accepted": true,
+   "used_cu": 154
+  },
+  {
+   "name": "DAB audio with equal protection at a bit rate without unequal profiles",
+   "config": {
+    "schema_version": "1.0",
+    "ensemble": {
+     "id": "4FFF",
+     "label": "Example",
+     "short_label": "Ex",
+     "ecc": "E1"
+    },
+    "subchannels": [
+     {
+      "id": 0,
+      "bitrate_kbps": 144,
+      "level": 3
+     }
+    ],
+    "services": [
+     {
+      "sid": "4FF1",
+      "label": "Example 1",
+      "short_label": "Ex1",
+      "components": [
+       {
+        "subchannel": 0,
+        "type": "dab"
+       }
+      ]
+     }
+    ]
+   },
+   "accepted": true,
+   "used_cu": 108
+  },
+  {
+   "name": "set B up to 1824 kbit/s",
+   "config": {
+    "schema_version": "1.0",
+    "ensemble": {
+     "id": "4FFF",
+     "label": "Example",
+     "short_label": "Ex",
+     "ecc": "E1"
+    },
+    "subchannels": [
+     {
+      "id": 0,
+      "bitrate_kbps": 1824,
+      "protection": "eep-b",
+      "level": 4
+     }
+    ],
+    "services": [
+     {
+      "sid": "4FF1",
+      "label": "Example 1",
+      "short_label": "Ex1",
+      "components": [
+       {
+        "subchannel": 0,
+        "type": "dab+"
+       }
+      ]
+     }
+    ]
+   },
+   "accepted": true,
+   "used_cu": 855
+  },
+  {
+   "name": "the whole capacity",
+   "config": {
+    "schema_version": "1.0",
+    "ensemble": {
+     "id": "4FFF",
+     "label": "Example",
+     "short_label": "Ex",
+     "ecc": "E1"
+    },
+    "subchannels": [
+     {
+      "id": 0,
+      "bitrate_kbps": 384,
+      "protection": "uep",
+      "level": 1
+     },
+     {
+      "id": 1,
+      "bitrate_kbps": 384,
+      "protection": "uep",
+      "level": 1
+     },
+     {
+      "id": 2,
+      "bitrate_kbps": 32,
+      "level": 4
+     },
+     {
+      "id": 3,
+      "bitrate_kbps": 32,
+      "level": 4
+     }
+    ],
+    "services": [
+     {
+      "sid": "4FF1",
+      "label": "Example 1",
+      "short_label": "Ex1",
+      "components": [
+       {
+        "subchannel": 0,
+        "type": "dab"
+       }
+      ]
+     },
+     {
+      "sid": "4FF2",
+      "label": "Example 2",
+      "short_label": "Ex2",
+      "components": [
+       {
+        "subchannel": 1,
+        "type": "dab"
+       }
+      ]
+     },
+     {
+      "sid": "4FF3",
+      "label": "Example 3",
+      "short_label": "Ex3",
+      "components": [
+       {
+        "subchannel": 2,
+        "type": "dab+"
+       }
+      ]
+     },
+     {
+      "sid": "4FF4",
+      "label": "Example 4",
+      "short_label": "Ex4",
+      "components": [
+       {
+        "subchannel": 3,
+        "type": "dab+"
+       }
+      ]
+     }
+    ]
+   },
+   "accepted": true,
+   "used_cu": 864
+  },
+  {
+   "name": "more than the capacity",
+   "config": {
+    "schema_version": "1.0",
+    "ensemble": {
+     "id": "4FFF",
+     "label": "Example",
+     "short_label": "Ex",
+     "ecc": "E1"
+    },
+    "subchannels": [
+     {
+      "id": 0,
+      "bitrate_kbps": 384,
+      "protection": "uep",
+      "level": 1
+     },
+     {
+      "id": 1,
+      "bitrate_kbps": 384,
+      "protection": "uep",
+      "level": 1
+     },
+     {
+      "id": 2,
+      "bitrate_kbps": 32,
+      "level": 3
+     },
+     {
+      "id": 3,
+      "bitrate_kbps": 32,
+      "level": 4
+     }
+    ],
+    "services": [
+     {
+      "sid": "4FF1",
+      "label": "Example 1",
+      "short_label": "Ex1",
+      "components": [
+       {
+        "subchannel": 0,
+        "type": "dab"
+       }
+      ]
+     },
+     {
+      "sid": "4FF2",
+      "label": "Example 2",
+      "short_label": "Ex2",
+      "components": [
+       {
+        "subchannel": 1,
+        "type": "dab"
+       }
+      ]
+     },
+     {
+      "sid": "4FF3",
+      "label": "Example 3",
+      "short_label": "Ex3",
+      "components": [
+       {
+        "subchannel": 2,
+        "type": "dab+"
+       }
+      ]
+     },
+     {
+      "sid": "4FF4",
+      "label": "Example 4",
+      "short_label": "Ex4",
+      "components": [
+       {
+        "subchannel": 3,
+        "type": "dab+"
+       }
+      ]
+     }
+    ]
+   },
+   "accepted": false
+  },
+  {
+   "name": "DAB+ audio with unequal protection",
+   "config": {
+    "schema_version": "1.0",
+    "ensemble": {
+     "id": "4FFF",
+     "label": "Example",
+     "short_label": "Ex",
+     "ecc": "E1"
+    },
+    "subchannels": [
+     {
+      "id": 0,
+      "bitrate_kbps": 64,
+      "protection": "uep",
+      "level": 3
+     }
+    ],
+    "services": [
+     {
+      "sid": "4FF1",
+      "label": "Example 1",
+      "short_label": "Ex1",
+      "components": [
+       {
+        "subchannel": 0,
+        "type": "dab+"
+       }
+      ]
+     }
+    ]
+   },
+   "accepted": false
+  },
+  {
+   "name": "DAB audio with set A at a bit rate of unequal protection",
+   "config": {
+    "schema_version": "1.0",
+    "ensemble": {
+     "id": "4FFF",
+     "label": "Example",
+     "short_label": "Ex",
+     "ecc": "E1"
+    },
+    "subchannels": [
+     {
+      "id": 0,
+      "bitrate_kbps": 128,
+      "level": 3
+     }
+    ],
+    "services": [
+     {
+      "sid": "4FF1",
+      "label": "Example 1",
+      "short_label": "Ex1",
+      "components": [
+       {
+        "subchannel": 0,
+        "type": "dab"
+       }
+      ]
+     }
+    ]
+   },
+   "accepted": false
+  },
+  {
+   "name": "DAB audio with set B at a bit rate of unequal protection",
+   "config": {
+    "schema_version": "1.0",
+    "ensemble": {
+     "id": "4FFF",
+     "label": "Example",
+     "short_label": "Ex",
+     "ecc": "E1"
+    },
+    "subchannels": [
+     {
+      "id": 0,
+      "bitrate_kbps": 128,
+      "protection": "eep-b",
+      "level": 3
+     }
+    ],
+    "services": [
+     {
+      "sid": "4FF1",
+      "label": "Example 1",
+      "short_label": "Ex1",
+      "components": [
+       {
+        "subchannel": 0,
+        "type": "dab"
+       }
+      ]
+     }
+    ]
+   },
+   "accepted": false
+  },
+  {
+   "name": "no unequal profile for the bit rate and level",
+   "config": {
+    "schema_version": "1.0",
+    "ensemble": {
+     "id": "4FFF",
+     "label": "Example",
+     "short_label": "Ex",
+     "ecc": "E1"
+    },
+    "subchannels": [
+     {
+      "id": 0,
+      "bitrate_kbps": 56,
+      "protection": "uep",
+      "level": 1
+     }
+    ],
+    "services": [
+     {
+      "sid": "4FF1",
+      "label": "Example 1",
+      "short_label": "Ex1",
+      "components": [
+       {
+        "subchannel": 0,
+        "type": "dab"
+       }
+      ]
+     }
+    ]
+   },
+   "accepted": false
+  },
+  {
+   "name": "no unequal profile for the bit rate",
+   "config": {
+    "schema_version": "1.0",
+    "ensemble": {
+     "id": "4FFF",
+     "label": "Example",
+     "short_label": "Ex",
+     "ecc": "E1"
+    },
+    "subchannels": [
+     {
+      "id": 0,
+      "bitrate_kbps": 40,
+      "protection": "uep",
+      "level": 3
+     }
+    ],
+    "services": [
+     {
+      "sid": "4FF1",
+      "label": "Example 1",
+      "short_label": "Ex1",
+      "components": [
+       {
+        "subchannel": 0,
+        "type": "dab"
+       }
+      ]
+     }
+    ]
+   },
+   "accepted": false
+  },
+  {
+   "name": "set B needs a multiple of 32 kbit/s",
+   "config": {
+    "schema_version": "1.0",
+    "ensemble": {
+     "id": "4FFF",
+     "label": "Example",
+     "short_label": "Ex",
+     "ecc": "E1"
+    },
+    "subchannels": [
+     {
+      "id": 0,
+      "bitrate_kbps": 48,
+      "protection": "eep-b",
+      "level": 3
+     }
+    ],
+    "services": [
+     {
+      "sid": "4FF1",
+      "label": "Example 1",
+      "short_label": "Ex1",
+      "components": [
+       {
+        "subchannel": 0,
+        "type": "dab+"
+       }
+      ]
+     }
+    ]
+   },
+   "accepted": false
+  },
+  {
+   "name": "set A stops at 1728 kbit/s",
+   "config": {
+    "schema_version": "1.0",
+    "ensemble": {
+     "id": "4FFF",
+     "label": "Example",
+     "short_label": "Ex",
+     "ecc": "E1"
+    },
+    "subchannels": [
+     {
+      "id": 0,
+      "bitrate_kbps": 1736,
+      "level": 4
+     }
+    ],
+    "services": [
+     {
+      "sid": "4FF1",
+      "label": "Example 1",
+      "short_label": "Ex1",
+      "components": [
+       {
+        "subchannel": 0,
+        "type": "dab+"
+       }
+      ]
+     }
+    ]
+   },
+   "accepted": false
+  }
+ ]
+}
