@@ -142,7 +142,7 @@ function attachSockets(server: Server, api: Api): WebSocketServer {
         send({ type: "event", event });
       });
       const ticks = api.system.onTick(() => {
-        if (!ended()) send({ type: "telemetry", readings: api.system.simulator.telemetry() });
+        if (!ended()) send({ type: "telemetry", readings: api.system.simulator.telemetry(), fm: api.system.simulator.fm(), dab: api.system.simulator.dab() });
       });
       release = () => {
         events();

@@ -1,0 +1,23 @@
+{
+ "events": [
+  {"from": "BOOT_SAFE", "event": "safe_reset", "to": "DISCOVERY"},
+  {"from": "DISARMED_READY", "event": "arm_requested", "to": "ARM_PENDING"},
+  {"from": "ARMED_MUTED", "event": "transmit", "to": "TX_ACTIVE"},
+  {"from": "DISARMED_READY", "event": "transmit", "to": null},
+  {"from": "FAULT_LATCHED", "event": "arm_requested", "to": null},
+  {"from": "FAULT_LATCHED", "event": "recovery_passed", "to": null},
+  {"from": "RECOVERY_CHECK", "event": "recovery_passed", "to": "DISARMED_READY"}
+ ],
+ "faults": [
+  {"from": "TX_ACTIVE", "fault": "PA_VSWR_HIGH", "to": "FAULT_LATCHED"},
+  {"from": "TX_ACTIVE", "fault": "PA_TEMPERATURE_HIGH", "to": "TX_ACTIVE"},
+  {"from": "TX_ACTIVE", "fault": "PA_OVERTEMPERATURE", "to": "DISARMED_READY"},
+  {"from": "SELF_TEST", "fault": "PA_OVERTEMPERATURE", "to": "SELF_TEST"},
+  {"from": "ARM_PENDING", "fault": "SUPERVISOR_HEARTBEAT_LOST", "to": "DISARMED_READY"},
+  {"from": "ARMED_MUTED", "fault": "SUPERVISOR_HEARTBEAT_LOST", "to": "FAULT_LATCHED"},
+  {"from": "DISCOVERY", "fault": "SUPERVISOR_HEARTBEAT_LOST", "to": "DISCOVERY"},
+  {"from": "ARM_PENDING", "fault": "SENSOR_FAULT", "to": "DISARMED_READY"},
+  {"from": "TX_ACTIVE", "fault": "SENSOR_FAULT", "to": "TX_ACTIVE"},
+  {"from": "DISARMED_READY", "fault": "REFERENCE_LOST", "to": "DISARMED_READY"}
+ ]
+}

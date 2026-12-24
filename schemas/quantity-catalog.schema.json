@@ -1,0 +1,273 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Catalog of the quantities of the equipment",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "catalog_version",
+    "status",
+    "limits_note",
+    "origins",
+    "languages",
+    "groups",
+    "quantities"
+  ],
+  "properties": {
+    "catalog_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "status": {
+      "type": "string",
+      "minLength": 1
+    },
+    "limits_note": {
+      "type": "string",
+      "minLength": 1
+    },
+    "origins": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "HARDWARE",
+          "SIMULATED"
+        ]
+      }
+    },
+    "languages": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "groups": {
+      "type": "object"
+    },
+    "quantities": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "group",
+          "names",
+          "unit",
+          "type",
+          "decimals",
+          "range",
+          "instance",
+          "source",
+          "limits",
+          "hysteresis",
+          "raise_delay_ms",
+          "clear_delay_ms",
+          "alarm_severity",
+          "sample_period_ms",
+          "stale_after_ms"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "group": {
+            "type": "string",
+            "minLength": 1
+          },
+          "names": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "en",
+              "es",
+              "de",
+              "fr",
+              "it",
+              "ja",
+              "zh",
+              "pt"
+            ],
+            "properties": {
+              "en": {
+                "type": "string",
+                "minLength": 1
+              },
+              "es": {
+                "type": "string",
+                "minLength": 1
+              },
+              "de": {
+                "type": "string",
+                "minLength": 1
+              },
+              "fr": {
+                "type": "string",
+                "minLength": 1
+              },
+              "it": {
+                "type": "string",
+                "minLength": 1
+              },
+              "ja": {
+                "type": "string",
+                "minLength": 1
+              },
+              "zh": {
+                "type": "string",
+                "minLength": 1
+              },
+              "pt": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "type": {
+            "enum": [
+              "number",
+              "flag",
+              "enum"
+            ]
+          },
+          "decimals": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 6
+          },
+          "range": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "min",
+              "max"
+            ],
+            "properties": {
+              "min": {
+                "type": "number"
+              },
+              "max": {
+                "type": "number"
+              }
+            }
+          },
+          "instance": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "dimension"
+            ],
+            "properties": {
+              "dimension": {
+                "type": "string",
+                "minLength": 1
+              },
+              "max": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "names": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          },
+          "source": {
+            "enum": [
+              "sensor",
+              "computed",
+              "reported"
+            ]
+          },
+          "inputs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "values": {
+            "type": "object"
+          },
+          "limits": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "low_alarm",
+              "low_warning",
+              "high_warning",
+              "high_alarm"
+            ],
+            "properties": {
+              "low_alarm": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "low_warning": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "high_warning": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "high_alarm": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            }
+          },
+          "hysteresis": {
+            "type": "number",
+            "minimum": 0
+          },
+          "raise_delay_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "clear_delay_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "alarm_severity": {
+            "enum": [
+              "ERROR",
+              "CRITICAL",
+              "WARNING"
+            ]
+          },
+          "sample_period_ms": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "stale_after_ms": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    }
+  }
+}

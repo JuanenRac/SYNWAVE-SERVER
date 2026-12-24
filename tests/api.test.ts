@@ -252,7 +252,8 @@ test("a lost link makes readings stale, the state unknown and drops what was not
   assert.equal(data(bench.get("/api/v1/system")).health, "UNKNOWN");
   assert.equal(data(bench.get("/api/v1/transmitter")).rf_condition, "UNKNOWN");
   for (const reading of data(bench.get("/api/v1/telemetry")).readings) {
-    assert.equal(reading.quality, "STALE");
+    // A figure that there never was stays unavailable; every other one is kept and marked old.
+    assert.equal(reading.quality, reading.value === null ? "UNAVAILABLE" : "STALE");
     assert.deepEqual(checkSchema(reading, "telemetry"), []);
   }
   assert.equal(data(bench.get("/api/v1/config-transactions/t-1")).state, "ABORTED");
@@ -264,7 +265,8 @@ test("a lost link makes readings stale, the state unknown and drops what was not
 test("a faulty sensor gives no value", () => {
   const bench = build();
   bench.fault("sensor_fault");
-  const [reading] = data(bench.get("/api/v1/telemetry")).readings;
+  const reading = data(bench.get("/api/v1/telemetry")).readings
+    .find((item: Record<string, unknown>) => item.metric_id === "pa.module_temperature");
   assert.equal(reading.quality, "SENSOR_FAULT");
   assert.equal(reading.value, null);
   assert.deepEqual(checkSchema(reading, "telemetry"), []);

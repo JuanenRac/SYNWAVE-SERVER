@@ -1,0 +1,2195 @@
+{
+ "catalog_version": "1.1",
+ "status": "draft",
+ "limits_note": "Provisional monitoring defaults, not validated on hardware; an installation may replace them. They are not protections: hardware protection is independent.",
+ "origins": [
+  "HARDWARE",
+  "SIMULATED"
+ ],
+ "languages": [
+  "en",
+  "es",
+  "de",
+  "fr",
+  "it",
+  "ja",
+  "zh",
+  "pt"
+ ],
+ "groups": {
+  "pa": {
+   "en": "Power amplifier",
+   "es": "Amplificador de potencia",
+   "de": "Leistungsverstärker",
+   "fr": "Amplificateur de puissance",
+   "it": "Amplificatore di potenza",
+   "ja": "パワーアンプ",
+   "zh": "功率放大器",
+   "pt": "Amplificador de potência"
+  },
+  "psu": {
+   "en": "Power supplies",
+   "es": "Fuentes de alimentación",
+   "de": "Netzteile",
+   "fr": "Alimentations",
+   "it": "Alimentatori",
+   "ja": "電源ユニット",
+   "zh": "电源",
+   "pt": "Fontes de alimentação"
+  },
+  "supply": {
+   "en": "Equipment supply and consumption",
+   "es": "Alimentación y consumo del equipo",
+   "de": "Geräteversorgung und Verbrauch",
+   "fr": "Alimentation et consommation de l'équipement",
+   "it": "Alimentazione e consumi dell'apparato",
+   "ja": "装置の電源と消費電力",
+   "zh": "设备供电与功耗",
+   "pt": "Alimentação e consumo do equipamento"
+  },
+  "thermal": {
+   "en": "Temperatures",
+   "es": "Temperaturas",
+   "de": "Temperaturen",
+   "fr": "Températures",
+   "it": "Temperature",
+   "ja": "温度",
+   "zh": "温度",
+   "pt": "Temperaturas"
+  },
+  "fans": {
+   "en": "Fans",
+   "es": "Ventiladores",
+   "de": "Lüfter",
+   "fr": "Ventilateurs",
+   "it": "Ventole",
+   "ja": "ファン",
+   "zh": "风扇",
+   "pt": "Ventoinhas"
+  },
+  "frequency": {
+   "en": "Frequency and reference",
+   "es": "Frecuencia y referencia",
+   "de": "Frequenz und Referenz",
+   "fr": "Fréquence et référence",
+   "it": "Frequenza e riferimento",
+   "ja": "周波数と基準信号",
+   "zh": "频率与参考",
+   "pt": "Frequência e referência"
+  },
+  "fm": {
+   "en": "FM",
+   "es": "FM",
+   "de": "UKW (FM)",
+   "fr": "FM",
+   "it": "FM",
+   "ja": "FM",
+   "zh": "FM（调频）",
+   "pt": "FM"
+  },
+  "dab": {
+   "en": "DAB",
+   "es": "DAB",
+   "de": "DAB",
+   "fr": "DAB",
+   "it": "DAB",
+   "ja": "DAB",
+   "zh": "DAB",
+   "pt": "DAB"
+  },
+  "system": {
+   "en": "System",
+   "es": "Sistema",
+   "de": "System",
+   "fr": "Système",
+   "it": "Sistema",
+   "ja": "システム",
+   "zh": "系统",
+   "pt": "Sistema"
+  }
+ },
+ "quantities": [
+  {
+   "id": "pa.forward_power",
+   "group": "pa",
+   "names": {
+    "en": "Forward power",
+    "es": "Potencia directa",
+    "de": "Vorlaufleistung",
+    "fr": "Puissance directe",
+    "it": "Potenza diretta",
+    "ja": "進行波電力",
+    "zh": "正向功率",
+    "pt": "Potência direta"
+   },
+   "unit": "W",
+   "type": "number",
+   "decimals": 1,
+   "range": {
+    "min": 0,
+    "max": 20000
+   },
+   "instance": {
+    "dimension": "module",
+    "max": 8
+   },
+   "source": "sensor",
+   "limits": {
+    "low_alarm": null,
+    "low_warning": null,
+    "high_warning": null,
+    "high_alarm": null
+   },
+   "hysteresis": 0,
+   "raise_delay_ms": 0,
+   "clear_delay_ms": 0,
+   "alarm_severity": "ERROR",
+   "sample_period_ms": 200,
+   "stale_after_ms": 1000
+  },
+  {
+   "id": "pa.reflected_power",
+   "group": "pa",
+   "names": {
+    "en": "Reflected power",
+    "es": "Potencia reflejada",
+    "de": "Rücklaufleistung",
+    "fr": "Puissance réfléchie",
+    "it": "Potenza riflessa",
+    "ja": "反射波電力",
+    "zh": "反射功率",
+    "pt": "Potência refletida"
+   },
+   "unit": "W",
+   "type": "number",
+   "decimals": 1,
+   "range": {
+    "min": 0,
+    "max": 5000
+   },
+   "instance": {
+    "dimension": "module",
+    "max": 8
+   },
+   "source": "sensor",
+   "limits": {
+    "low_alarm": null,
+    "low_warning": null,
+    "high_warning": null,
+    "high_alarm": null
+   },
+   "hysteresis": 0,
+   "raise_delay_ms": 0,
+   "clear_delay_ms": 0,
+   "alarm_severity": "ERROR",
+   "sample_period_ms": 200,
+   "stale_after_ms": 1000
+  },
+  {
+   "id": "pa.vswr",
+   "group": "pa",
+   "names": {
+    "en": "Standing wave ratio (VSWR)",
+    "es": "ROE (relación de onda estacionaria)",
+    "de": "Stehwellenverhältnis (VSWR)",
+    "fr": "Rapport d'onde stationnaire (ROS)",
+    "it": "Rapporto d'onda stazionaria (ROS)",
+    "ja": "定在波比 (VSWR)",
+    "zh": "驻波比 (VSWR)",
+    "pt": "ROE (relação de onda estacionária)"
+   },
+   "unit": "ratio",
+   "type": "number",
+   "decimals": 2,
+   "range": {
+    "min": 1,
+    "max": 100
+   },
+   "instance": {
+    "dimension": "module",
+    "max": 8
+   },
+   "source": "computed",
+   "inputs": [
+    "pa.forward_power",
+    "pa.reflected_power"
+   ],
+   "limits": {
+    "low_alarm": null,
+    "low_warning": null,
+    "high_warning": 1.5,
+    "high_alarm": 2.0
+   },
+   "hysteresis": 0.1,
+   "raise_delay_ms": 500,
+   "clear_delay_ms": 5000,
+   "alarm_severity": "CRITICAL",
+   "sample_period_ms": 200,
+   "stale_after_ms": 1000
+  },
+  {
+   "id": "pa.drain_voltage",
+   "group": "pa",
+   "names": {
+    "en": "Drain voltage",
+    "es": "Tensión de drenador",
+    "de": "Drain-Spannung",
+    "fr": "Tension de drain",
+    "it": "Tensione di drain",
+    "ja": "ドレイン電圧",
+    "zh": "漏极电压",
+    "pt": "Tensão de dreno"
+   },
+   "unit": "V",
+   "type": "number",
+   "decimals": 1,
+   "range": {
+    "min": 0,
+    "max": 120
+   },
+   "instance": {
+    "dimension": "module",
+    "max": 8
+   },
+   "source": "sensor",
+   "limits": {
+    "low_alarm": null,
+    "low_warning": null,
+    "high_warning": null,
+    "high_alarm": null
+   },
+   "hysteresis": 0,
+   "raise_delay_ms": 0,
+   "clear_delay_ms": 0,
+   "alarm_severity": "ERROR",
+   "sample_period_ms": 1000,
+   "stale_after_ms": 3000
+  },
+  {
+   "id": "pa.drain_current",
+   "group": "pa",
+   "names": {
+    "en": "Drain current",
+    "es": "Corriente de drenador",
+    "de": "Drain-Strom",
+    "fr": "Courant de drain",
+    "it": "Corrente di drain",
+    "ja": "ドレイン電流",
+    "zh": "漏极电流",
+    "pt": "Corrente de dreno"
+   },
+   "unit": "A",
+   "type": "number",
+   "decimals": 1,
+   "range": {
+    "min": 0,
+    "max": 300
+   },
+   "instance": {
+    "dimension": "module",
+    "max": 8
+   },
+   "source": "sensor",
+   "limits": {
+    "low_alarm": null,
+    "low_warning": null,
+    "high_warning": null,
+    "high_alarm": null
+   },
+   "hysteresis": 0,
+   "raise_delay_ms": 0,
+   "clear_delay_ms": 0,
+   "alarm_severity": "ERROR",
+   "sample_period_ms": 1000,
+   "stale_after_ms": 3000
+  },
+  {
+   "id": "pa.dc_power",
+   "group": "pa",
+   "names": {
+    "en": "DC input power",
+    "es": "Potencia consumida en continua",
+    "de": "Gleichstrom-Leistungsaufnahme",
+    "fr": "Puissance continue absorbée",
+    "it": "Potenza assorbita in continua",
+    "ja": "直流入力電力",
+    "zh": "直流输入功率",
+    "pt": "Potência consumida em contínua"
+   },
+   "unit": "W",
+   "type": "number",
+   "decimals": 1,
+   "range": {
+    "min": 0,
+    "max": 30000
+   },
+   "instance": {
+    "dimension": "module",
+    "max": 8
+   },
+   "source": "computed",
+   "inputs": [
+    "pa.drain_voltage",
+    "pa.drain_current"
+   ],
+   "limits": {
+    "low_alarm": null,
+    "low_warning": null,
+    "high_warning": null,
+    "high_alarm": null
+   },
+   "hysteresis": 0,
+   "raise_delay_ms": 0,
+   "clear_delay_ms": 0,
+   "alarm_severity": "ERROR",
+   "sample_period_ms": 1000,
+   "stale_after_ms": 3000
+  },
+  {
+   "id": "pa.efficiency",
+   "group": "pa",
+   "names": {
+    "en": "Efficiency",
+    "es": "Rendimiento",
+    "de": "Wirkungsgrad",
+    "fr": "Rendement",
+    "it": "Rendimento",
+    "ja": "効率",
+    "zh": "效率",
+    "pt": "Rendimento"
+   },
+   "unit": "%",
+   "type": "number",
+   "decimals": 1,
+   "range": {
+    "min": 0,
+    "max": 100
+   },
+   "instance": {
+    "dimension": "module",
+    "max": 8
+   },
+   "source": "computed",
+   "inputs": [
+    "pa.forward_power",
+    "pa.dc_power"
+   ],
+   "limits": {
+    "low_alarm": null,
+    "low_warning": null,
+    "high_warning": null,
+    "high_alarm": null
+   },
+   "hysteresis": 0,
+   "raise_delay_ms": 0,
+   "clear_delay_ms": 0,
+   "alarm_severity": "ERROR",
+   "sample_period_ms": 1000,
+   "stale_after_ms": 3000
+  },
+  {
+   "id": "pa.input_level",
+   "group": "pa",
+   "names": {
+    "en": "Drive level",
+    "es": "Nivel de excitación",
+    "de": "Ansteuerpegel",
+    "fr": "Niveau d'excitation",
+    "it": "Livello di pilotaggio",
+    "ja": "励振レベル",
+    "zh": "驱动电平",
+    "pt": "Nível de excitação"
+   },
+   "unit": "dBm",
+   "type": "number",
+   "decimals": 1,
+   "range": {
+    "min": -60,
+    "max": 60
+   },
+   "instance": {
+    "dimension": "module",
+    "max": 8
+   },
+   "source": "sensor",
+   "limits": {
+    "low_alarm": null,
+    "low_warning": null,
+    "high_warning": null,
+    "high_alarm": null
+   },
+   "hysteresis": 0,
+   "raise_delay_ms": 0,
+   "clear_delay_ms": 0,
+   "alarm_severity": "ERROR",
+   "sample_period_ms": 1000,
+   "stale_after_ms": 3000
+  },
+  {
+   "id": "pa.module_temperature",
+   "group": "pa",
+   "names": {
+    "en": "Amplifier module temperature",
+    "es": "Temperatura del módulo amplificador",
+    "de": "Temperatur des Verstärkermoduls",
+    "fr": "Température du module amplificateur",
+    "it": "Temperatura del modulo amplificatore",
+    "ja": "増幅モジュール温度",
+    "zh": "功放模块温度",
+    "pt": "Temperatura do módulo amplificador"
+   },
+   "unit": "degC",
+   "type": "number",
+   "decimals": 1,
+   "range": {
+    "min": -40,
+    "max": 200
+   },
+   "instance": {
+    "dimension": "module",
+    "max": 8
+   },
+   "source": "sensor",
+   "limits": {
+    "low_alarm": null,
+    "low_warning": null,
+    "high_warning": 70,
+    "high_alarm": 85
+   },
+   "hysteresis": 3,
+   "raise_delay_ms": 5000,
+   "clear_delay_ms": 10000,
+   "alarm_severity": "CRITICAL",
+   "sample_period_ms": 1000,
+   "stale_after_ms": 3000
+  },
+  {
+   "id": "pa.heatsink_temperature",
+   "group": "pa",
+   "names": {
+    "en": "Heatsink temperature",
+    "es": "Temperatura del disipador",
+    "de": "Kühlkörpertemperatur",
+    "fr": "Température du dissipateur",
+    "it": "Temperatura del dissipatore",
+    "ja": "ヒートシンク温度",
+    "zh": "散热器温度",
+    "pt": "Temperatura do dissipador"
+   },
+   "unit": "degC",
+   "type": "number",
+   "decimals": 1,
+   "range": {
+    "min": -40,
+    "max": 150
+   },
+   "instance": null,
+   "source": "sensor",
+   "limits": {
+    "low_alarm": null,
+    "low_warning": null,
+    "high_warning": 65,
+    "high_alarm": 80
+   },
+   "hysteresis": 3,
+   "raise_delay_ms": 5000,
+   "clear_delay_ms": 10000,
+   "alarm_severity": "CRITICAL",
+   "sample_period_ms": 1000,
+   "stale_after_ms": 3000
+  },
+  {
+   "id": "psu.input_voltage",
+   "group": "psu",
+   "names": {
+    "en": "Mains voltage",
+    "es": "Tensión de red",
+    "de": "Netzspannung",
+    "fr": "Tension secteur",
+    "it": "Tensione di rete",
+    "ja": "商用電源電圧",
+    "zh": "市电电压",
+    "pt": "Tensão da rede"
+   },
+   "unit": "V",
+   "type": "number",
+   "decimals": 1,
+   "range": {
+    "min": 0,
+    "max": 500
+   },
+   "instance": {
+    "dimension": "psu",
+    "max": 8
+   },
+   "source": "sensor",
+   "limits": {
+    "low_alarm": null,
+    "low_warning": null,
+    "high_warning": null,
+    "high_alarm": null
+   },
+   "hysteresis": 0,
+   "raise_delay_ms": 0,
+   "clear_delay_ms": 0,
+   "alarm_severity": "ERROR",
+   "sample_period_ms": 1000,
+   "stale_after_ms": 3000
+  },
+  {
+   "id": "psu.output_voltage",
+   "group": "psu",
+   "names": {
+    "en": "Supply output voltage",
+    "es": "Tensión de salida de la fuente",
+    "de": "Ausgangsspannung des Netzteils",
+    "fr": "Tension de sortie de l'alimentation",
+    "it": "Tensione di uscita dell'alimentatore",
+    "ja": "電源出力電圧",
+    "zh": "电源输出电压",
+    "pt": "Tensão de saída da fonte"
+   },
+   "unit": "V",
+   "type": "number",
+   "decimals": 2,
+   "range": {
+    "min": 0,
+    "max": 120
+   },
+   "instance": {
+    "dimension": "psu",
+    "max": 8
+   },
+   "source": "sensor",
+   "limits": {
+    "low_alarm": null,
+    "low_warning": null,
+    "high_warning": null,
+    "high_alarm": null
+   },
+   "hysteresis": 0,
+   "raise_delay_ms": 0,
+   "clear_delay_ms": 0,
+   "alarm_severity": "ERROR",
+   "sample_period_ms": 1000,
+   "stale_after_ms": 3000
+  },
+  {
+   "id": "psu.output_current",
+   "group": "psu",
+   "names": {
+    "en": "Supply output current",
+    "es": "Corriente de salida de la fuente",
+    "de": "Ausgangsstrom des Netzteils",
+    "fr": "Courant de sortie de l'alimentation",
+    "it": "Corrente di uscita dell'alimentatore",
+    "ja": "電源出力電流",
+    "zh": "电源输出电流",
+    "pt": "Corrente de saída da fonte"
+   },
+   "unit": "A",
+   "type": "number",
+   "decimals": 1,
+   "range": {
+    "min": 0,
+    "max": 300
+   },
+   "instance": {
+    "dimension": "psu",
+    "max": 8
+   },
+   "source": "sensor",
+   "limits": {
+    "low_alarm": null,
+    "low_warning": null,
+    "high_warning": null,
+    "high_alarm": null
+   },
+   "hysteresis": 0,
+   "raise_delay_ms": 0,
+   "clear_delay_ms": 0,
+   "alarm_severity": "ERROR",
+   "sample_period_ms": 1000,
+   "stale_after_ms": 3000
+  },
+  {
+   "id": "psu.output_power",
+   "group": "psu",
+   "names": {
+    "en": "Supply output power",
+    "es": "Potencia de salida de la fuente",
+    "de": "Ausgangsleistung des Netzteils",
+    "fr": "Puissance de sortie de l'alimentation",
+    "it": "Potenza di uscita dell'alimentatore",
+    "ja": "電源出力電力",
+    "zh": "电源输出功率",
+    "pt": "Potência de saída da fonte"
+   },
+   "unit": "W",
+   "type": "number",
+   "decimals": 1,
+   "range": {
+    "min": 0,
+    "max": 30000
+   },
+   "instance": {
+    "dimension": "psu",
+    "max": 8
+   },
+   "source": "computed",
+   "inputs": [
+    "psu.output_voltage",
+    "psu.output_current"
+   ],
+   "limits": {
+    "low_alarm": null,
+    "low_warning": null,
+    "high_warning": null,
+    "high_alarm": null
+   },
+   "hysteresis": 0,
+   "raise_delay_ms": 0,
+   "clear_delay_ms": 0,
+   "alarm_severity": "ERROR",
+   "sample_period_ms": 1000,
+   "stale_after_ms": 3000
+  },
+  {
+   "id": "psu.temperature",
+   "group": "psu",
+   "names": {
+    "en": "Supply temperature",
+    "es": "Temperatura de la fuente",
+    "de": "Temperatur des Netzteils",
+    "fr": "Température de l'alimentation",
+    "it": "Temperatura dell'alimentatore",
+    "ja": "電源温度",
+    "zh": "电源温度",
+    "pt": "Temperatura da fonte"
+   },
+   "unit": "degC",
+   "type": "number",
+   "decimals": 1,
+   "range": {
+    "min": -40,
+    "max": 150
+   },
+   "instance": {
+    "dimension": "psu",
+    "max": 8
+   },
+   "source": "sensor",
+   "limits": {
+    "low_alarm": null,
+    "low_warning": null,
+    "high_warning": 65,
+    "high_alarm": 80
+   },
+   "hysteresis": 3,
+   "raise_delay_ms": 5000,
+   "clear_delay_ms": 10000,
+   "alarm_severity": "ERROR",
+   "sample_period_ms": 1000,
+   "stale_after_ms": 3000
+  },
+  {
+   "id": "psu.dc_ok",
+   "group": "psu",
+   "names": {
+    "en": "Supply output good (DC OK)",
+    "es": "Salida de la fuente correcta (DC OK)",
+    "de": "Netzteilausgang in Ordnung (DC OK)",
+    "fr": "Sortie de l'alimentation correcte (DC OK)",
+    "it": "Uscita dell'alimentatore corretta (DC OK)",
+    "ja": "電源出力正常 (DC OK)",
+    "zh": "电源输出正常 (DC OK)",
+    "pt": "Saída da fonte correta (DC OK)"
+   },
+   "unit": "bool",
+   "type": "flag",
+   "decimals": 0,
+   "range": {
+    "min": 0,
+    "max": 1
+   },
+   "instance": {
+    "dimension": "psu",
+    "max": 8
+   },
+   "source": "reported",
+   "limits": {
+    "low_alarm": 1,
+    "low_warning": null,
+    "high_warning": null,
+    "high_alarm": null
+   },
+   "hysteresis": 0,
+   "raise_delay_ms": 0,
+   "clear_delay_ms": 0,
+   "alarm_severity": "CRITICAL",
+   "sample_period_ms": 1000,
+   "stale_after_ms": 3000
+  },
+  {
+   "id": "supply.input_voltage",
+   "group": "supply",
+   "names": {
+    "en": "Equipment input voltage",
+    "es": "Tensión de entrada del equipo",
+    "de": "Eingangsspannung des Geräts",
+    "fr": "Tension d'entrée de l'équipement",
+    "it": "Tensione di ingresso dell'apparato",
+    "ja": "装置入力電圧",
+    "zh": "设备输入电压",
+    "pt": "Tensão de entrada do equipamento"
+   },
+   "unit": "V",
+   "type": "number",
+   "decimals": 2,
+   "range": {
+    "min": 0,
+    "max": 60
+   },
+   "instance": null,
+   "source": "sensor",
+   "limits": {
+    "low_alarm": null,
+    "low_warning": null,
+    "high_warning": null,
+    "high_alarm": null
+   },
+   "hysteresis": 0,
+   "raise_delay_ms": 0,
+   "clear_delay_ms": 0,
+   "alarm_severity": "ERROR",
+   "sample_period_ms": 1000,
+   "stale_after_ms": 3000
+  },
+  {
+   "id": "supply.input_current",
+   "group": "supply",
+   "names": {
+    "en": "Equipment input current",
+    "es": "Corriente de entrada del equipo",
+    "de": "Eingangsstrom des Geräts",
+    "fr": "Courant d'entrée de l'équipement",
+    "it": "Corrente di ingresso dell'apparato",
+    "ja": "装置入力電流",
+    "zh": "设备输入电流",
+    "pt": "Corrente de entrada do equipamento"
+   },
+   "unit": "A",
+   "type": "number",
+   "decimals": 2,
+   "range": {
+    "min": 0,
+    "max": 50
+   },
+   "instance": null,
+   "source": "sensor",
+   "limits": {
+    "low_alarm": null,
+    "low_warning": null,
+    "high_warning": null,
+    "high_alarm": null
+   },
+   "hysteresis": 0,
+   "raise_delay_ms": 0,
+   "clear_delay_ms": 0,
+   "alarm_severity": "ERROR",
+   "sample_period_ms": 1000,
+   "stale_after_ms": 3000
+  },
+  {
+   "id": "supply.input_power",
+   "group": "supply",
+   "names": {
+    "en": "Equipment consumption",
+    "es": "Consumo del equipo",
+    "de": "Verbrauch des Geräts",
+    "fr": "Consommation de l'équipement",
+    "it": "Consumo dell'apparato",
+    "ja": "装置の消費電力",
+    "zh": "设备功耗",
+    "pt": "Consumo do equipamento"
+   },
+   "unit": "W",
+   "type": "number",
+   "decimals": 1,
+   "range": {
+    "min": 0,
+    "max": 1500
+   },
+   "instance": null,
+   "source": "computed",
+   "inputs": [
+    "supply.input_voltage",
+    "supply.input_current"
+   ],
+   "limits": {
+    "low_alarm": null,
+    "low_warning": null,
+    "high_warning": null,
+    "high_alarm": null
+   },
+   "hysteresis": 0,
+   "raise_delay_ms": 0,
+   "clear_delay_ms": 0,
+   "alarm_severity": "ERROR",
+   "sample_period_ms": 1000,
+   "stale_after_ms": 3000
+  },
+  {
+   "id": "supply.total_power",
+   "group": "supply",
+   "names": {
+    "en": "Total consumption",
+    "es": "Consumo total",
+    "de": "Gesamtverbrauch",
+    "fr": "Consommation totale",
+    "it": "Consumo totale",
+    "ja": "総消費電力",
+    "zh": "总功耗",
+    "pt": "Consumo total"
+   },
+   "unit": "W",
+   "type": "number",
+   "decimals": 1,
+   "range": {
+    "min": 0,
+    "max": 100000
+   },
+   "instance": null,
+   "source": "computed",
+   "inputs": [
+    "supply.input_power",
+    "pa.dc_power"
+   ],
+   "limits": {
+    "low_alarm": null,
+    "low_warning": null,
+    "high_warning": null,
+    "high_alarm": null
+   },
+   "hysteresis": 0,
+   "raise_delay_ms": 0,
+   "clear_delay_ms": 0,
+   "alarm_severity": "ERROR",
+   "sample_period_ms": 1000,
+   "stale_after_ms": 3000
+  },
+  {
+   "id": "supply.energy",
+   "group": "supply",
+   "names": {
+    "en": "Accumulated energy",
+    "es": "Energía acumulada",
+    "de": "Kumulierte Energie",
+    "fr": "Énergie cumulée",
+    "it": "Energia accumulata",
+    "ja": "積算電力量",
+    "zh": "累计电能",
+    "pt": "Energia acumulada"
+   },
+   "unit": "kWh",
+   "type": "number",
+   "decimals": 3,
+   "range": {
+    "min": 0,
+    "max": 1000000000
+   },
+   "instance": null,
+   "source": "computed",
+   "inputs": [
+    "supply.total_power"
+   ],
+   "limits": {
+    "low_alarm": null,
+    "low_warning": null,
+    "high_warning": null,
+    "high_alarm": null
+   },
+   "hysteresis": 0,
+   "raise_delay_ms": 0,
+   "clear_delay_ms": 0,
+   "alarm_severity": "ERROR",
+   "sample_period_ms": 60000,
+   "stale_after_ms": 180000
+  },
+  {
+   "id": "supply.rail_voltage",
+   "group": "supply",
+   "names": {
+    "en": "Internal rail voltage",
+    "es": "Tensión de raíl interno",
+    "de": "Spannung der internen Schiene",
+    "fr": "Tension du rail interne",
+    "it": "Tensione della linea interna",
+    "ja": "内部電源ライン電圧",
+    "zh": "内部供电轨电压",
+    "pt": "Tensão da linha interna"
+   },
+   "unit": "V",
+   "type": "number",
+   "decimals": 2,
+   "range": {
+    "min": 0,
+    "max": 30
+   },
+   "instance": {
+    "dimension": "rail",
+    "names": [
+     "compute",
+     "fpga",
+     "general",
+     "dac_module",
+     "safety"
+    ]
+   },
+   "source": "sensor",
+   "limits": {
+    "low_alarm": null,
+    "low_warning": null,
+    "high_warning": null,
+    "high_alarm": null
+   },
+   "hysteresis": 0,
+   "raise_delay_ms": 0,
+   "clear_delay_ms": 0,
+   "alarm_severity": "ERROR",
+   "sample_period_ms": 1000,
+   "stale_after_ms": 3000
+  },
+  {
+   "id": "supply.rail_current",
+   "group": "supply",
+   "names": {
+    "en": "Internal rail current",
+    "es": "Corriente de raíl interno",
+    "de": "Strom der internen Schiene",
+    "fr": "Courant du rail interne",
+    "it": "Corrente della linea interna",
+    "ja": "内部電源ライン電流",
+    "zh": "内部供电轨电流",
+    "pt": "Corrente da linha interna"
+   },
+   "unit": "A",
+   "type": "number",
+   "decimals": 3,
+   "range": {
+    "min": 0,
+    "max": 20
+   },
+   "instance": {
+    "dimension": "rail",
+    "names": [
+     "compute",
+     "fpga",
+     "general",
+     "dac_module",
+     "safety"
+    ]
+   },
+   "source": "sensor",
+   "limits": {
+    "low_alarm": null,
+    "low_warning": null,
+    "high_warning": null,
+    "high_alarm": null
+   },
+   "hysteresis": 0,
+   "raise_delay_ms": 0,
+   "clear_delay_ms": 0,
+   "alarm_severity": "ERROR",
+   "sample_period_ms": 1000,
+   "stale_after_ms": 3000
+  },
+  {
+   "id": "supply.rail_power",
+   "group": "supply",
+   "names": {
+    "en": "Internal rail power",
+    "es": "Potencia de raíl interno",
+    "de": "Leistung der internen Schiene",
+    "fr": "Puissance du rail interne",
+    "it": "Potenza della linea interna",
+    "ja": "内部電源ライン電力",
+    "zh": "内部供电轨功率",
+    "pt": "Potência da linha interna"
+   },
+   "unit": "W",
+   "type": "number",
+   "decimals": 2,
+   "range": {
+    "min": 0,
+    "max": 300
+   },
+   "instance": {
+    "dimension": "rail",
+    "names": [
+     "compute",
+     "fpga",
+     "general",
+     "dac_module",
+     "safety"
+    ]
+   },
+   "source": "computed",
+   "inputs": [
+    "supply.rail_voltage",
+    "supply.rail_current"
+   ],
+   "limits": {
+    "low_alarm": null,
+    "low_warning": null,
+    "high_warning": null,
+    "high_alarm": null
+   },
+   "hysteresis": 0,
+   "raise_delay_ms": 0,
+   "clear_delay_ms": 0,
+   "alarm_severity": "ERROR",
+   "sample_period_ms": 1000,
+   "stale_after_ms": 3000
+  },
+  {
+   "id": "thermal.board_temperature",
+   "group": "thermal",
+   "names": {
+    "en": "Main board temperature",
+    "es": "Temperatura de la placa base",
+    "de": "Temperatur der Hauptplatine",
+    "fr": "Température de la carte mère",
+    "it": "Temperatura della scheda principale",
+    "ja": "メイン基板温度",
+    "zh": "主板温度",
+    "pt": "Temperatura da placa principal"
+   },
+   "unit": "degC",
+   "type": "number",
+   "decimals": 1,
+   "range": {
+    "min": -40,
+    "max": 150
+   },
+   "instance": null,
+   "source": "sensor",
+   "limits": {
+    "low_alarm": null,
+    "low_warning": null,
+    "high_warning": 60,
+    "high_alarm": 75
+   },
+   "hysteresis": 3,
+   "raise_delay_ms": 5000,
+   "clear_delay_ms": 10000,
+   "alarm_severity": "ERROR",
+   "sample_period_ms": 1000,
+   "stale_after_ms": 3000
+  },
+  {
+   "id": "thermal.compute_temperature",
+   "group": "thermal",
+   "names": {
+    "en": "Processor temperature",
+    "es": "Temperatura del procesador",
+    "de": "Prozessortemperatur",
+    "fr": "Température du processeur",
+    "it": "Temperatura del processore",
+    "ja": "プロセッサー温度",
+    "zh": "处理器温度",
+    "pt": "Temperatura do processador"
+   },
+   "unit": "degC",
+   "type": "number",
+   "decimals": 1,
+   "range": {
+    "min": -40,
+    "max": 150
+   },
+   "instance": null,
+   "source": "sensor",
+   "limits": {
+    "low_alarm": null,
+    "low_warning": null,
+    "high_warning": 70,
+    "high_alarm": 85
+   },
+   "hysteresis": 3,
+   "raise_delay_ms": 5000,
+   "clear_delay_ms": 10000,
+   "alarm_severity": "ERROR",
+   "sample_period_ms": 1000,
+   "stale_after_ms": 3000
+  },
+  {
+   "id": "thermal.fpga_temperature",
+   "group": "thermal",
+   "names": {
+    "en": "FPGA temperature",
+    "es": "Temperatura de la FPGA",
+    "de": "FPGA-Temperatur",
+    "fr": "Température du FPGA",
+    "it": "Temperatura della FPGA",
+    "ja": "FPGA温度",
+    "zh": "FPGA温度",
+    "pt": "Temperatura da FPGA"
+   },
+   "unit": "degC",
+   "type": "number",
+   "decimals": 1,
+   "range": {
+    "min": -40,
+    "max": 150
+   },
+   "instance": null,
+   "source": "sensor",
+   "limits": {
+    "low_alarm": null,
+    "low_warning": null,
+    "high_warning": 75,
+    "high_alarm": 90
+   },
+   "hysteresis": 3,
+   "raise_delay_ms": 5000,
+   "clear_delay_ms": 10000,
+   "alarm_severity": "ERROR",
+   "sample_period_ms": 1000,
+   "stale_after_ms": 3000
+  },
+  {
+   "id": "thermal.dac_temperature",
+   "group": "thermal",
+   "names": {
+    "en": "DAC module temperature",
+    "es": "Temperatura del módulo DAC",
+    "de": "Temperatur des DAC-Moduls",
+    "fr": "Température du module DAC",
+    "it": "Temperatura del modulo DAC",
+    "ja": "DACモジュール温度",
+    "zh": "DAC模块温度",
+    "pt": "Temperatura do módulo DAC"
+   },
+   "unit": "degC",
+   "type": "number",
+   "decimals": 1,
+   "range": {
+    "min": -40,
+    "max": 150
+   },
+   "instance": null,
+   "source": "sensor",
+   "limits": {
+    "low_alarm": null,
+    "low_warning": null,
+    "high_warning": 60,
+    "high_alarm": 75
+   },
+   "hysteresis": 3,
+   "raise_delay_ms": 5000,
+   "clear_delay_ms": 10000,
+   "alarm_severity": "ERROR",
+   "sample_period_ms": 1000,
+   "stale_after_ms": 3000
+  },
+  {
+   "id": "thermal.clock_temperature",
+   "group": "thermal",
+   "names": {
+    "en": "Reference oscillator temperature",
+    "es": "Temperatura del oscilador de referencia",
+    "de": "Temperatur des Referenzoszillators",
+    "fr": "Température de l'oscillateur de référence",
+    "it": "Temperatura dell'oscillatore di riferimento",
+    "ja": "基準発振器の温度",
+    "zh": "参考振荡器温度",
+    "pt": "Temperatura do oscilador de referência"
+   },
+   "unit": "degC",
+   "type": "number",
+   "decimals": 1,
+   "range": {
+    "min": -40,
+    "max": 150
+   },
+   "instance": null,
+   "source": "sensor",
+   "limits": {
+    "low_alarm": null,
+    "low_warning": null,
+    "high_warning": null,
+    "high_alarm": null
+   },
+   "hysteresis": 3,
+   "raise_delay_ms": 5000,
+   "clear_delay_ms": 10000,
+   "alarm_severity": "ERROR",
+   "sample_period_ms": 1000,
+   "stale_after_ms": 3000
+  },
+  {
+   "id": "thermal.inlet_temperature",
+   "group": "thermal",
+   "names": {
+    "en": "Inlet air temperature",
+    "es": "Temperatura del aire de entrada",
+    "de": "Zulufttemperatur",
+    "fr": "Température de l'air d'entrée",
+    "it": "Temperatura dell'aria in ingresso",
+    "ja": "吸気温度",
+    "zh": "进风温度",
+    "pt": "Temperatura do ar de entrada"
+   },
+   "unit": "degC",
+   "type": "number",
+   "decimals": 1,
+   "range": {
+    "min": -40,
+    "max": 150
+   },
+   "instance": null,
+   "source": "sensor",
+   "limits": {
+    "low_alarm": null,
+    "low_warning": null,
+    "high_warning": 40,
+    "high_alarm": 50
+   },
+   "hysteresis": 3,
+   "raise_delay_ms": 5000,
+   "clear_delay_ms": 10000,
+   "alarm_severity": "ERROR",
+   "sample_period_ms": 1000,
+   "stale_after_ms": 3000
+  },
+  {
+   "id": "thermal.outlet_temperature",
+   "group": "thermal",
+   "names": {
+    "en": "Outlet air temperature",
+    "es": "Temperatura del aire de salida",
+    "de": "Ablufttemperatur",
+    "fr": "Température de l'air de sortie",
+    "it": "Temperatura dell'aria in uscita",
+    "ja": "排気温度",
+    "zh": "出风温度",
+    "pt": "Temperatura do ar de saída"
+   },
+   "unit": "degC",
+   "type": "number",
+   "decimals": 1,
+   "range": {
+    "min": -40,
+    "max": 150
+   },
+   "instance": null,
+   "source": "sensor",
+   "limits": {
+    "low_alarm": null,
+    "low_warning": null,
+    "high_warning": 55,
+    "high_alarm": 65
+   },
+   "hysteresis": 3,
+   "raise_delay_ms": 5000,
+   "clear_delay_ms": 10000,
+   "alarm_severity": "ERROR",
+   "sample_period_ms": 1000,
+   "stale_after_ms": 3000
+  },
+  {
+   "id": "fans.speed",
+   "group": "fans",
+   "names": {
+    "en": "Fan speed",
+    "es": "Velocidad del ventilador",
+    "de": "Lüfterdrehzahl",
+    "fr": "Vitesse du ventilateur",
+    "it": "Velocità della ventola",
+    "ja": "ファン回転数",
+    "zh": "风扇转速",
+    "pt": "Velocidade da ventoinha"
+   },
+   "unit": "rpm",
+   "type": "number",
+   "decimals": 0,
+   "range": {
+    "min": 0,
+    "max": 30000
+   },
+   "instance": {
+    "dimension": "fan",
+    "max": 8
+   },
+   "source": "sensor",
+   "limits": {
+    "low_alarm": 300,
+    "low_warning": 800,
+    "high_warning": null,
+    "high_alarm": null
+   },
+   "hysteresis": 100,
+   "raise_delay_ms": 5000,
+   "clear_delay_ms": 5000,
+   "alarm_severity": "ERROR",
+   "sample_period_ms": 1000,
+   "stale_after_ms": 3000
+  },
+  {
+   "id": "fans.command",
+   "group": "fans",
+   "names": {
+    "en": "Fan speed command",
+    "es": "Orden de velocidad del ventilador",
+    "de": "Solldrehzahl des Lüfters",
+    "fr": "Consigne de vitesse du ventilateur",
+    "it": "Comando di velocità della ventola",
+    "ja": "ファン回転指令",
+    "zh": "风扇转速指令",
+    "pt": "Comando de velocidade da ventoinha"
+   },
+   "unit": "%",
+   "type": "number",
+   "decimals": 0,
+   "range": {
+    "min": 0,
+    "max": 100
+   },
+   "instance": {
+    "dimension": "fan",
+    "max": 8
+   },
+   "source": "reported",
+   "limits": {
+    "low_alarm": null,
+    "low_warning": null,
+    "high_warning": null,
+    "high_alarm": null
+   },
+   "hysteresis": 0,
+   "raise_delay_ms": 0,
+   "clear_delay_ms": 0,
+   "alarm_severity": "ERROR",
+   "sample_period_ms": 1000,
+   "stale_after_ms": 3000
+  },
+  {
+   "id": "fans.current",
+   "group": "fans",
+   "names": {
+    "en": "Fan current",
+    "es": "Corriente del ventilador",
+    "de": "Lüfterstrom",
+    "fr": "Courant du ventilateur",
+    "it": "Corrente della ventola",
+    "ja": "ファン電流",
+    "zh": "风扇电流",
+    "pt": "Corrente da ventoinha"
+   },
+   "unit": "A",
+   "type": "number",
+   "decimals": 2,
+   "range": {
+    "min": 0,
+    "max": 20
+   },
+   "instance": {
+    "dimension": "fan",
+    "max": 8
+   },
+   "source": "sensor",
+   "limits": {
+    "low_alarm": null,
+    "low_warning": null,
+    "high_warning": null,
+    "high_alarm": null
+   },
+   "hysteresis": 0,
+   "raise_delay_ms": 0,
+   "clear_delay_ms": 0,
+   "alarm_severity": "ERROR",
+   "sample_period_ms": 1000,
+   "stale_after_ms": 3000
+  },
+  {
+   "id": "frequency.carrier",
+   "group": "frequency",
+   "names": {
+    "en": "Carrier frequency",
+    "es": "Frecuencia de la portadora",
+    "de": "Trägerfrequenz",
+    "fr": "Fréquence porteuse",
+    "it": "Frequenza della portante",
+    "ja": "搬送波周波数",
+    "zh": "载波频率",
+    "pt": "Frequência da portadora"
+   },
+   "unit": "Hz",
+   "type": "number",
+   "decimals": 0,
+   "range": {
+    "min": 87500000,
+    "max": 240000000
+   },
+   "instance": {
+    "dimension": "channel",
+    "max": 8
+   },
+   "source": "reported",
+   "limits": {
+    "low_alarm": null,
+    "low_warning": null,
+    "high_warning": null,
+    "high_alarm": null
+   },
+   "hysteresis": 0,
+   "raise_delay_ms": 0,
+   "clear_delay_ms": 0,
+   "alarm_severity": "ERROR",
+   "sample_period_ms": 1000,
+   "stale_after_ms": 3000
+  },
+  {
+   "id": "frequency.carrier_error",
+   "group": "frequency",
+   "names": {
+    "en": "Carrier frequency error",
+    "es": "Error de frecuencia de la portadora",
+    "de": "Frequenzfehler des Trägers",
+    "fr": "Erreur de fréquence porteuse",
+    "it": "Errore di frequenza della portante",
+    "ja": "搬送波周波数偏差",
+    "zh": "载波频率误差",
+    "pt": "Erro de frequência da portadora"
+   },
+   "unit": "Hz",
+   "type": "number",
+   "decimals": 1,
+   "range": {
+    "min": -100000,
+    "max": 100000
+   },
+   "instance": {
+    "dimension": "channel",
+    "max": 8
+   },
+   "source": "sensor",
+   "limits": {
+    "low_alarm": -2000,
+    "low_warning": -200,
+    "high_warning": 200,
+    "high_alarm": 2000
+   },
+   "hysteresis": 20,
+   "raise_delay_ms": 2000,
+   "clear_delay_ms": 5000,
+   "alarm_severity": "ERROR",
+   "sample_period_ms": 1000,
+   "stale_after_ms": 3000
+  },
+  {
+   "id": "frequency.output_level",
+   "group": "frequency",
+   "names": {
+    "en": "RF output level (exciter)",
+    "es": "Nivel de salida de RF (excitador)",
+    "de": "HF-Ausgangspegel (Steuersender)",
+    "fr": "Niveau de sortie RF (excitateur)",
+    "it": "Livello di uscita RF (eccitatore)",
+    "ja": "RF出力レベル（エキサイター）",
+    "zh": "射频输出电平（激励器）",
+    "pt": "Nível de saída de RF (excitador)"
+   },
+   "unit": "dBm",
+   "type": "number",
+   "decimals": 1,
+   "range": {
+    "min": -100,
+    "max": 40
+   },
+   "instance": {
+    "dimension": "channel",
+    "max": 8
+   },
+   "source": "sensor",
+   "limits": {
+    "low_alarm": null,
+    "low_warning": null,
+    "high_warning": null,
+    "high_alarm": null
+   },
+   "hysteresis": 0,
+   "raise_delay_ms": 0,
+   "clear_delay_ms": 0,
+   "alarm_severity": "ERROR",
+   "sample_period_ms": 200,
+   "stale_after_ms": 1000
+  },
+  {
+   "id": "frequency.reference_source",
+   "group": "frequency",
+   "names": {
+    "en": "Reference source",
+    "es": "Fuente de referencia",
+    "de": "Referenzquelle",
+    "fr": "Source de référence",
+    "it": "Sorgente di riferimento",
+    "ja": "基準信号源",
+    "zh": "参考源",
+    "pt": "Fonte de referência"
+   },
+   "unit": "enum",
+   "type": "enum",
+   "decimals": 0,
+   "range": {
+    "min": 0,
+    "max": 3
+   },
+   "instance": null,
+   "source": "reported",
+   "values": {
+    "0": "NONE",
+    "1": "GNSS",
+    "2": "EXTERNAL_10MHZ",
+    "3": "EXTERNAL_1PPS"
+   },
+   "limits": {
+    "low_alarm": null,
+    "low_warning": null,
+    "high_warning": null,
+    "high_alarm": null
+   },
+   "hysteresis": 0,
+   "raise_delay_ms": 0,
+   "clear_delay_ms": 0,
+   "alarm_severity": "ERROR",
+   "sample_period_ms": 1000,
+   "stale_after_ms": 3000
+  },
+  {
+   "id": "frequency.reference_locked",
+   "group": "frequency",
+   "names": {
+    "en": "Reference locked",
+    "es": "Referencia enganchada",
+    "de": "Referenz eingerastet",
+    "fr": "Référence verrouillée",
+    "it": "Riferimento agganciato",
+    "ja": "基準信号ロック",
+    "zh": "参考已锁定",
+    "pt": "Referência sincronizada"
+   },
+   "unit": "bool",
+   "type": "flag",
+   "decimals": 0,
+   "range": {
+    "min": 0,
+    "max": 1
+   },
+   "instance": null,
+   "source": "reported",
+   "limits": {
+    "low_alarm": null,
+    "low_warning": 1,
+    "high_warning": null,
+    "high_alarm": null
+   },
+   "hysteresis": 0,
+   "raise_delay_ms": 2000,
+   "clear_delay_ms": 5000,
+   "alarm_severity": "WARNING",
+   "sample_period_ms": 1000,
+   "stale_after_ms": 3000
+  },
+  {
+   "id": "frequency.reference_error",
+   "group": "frequency",
+   "names": {
+    "en": "Reference oscillator error",
+    "es": "Error del oscilador de referencia",
+    "de": "Fehler des Referenzoszillators",
+    "fr": "Erreur de l'oscillateur de référence",
+    "it": "Errore dell'oscillatore di riferimento",
+    "ja": "基準発振器の偏差",
+    "zh": "参考振荡器误差",
+    "pt": "Erro do oscilador de referência"
+   },
+   "unit": "ppb",
+   "type": "number",
+   "decimals": 1,
+   "range": {
+    "min": -100000,
+    "max": 100000
+   },
+   "instance": null,
+   "source": "sensor",
+   "limits": {
+    "low_alarm": null,
+    "low_warning": -100,
+    "high_warning": 100,
+    "high_alarm": null
+   },
+   "hysteresis": 10,
+   "raise_delay_ms": 10000,
+   "clear_delay_ms": 30000,
+   "alarm_severity": "WARNING",
+   "sample_period_ms": 1000,
+   "stale_after_ms": 3000
+  },
+  {
+   "id": "frequency.holdover_age",
+   "group": "frequency",
+   "names": {
+    "en": "Time without reference (holdover)",
+    "es": "Tiempo sin referencia (holdover)",
+    "de": "Zeit ohne Referenz (Holdover)",
+    "fr": "Durée sans référence (holdover)",
+    "it": "Tempo senza riferimento (holdover)",
+    "ja": "基準喪失からの時間（ホールドオーバー）",
+    "zh": "无参考时间（保持）",
+    "pt": "Tempo sem referência (holdover)"
+   },
+   "unit": "s",
+   "type": "number",
+   "decimals": 0,
+   "range": {
+    "min": 0,
+    "max": 100000000
+   },
+   "instance": null,
+   "source": "computed",
+   "limits": {
+    "low_alarm": null,
+    "low_warning": null,
+    "high_warning": null,
+    "high_alarm": null
+   },
+   "hysteresis": 0,
+   "raise_delay_ms": 0,
+   "clear_delay_ms": 0,
+   "alarm_severity": "ERROR",
+   "sample_period_ms": 1000,
+   "stale_after_ms": 3000
+  },
+  {
+   "id": "frequency.gnss_satellites",
+   "group": "frequency",
+   "names": {
+    "en": "GNSS satellites in use",
+    "es": "Satélites GNSS en uso",
+    "de": "Genutzte GNSS-Satelliten",
+    "fr": "Satellites GNSS utilisés",
+    "it": "Satelliti GNSS in uso",
+    "ja": "使用中のGNSS衛星数",
+    "zh": "使用中的GNSS卫星数",
+    "pt": "Satélites GNSS em uso"
+   },
+   "unit": "count",
+   "type": "number",
+   "decimals": 0,
+   "range": {
+    "min": 0,
+    "max": 64
+   },
+   "instance": null,
+   "source": "reported",
+   "limits": {
+    "low_alarm": null,
+    "low_warning": null,
+    "high_warning": null,
+    "high_alarm": null
+   },
+   "hysteresis": 0,
+   "raise_delay_ms": 0,
+   "clear_delay_ms": 0,
+   "alarm_severity": "ERROR",
+   "sample_period_ms": 1000,
+   "stale_after_ms": 3000
+  },
+  {
+   "id": "system.uptime",
+   "group": "system",
+   "names": {
+    "en": "Uptime",
+    "es": "Tiempo en marcha",
+    "de": "Betriebszeit",
+    "fr": "Durée de fonctionnement",
+    "it": "Tempo di attività",
+    "ja": "稼働時間",
+    "zh": "运行时间",
+    "pt": "Tempo de funcionamento"
+   },
+   "unit": "s",
+   "type": "number",
+   "decimals": 0,
+   "range": {
+    "min": 0,
+    "max": 1000000000
+   },
+   "instance": null,
+   "source": "reported",
+   "limits": {
+    "low_alarm": null,
+    "low_warning": null,
+    "high_warning": null,
+    "high_alarm": null
+   },
+   "hysteresis": 0,
+   "raise_delay_ms": 0,
+   "clear_delay_ms": 0,
+   "alarm_severity": "ERROR",
+   "sample_period_ms": 1000,
+   "stale_after_ms": 3000
+  },
+  {
+   "id": "system.cpu_load",
+   "group": "system",
+   "names": {
+    "en": "Processor load",
+    "es": "Carga del procesador",
+    "de": "Prozessorauslastung",
+    "fr": "Charge du processeur",
+    "it": "Carico del processore",
+    "ja": "プロセッサー負荷",
+    "zh": "处理器负载",
+    "pt": "Carga do processador"
+   },
+   "unit": "%",
+   "type": "number",
+   "decimals": 1,
+   "range": {
+    "min": 0,
+    "max": 100
+   },
+   "instance": null,
+   "source": "reported",
+   "limits": {
+    "low_alarm": null,
+    "low_warning": null,
+    "high_warning": 90,
+    "high_alarm": null
+   },
+   "hysteresis": 5,
+   "raise_delay_ms": 30000,
+   "clear_delay_ms": 30000,
+   "alarm_severity": "WARNING",
+   "sample_period_ms": 1000,
+   "stale_after_ms": 3000
+  },
+  {
+   "id": "system.storage_free",
+   "group": "system",
+   "names": {
+    "en": "Free storage",
+    "es": "Almacenamiento libre",
+    "de": "Freier Speicherplatz",
+    "fr": "Stockage libre",
+    "it": "Spazio libero",
+    "ja": "空き容量",
+    "zh": "可用存储",
+    "pt": "Armazenamento livre"
+   },
+   "unit": "%",
+   "type": "number",
+   "decimals": 1,
+   "range": {
+    "min": 0,
+    "max": 100
+   },
+   "instance": null,
+   "source": "reported",
+   "limits": {
+    "low_alarm": 5,
+    "low_warning": 10,
+    "high_warning": null,
+    "high_alarm": null
+   },
+   "hysteresis": 2,
+   "raise_delay_ms": 0,
+   "clear_delay_ms": 0,
+   "alarm_severity": "WARNING",
+   "sample_period_ms": 60000,
+   "stale_after_ms": 180000
+  },
+  {
+   "id": "fm.deviation_peak",
+   "group": "fm",
+   "names": {
+    "en": "Peak deviation",
+    "es": "Desviación de pico",
+    "de": "Spitzenhub",
+    "fr": "Excursion de crête",
+    "it": "Deviazione di picco",
+    "ja": "ピーク周波数偏移",
+    "zh": "峰值频偏",
+    "pt": "Desvio de pico"
+   },
+   "unit": "Hz",
+   "type": "number",
+   "decimals": 0,
+   "range": {
+    "min": 0,
+    "max": 200000
+   },
+   "instance": {
+    "dimension": "channel",
+    "max": 8
+   },
+   "source": "sensor",
+   "limits": {
+    "low_alarm": null,
+    "low_warning": null,
+    "high_warning": 75000,
+    "high_alarm": 77000
+   },
+   "hysteresis": 500,
+   "raise_delay_ms": 1000,
+   "clear_delay_ms": 5000,
+   "alarm_severity": "ERROR",
+   "sample_period_ms": 100,
+   "stale_after_ms": 1000
+  },
+  {
+   "id": "fm.pilot_deviation",
+   "group": "fm",
+   "names": {
+    "en": "Pilot deviation",
+    "es": "Desviación del piloto",
+    "de": "Pilottonhub",
+    "fr": "Excursion du pilote",
+    "it": "Deviazione del pilota",
+    "ja": "パイロット偏移",
+    "zh": "导频频偏",
+    "pt": "Desvio do piloto"
+   },
+   "unit": "Hz",
+   "type": "number",
+   "decimals": 0,
+   "range": {
+    "min": 0,
+    "max": 20000
+   },
+   "instance": {
+    "dimension": "channel",
+    "max": 8
+   },
+   "source": "sensor",
+   "limits": {
+    "low_alarm": null,
+    "low_warning": 6000,
+    "high_warning": 7500,
+    "high_alarm": null
+   },
+   "hysteresis": 100,
+   "raise_delay_ms": 2000,
+   "clear_delay_ms": 5000,
+   "alarm_severity": "WARNING",
+   "sample_period_ms": 1000,
+   "stale_after_ms": 3000
+  },
+  {
+   "id": "fm.rds_deviation",
+   "group": "fm",
+   "names": {
+    "en": "RDS deviation",
+    "es": "Desviación del RDS",
+    "de": "RDS-Hub",
+    "fr": "Excursion du RDS",
+    "it": "Deviazione RDS",
+    "ja": "RDS偏移",
+    "zh": "RDS频偏",
+    "pt": "Desvio do RDS"
+   },
+   "unit": "Hz",
+   "type": "number",
+   "decimals": 0,
+   "range": {
+    "min": 0,
+    "max": 20000
+   },
+   "instance": {
+    "dimension": "channel",
+    "max": 8
+   },
+   "source": "sensor",
+   "limits": {
+    "low_alarm": null,
+    "low_warning": null,
+    "high_warning": null,
+    "high_alarm": null
+   },
+   "hysteresis": 0,
+   "raise_delay_ms": 0,
+   "clear_delay_ms": 0,
+   "alarm_severity": "ERROR",
+   "sample_period_ms": 1000,
+   "stale_after_ms": 3000
+  },
+  {
+   "id": "fm.mpx_power",
+   "group": "fm",
+   "names": {
+    "en": "Multiplex signal power",
+    "es": "Potencia de la señal MPX",
+    "de": "MPX-Leistung",
+    "fr": "Puissance du signal MPX",
+    "it": "Potenza del segnale MPX",
+    "ja": "MPX信号電力",
+    "zh": "MPX信号功率",
+    "pt": "Potência do sinal MPX"
+   },
+   "unit": "dBr",
+   "type": "number",
+   "decimals": 1,
+   "range": {
+    "min": -60,
+    "max": 30
+   },
+   "instance": {
+    "dimension": "channel",
+    "max": 8
+   },
+   "source": "sensor",
+   "limits": {
+    "low_alarm": null,
+    "low_warning": null,
+    "high_warning": 0.5,
+    "high_alarm": 3
+   },
+   "hysteresis": 0.5,
+   "raise_delay_ms": 60000,
+   "clear_delay_ms": 60000,
+   "alarm_severity": "ERROR",
+   "sample_period_ms": 1000,
+   "stale_after_ms": 3000
+  },
+  {
+   "id": "fm.audio_level_left",
+   "group": "fm",
+   "names": {
+    "en": "Audio level, left",
+    "es": "Nivel de audio izquierdo",
+    "de": "Audiopegel links",
+    "fr": "Niveau audio gauche",
+    "it": "Livello audio sinistro",
+    "ja": "左チャンネル音声レベル",
+    "zh": "左声道音频电平",
+    "pt": "Nível de áudio esquerdo"
+   },
+   "unit": "dBFS",
+   "type": "number",
+   "decimals": 1,
+   "range": {
+    "min": -200,
+    "max": 20
+   },
+   "instance": {
+    "dimension": "channel",
+    "max": 8
+   },
+   "source": "sensor",
+   "limits": {
+    "low_alarm": null,
+    "low_warning": -60,
+    "high_warning": null,
+    "high_alarm": null
+   },
+   "hysteresis": 3,
+   "raise_delay_ms": 10000,
+   "clear_delay_ms": 2000,
+   "alarm_severity": "WARNING",
+   "sample_period_ms": 100,
+   "stale_after_ms": 1000
+  },
+  {
+   "id": "fm.audio_level_right",
+   "group": "fm",
+   "names": {
+    "en": "Audio level, right",
+    "es": "Nivel de audio derecho",
+    "de": "Audiopegel rechts",
+    "fr": "Niveau audio droit",
+    "it": "Livello audio destro",
+    "ja": "右チャンネル音声レベル",
+    "zh": "右声道音频电平",
+    "pt": "Nível de áudio direito"
+   },
+   "unit": "dBFS",
+   "type": "number",
+   "decimals": 1,
+   "range": {
+    "min": -200,
+    "max": 20
+   },
+   "instance": {
+    "dimension": "channel",
+    "max": 8
+   },
+   "source": "sensor",
+   "limits": {
+    "low_alarm": null,
+    "low_warning": -60,
+    "high_warning": null,
+    "high_alarm": null
+   },
+   "hysteresis": 3,
+   "raise_delay_ms": 10000,
+   "clear_delay_ms": 2000,
+   "alarm_severity": "WARNING",
+   "sample_period_ms": 100,
+   "stale_after_ms": 1000
+  },
+  {
+   "id": "dab.capacity_used",
+   "group": "dab",
+   "names": {
+    "en": "Capacity used",
+    "es": "Capacidad usada",
+    "de": "Belegte Kapazität",
+    "fr": "Capacité utilisée",
+    "it": "Capacità usata",
+    "ja": "使用容量",
+    "zh": "已用容量",
+    "pt": "Capacidade usada"
+   },
+   "unit": "CU",
+   "type": "number",
+   "decimals": 0,
+   "range": {
+    "min": 0,
+    "max": 864
+   },
+   "instance": {
+    "dimension": "channel",
+    "max": 8
+   },
+   "source": "reported",
+   "limits": {
+    "low_alarm": null,
+    "low_warning": null,
+    "high_warning": null,
+    "high_alarm": null
+   },
+   "hysteresis": 0,
+   "raise_delay_ms": 0,
+   "clear_delay_ms": 0,
+   "alarm_severity": "ERROR",
+   "sample_period_ms": 1000,
+   "stale_after_ms": 3000
+  },
+  {
+   "id": "dab.lost_frames",
+   "group": "dab",
+   "names": {
+    "en": "Lost frames",
+    "es": "Tramas perdidas",
+    "de": "Verlorene Rahmen",
+    "fr": "Trames perdues",
+    "it": "Frame persi",
+    "ja": "損失フレーム数",
+    "zh": "丢失帧数",
+    "pt": "Tramas perdidas"
+   },
+   "unit": "count",
+   "type": "number",
+   "decimals": 0,
+   "range": {
+    "min": 0,
+    "max": 1000000000000
+   },
+   "instance": {
+    "dimension": "channel",
+    "max": 8
+   },
+   "source": "reported",
+   "limits": {
+    "low_alarm": null,
+    "low_warning": null,
+    "high_warning": null,
+    "high_alarm": null
+   },
+   "hysteresis": 0,
+   "raise_delay_ms": 0,
+   "clear_delay_ms": 0,
+   "alarm_severity": "ERROR",
+   "sample_period_ms": 1000,
+   "stale_after_ms": 3000
+  },
+  {
+   "id": "dab.edi_lost_packets",
+   "group": "dab",
+   "names": {
+    "en": "EDI packets lost",
+    "es": "Paquetes EDI perdidos",
+    "de": "Verlorene EDI-Pakete",
+    "fr": "Paquets EDI perdus",
+    "it": "Pacchetti EDI persi",
+    "ja": "EDI損失パケット数",
+    "zh": "丢失的EDI数据包",
+    "pt": "Pacotes EDI perdidos"
+   },
+   "unit": "count",
+   "type": "number",
+   "decimals": 0,
+   "range": {
+    "min": 0,
+    "max": 1000000000000
+   },
+   "instance": {
+    "dimension": "channel",
+    "max": 8
+   },
+   "source": "reported",
+   "limits": {
+    "low_alarm": null,
+    "low_warning": null,
+    "high_warning": null,
+    "high_alarm": null
+   },
+   "hysteresis": 0,
+   "raise_delay_ms": 0,
+   "clear_delay_ms": 0,
+   "alarm_severity": "ERROR",
+   "sample_period_ms": 1000,
+   "stale_after_ms": 3000
+  },
+  {
+   "id": "dab.mer",
+   "group": "dab",
+   "names": {
+    "en": "Modulation error ratio (MER)",
+    "es": "Relación de error de modulación (MER)",
+    "de": "Modulationsfehlerverhältnis (MER)",
+    "fr": "Taux d'erreur de modulation (MER)",
+    "it": "Rapporto di errore di modulazione (MER)",
+    "ja": "変調誤差比 (MER)",
+    "zh": "调制误差比 (MER)",
+    "pt": "Razão de erro de modulação (MER)"
+   },
+   "unit": "dB",
+   "type": "number",
+   "decimals": 1,
+   "range": {
+    "min": 0,
+    "max": 60
+   },
+   "instance": {
+    "dimension": "channel",
+    "max": 8
+   },
+   "source": "sensor",
+   "limits": {
+    "low_alarm": 20,
+    "low_warning": 27,
+    "high_warning": null,
+    "high_alarm": null
+   },
+   "hysteresis": 1,
+   "raise_delay_ms": 5000,
+   "clear_delay_ms": 10000,
+   "alarm_severity": "ERROR",
+   "sample_period_ms": 1000,
+   "stale_after_ms": 3000
+  }
+ ]
+}

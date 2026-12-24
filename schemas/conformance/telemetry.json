@@ -18,6 +18,16 @@
       "source_id": "simulator",
       "value": null,
       "quality": "UNAVAILABLE"
+    },
+    {
+      "schema_version": "0.2",
+      "metric_id": "fans.speed",
+      "instance": "2",
+      "source_id": "simulator",
+      "origin": "SIMULATED",
+      "value": 2400,
+      "unit": "rpm",
+      "quality": "VALID"
     }
   ],
   "invalid": [
@@ -116,6 +126,17 @@
         "sequence": 7,
         "quality": "VALID",
         "age_ms": 20
+      }
+    },
+    {
+      "why": "an unknown origin",
+      "document": {
+        "schema_version": "0.2",
+        "metric_id": "fans.speed",
+        "source_id": "simulator",
+        "origin": "REAL",
+        "value": 2400,
+        "quality": "VALID"
       }
     }
   ]

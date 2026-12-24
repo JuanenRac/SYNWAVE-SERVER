@@ -1,0 +1,127 @@
+{
+ "schema": "multiplex-config.schema.json",
+ "valid": [
+  {
+   "schema_version": "1.0",
+   "ensemble": {
+    "id": "4FFF",
+    "label": "Example",
+    "short_label": "Ex",
+    "ecc": "E1"
+   },
+   "subchannels": [
+    {
+     "id": 0,
+     "bitrate_kbps": 96,
+     "level": 3
+    }
+   ],
+   "services": [
+    {
+     "sid": "4FF1",
+     "label": "Example 1",
+     "short_label": "Ex1",
+     "components": [
+      {
+       "subchannel": 0,
+       "type": "dab+"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "invalid": [
+  {
+   "why": "a protection level that does not exist",
+   "document": {
+    "schema_version": "1.0",
+    "ensemble": {
+     "id": "4FFF",
+     "label": "Example",
+     "short_label": "Ex",
+     "ecc": "E1"
+    },
+    "subchannels": [
+     {
+      "id": 0,
+      "bitrate_kbps": 96,
+      "level": 5
+     }
+    ],
+    "services": [
+     {
+      "sid": "4FF1",
+      "label": "Example 1",
+      "short_label": "Ex1",
+      "components": [
+       {
+        "subchannel": 0,
+        "type": "dab+"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "why": "a service without components",
+   "document": {
+    "schema_version": "1.0",
+    "ensemble": {
+     "id": "4FFF",
+     "label": "Example",
+     "short_label": "Ex",
+     "ecc": "E1"
+    },
+    "subchannels": [
+     {
+      "id": 0,
+      "bitrate_kbps": 96,
+      "level": 3
+     }
+    ],
+    "services": [
+     {
+      "sid": "4FF1",
+      "label": "Example 1",
+      "short_label": "Ex1"
+     }
+    ]
+   }
+  },
+  {
+   "why": "an unknown field",
+   "document": {
+    "schema_version": "1.0",
+    "ensemble": {
+     "id": "4FFF",
+     "label": "Example",
+     "short_label": "Ex",
+     "ecc": "E1",
+     "colour": "red"
+    },
+    "subchannels": [
+     {
+      "id": 0,
+      "bitrate_kbps": 96,
+      "level": 3
+     }
+    ],
+    "services": [
+     {
+      "sid": "4FF1",
+      "label": "Example 1",
+      "short_label": "Ex1",
+      "components": [
+       {
+        "subchannel": 0,
+        "type": "dab+"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

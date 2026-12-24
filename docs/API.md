@@ -123,6 +123,9 @@ A backup is encrypted (AES-256-GCM, key by scrypt from the passphrase) and holds
 | `GET /api/v1/capabilities` | `read` |
 | `GET /api/v1/transmitter` | `read` |
 | `GET /api/v1/telemetry` | `read` |
+| `GET /api/v1/telemetry/fm` | `read` |
+| `GET /api/v1/telemetry/dab` | `read` |
+| `GET /api/v1/telemetry/catalog` | `read` |
 | `GET /api/v1/alarms` | `read` |
 | `GET /api/v1/events` | `read` |
 | `GET /api/v1/configs` | `read` |
@@ -356,11 +359,19 @@ Each node has `node_id` (its place), `kind`, `fingerprint`, `firmware`, `enrolle
 
 A change of status of an enrolled node is the event `NODE_STATUS`; `NODE_ENROLLED` and `NODE_REMOVED` record the orders, which are also written to the audit. The enrolled list is kept in `nodes.json` of the data folder and goes into backups. A refusal carries `details.reason`: `confirmation_missing`, `already_enrolled`, `fingerprint_mismatch` or `address_conflict`; a place where nothing answers is `NOT_FOUND`.
 
+## Live readings
+
+`GET /api/v1/telemetry` answers one `telemetry` document for each quantity of the catalog of SYNWAVE-CORE (power, standing wave ratio, voltages, currents, consumption, temperatures, fans, frequency, reference, system, FM and DAB numbers): `metric_id`, `instance` when there are several, `value` (null when there is none, never 0 in its place), `unit`, `quality`, `timestamp`, `sequence`, `age_ms` and `origin`. `GET /api/v1/telemetry/catalog` gives the names in eight languages, units, ranges and default limits.
+
+`GET /api/v1/telemetry/fm` and `/dab` answer `{"channels": [...]}`: a snapshot for each channel switched on in the settings, or for channel 1 when none is (`fm-telemetry` and `dab-telemetry` schemas 1.0: audio levels, multiplex signal and spectrum, pilot, RDS; ensemble, sub-channels, services, FIC, MSC, ETI, EDI, TIST and errors).
+
+Everything says `"origin": "SIMULATED"`: there is no hardware and every figure is made up. A client shows it as simulated. The pretend equipment has no carrier, so power is 0 and the figures that need one are null; `SYNWAVE_SIM_CARRIER=1` shows the figures of a pretend carrier, which a request to mute takes away. Neither emits anything nor moves the transmitter.
+
 ## WebSocket `/ws`
 
 On connection the server sends its status. To receive more, the first message has to be `{"type": "auth", "token": "<token>"}` within ten seconds;
 otherwise the connection is closed. The server then sends `{"type": "snapshot", "data": ...}`, then `{"type": "event", "event": ...}` for each event and
-`{"type": "telemetry", "readings": [...]}` for each reading. No order is accepted here. A browser page may connect only if its origin is in `SYNWAVE_ALLOWED_ORIGINS`.
+`{"type": "telemetry", "readings": [...], "fm": [...], "dab": [...]}` for each reading. No order is accepted here. A browser page may connect only if its origin is in `SYNWAVE_ALLOWED_ORIGINS`.
 A channel whose session was closed or expired, or whose account was changed or removed, gets nothing more and is closed with code 1008. At most
 `SYNWAVE_WS_MAX_CLIENTS` channels are open at once.
 

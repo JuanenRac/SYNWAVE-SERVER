@@ -34,6 +34,8 @@ export interface Config {
   auditSigningKey: KeyObject | null;
   /** Lets an authorised user inject faults into the simulator. */
   simulatorControl: boolean;
+  /** The simulated readings show a carrier (power, deviation on air). Nothing is emitted; off unless asked for. */
+  simulatorCarrier: boolean;
   /** How often the simulator takes a reading. */
   samplePeriodMs: number;
   /** A reading older than this is STALE. A simulator value, not an engineering limit. */
@@ -218,6 +220,7 @@ export function loadConfig(env: Env = process.env): Config {
     auditKept: integer(env, "SYNWAVE_AUDIT_KEPT", 1000, 100, 10_000),
     auditSigningKey: signingKeyFrom(env.SYNWAVE_AUDIT_SIGNING_KEY_FILE ?? ""),
     simulatorControl: flag(env, "SYNWAVE_SIMULATOR_CONTROL"),
+    simulatorCarrier: flag(env, "SYNWAVE_SIM_CARRIER"),
     samplePeriodMs,
     freshnessMs,
     muteConfirmMs: integer(env, "SYNWAVE_MUTE_CONFIRM_MS", Math.max(3000, 2 * samplePeriodMs), samplePeriodMs, 600_000),

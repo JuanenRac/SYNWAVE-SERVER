@@ -191,6 +191,87 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalFault"
+  /api/v1/telemetry/fm:
+    get:
+      operationId: getFmTelemetry
+      tags: [read]
+      summary: "FM snapshots of the channels"
+      description: "One snapshot for each FM channel shown: input levels, processing, multiplex signal and RDS. Each says its origin; a figure that is not known is null."
+      x-synwave-permission: read
+      responses:
+        "200":
+          description: "The snapshots."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/FmSnapshotList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+  /api/v1/telemetry/dab:
+    get:
+      operationId: getDabTelemetry
+      tags: [read]
+      summary: "DAB snapshots of the channels"
+      description: "One snapshot for each DAB channel shown: ensemble, sub-channels, services, FIC, MSC, ETI, EDI, TIST and error counters. Each says its origin; a figure that is not known is null."
+      x-synwave-permission: read
+      responses:
+        "200":
+          description: "The snapshots."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/DabSnapshotList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+  /api/v1/telemetry/catalog:
+    get:
+      operationId: getQuantityCatalog
+      tags: [read]
+      summary: "The catalog of quantities"
+      description: "Names in eight languages, units, ranges and default limits of every metric_id a reading may carry."
+      x-synwave-permission: read
+      responses:
+        "200":
+          description: "The catalog."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/QuantityCatalog"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalFault"
   /api/v1/alarms:
     get:
       operationId: listAlarms
@@ -1688,7 +1769,7 @@ components:
         type: [string, number, boolean]
     SimulatorFault:
       type: string
-      enum: [link_lost, sensor_fault, critical_fault, partial_commit, readback_mismatch, mute_lost, mute_command_lost, rf_permit_stuck, armed, incompatible_hardware, unknown_hardware, reference_lost, local_only]
+      enum: [link_lost, sensor_fault, critical_fault, partial_commit, readback_mismatch, mute_lost, mute_command_lost, rf_permit_stuck, armed, incompatible_hardware, unknown_hardware, reference_lost, local_only, over_temperature, fan_failure, psu_failure, high_vswr]
     CreateTransactionParameters:
       type: object
       description: "The parameters of config.create."
@@ -2288,6 +2369,24 @@ components:
           type: array
           items:
             $ref: "../schemas/telemetry.schema.json"
+    FmSnapshotList:
+      type: object
+      required: [channels]
+      properties:
+        channels:
+          type: array
+          items:
+            $ref: "../schemas/fm-telemetry.schema.json"
+    DabSnapshotList:
+      type: object
+      required: [channels]
+      properties:
+        channels:
+          type: array
+          items:
+            $ref: "../schemas/dab-telemetry.schema.json"
+    QuantityCatalog:
+      $ref: "../schemas/quantity-catalog.schema.json"
     AlarmList:
       type: object
       required: [alarms]

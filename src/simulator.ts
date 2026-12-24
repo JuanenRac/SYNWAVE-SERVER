@@ -5,12 +5,14 @@
 // =============================================================================
 // A pretend subsystem, so that the server can be exercised without hardware.
 // Its values are made up: nothing here says how a real exciter behaves.
-import { healthAt, muteConfirmation, qualityAt, type Health, type Quality, type ReferenceSource } from "./contract.ts";
+import { factoryValues } from "./catalog.ts";
+import { healthAt, muteConfirmation, type Health, type ReferenceSource } from "./contract.ts";
+import { dabOf, fmOf, readingsOf, type PlantState, type Reading } from "./plant.ts";
 
 export const FAULTS = [
   "link_lost", "sensor_fault", "critical_fault", "partial_commit", "readback_mismatch", "mute_lost", "mute_command_lost",
   "rf_permit_stuck", "armed", "incompatible_hardware",
-  "unknown_hardware", "reference_lost", "local_only",
+  "unknown_hardware", "reference_lost", "local_only", "over_temperature", "fan_failure", "psu_failure", "high_vswr",
 ] as const;
 export type Fault = (typeof FAULTS)[number];
 
@@ -25,12 +27,6 @@ export const systemClock: Clock = { mono: () => performance.now(), wall: () => n
 
 export const SOURCE_ID = "simulator";
 
-const METRICS = [
-  { id: "sim.exciter.temperature", unit: "degC", value: 41.5 },
-  { id: "sim.supply.voltage", unit: "V", value: 12 },
-  { id: "sim.fan.speed", unit: "rpm", value: 2400 },
-];
-
 export type Settings = Record<string, string | number | boolean>;
 
 export class Simulator {
@@ -42,8 +38,15 @@ export class Simulator {
   private sampledWall: Date | null = null;
   private sequence = 0;
   private settings: Settings = {};
+  /** The configuration the simulated readings follow: the factory values until something is written. */
+  values: Settings = factoryValues();
+  /** Whether a pretend carrier is shown (SYNWAVE_SIM_CARRIER); nothing is emitted. */
+  private readonly carrier: boolean;
+  /** Off while a request to mute is in force, so that the figures agree with the answer. */
+  carrierAllowed: () => boolean = () => true;
 
-  constructor(clock: Clock, freshnessMs: number, samplePeriodMs: number) {
+  constructor(clock: Clock, freshnessMs: number, samplePeriodMs: number, carrier = false) {
+    this.carrier = carrier;
     this.clock = clock;
     this.freshnessMs = freshnessMs;
     this.samplePeriodMs = samplePeriodMs;
@@ -71,28 +74,26 @@ export class Simulator {
     return healthAt(this.ageMs(), this.freshnessMs, reported);
   }
 
-  telemetry(): Record<string, unknown>[] {
+  private plant(): PlantState {
     const age = this.ageMs();
-    return METRICS.map((metric, index) => {
-      const reported: Quality = index === 0 && this.faults.has("sensor_fault") ? "SENSOR_FAULT" : "VALID";
-      const quality = qualityAt(age, this.freshnessMs, reported);
-      const reading: Record<string, unknown> = {
-        schema_version: "0.1",
-        metric_id: metric.id,
-        source_id: SOURCE_ID,
-        // A faulty or missing reading carries no value; a stale one keeps the last value, marked as stale.
-        value: quality === "VALID" || quality === "STALE" ? metric.value : null,
-        unit: metric.unit,
-        quality,
-        sample_period_ms: this.samplePeriodMs,
-      };
-      if (age !== null && this.sampledWall !== null) {
-        reading.timestamp = this.sampledWall.toISOString();
-        reading.sequence = this.sequence;
-        reading.age_ms = age;
-      }
-      return reading;
-    });
+    const carrier = this.carrier && this.carrierAllowed();
+    return {
+      sequence: this.sequence, timestamp: this.sampledWall?.toISOString() ?? null, ageMs: age, freshnessMs: this.freshnessMs,
+      samplePeriodMs: this.samplePeriodMs, faults: this.faults, carrier, values: this.values, sourceId: SOURCE_ID,
+    };
+  }
+
+  /** The readings of every quantity of the catalog, one document each. All say they are simulated. */
+  telemetry(): Reading[] {
+    return readingsOf(this.plant());
+  }
+
+  fm(): Record<string, unknown>[] {
+    return fmOf(this.plant());
+  }
+
+  dab(): Record<string, unknown>[] {
+    return dabOf(this.plant());
   }
 
   /** A condition read from the subsystem now: null when the last reading is too old to trust. */

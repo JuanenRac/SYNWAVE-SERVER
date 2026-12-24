@@ -1,0 +1,780 @@
+{
+  "schema": "dab-telemetry.schema.json",
+  "valid": [
+    {
+      "schema_version": "1.0",
+      "origin": "SIMULATED",
+      "source_id": "simulator",
+      "timestamp": "2000-01-01T00:00:00+00:00",
+      "sequence": 1,
+      "quality": "VALID",
+      "channel": 1,
+      "block": "12C",
+      "frequency_hz": 227360000,
+      "on_air": false,
+      "ensemble": {
+        "eid": "4FFF",
+        "ecc": "E1",
+        "label": "Example",
+        "short_label": "Ex",
+        "mode": 1
+      },
+      "capacity": {
+        "total_cu": 864,
+        "used_cu": 96
+      },
+      "subchannels": [
+        {
+          "id": 0,
+          "start_cu": 0,
+          "size_cu": 96,
+          "bitrate_kbps": 128,
+          "protection": {
+            "profile": "EEP_A",
+            "level": 3
+          }
+        }
+      ],
+      "services": [
+        {
+          "sid": "4FF1",
+          "label": "Example 1",
+          "short_label": "Ex1",
+          "kind": "AUDIO",
+          "codec": "DAB_PLUS",
+          "subchannel_ids": [
+            0
+          ],
+          "programme_type": 10,
+          "language": 10,
+          "audio": {
+            "level_left_dbfs": -14.0,
+            "level_right_dbfs": -14.0,
+            "silence": false
+          },
+          "dls": "Now playing",
+          "slideshow": false
+        }
+      ],
+      "fic": {
+        "fibs": 1000,
+        "crc_errors": 0
+      },
+      "msc": {
+        "frames": 100,
+        "rs_corrected": 0,
+        "rs_uncorrected": 0,
+        "au_crc_errors": 0
+      },
+      "eti": {
+        "active": true,
+        "frames": 100,
+        "frame_bytes": 6144,
+        "fct": 100,
+        "fp": 4,
+        "crc_errors": 0,
+        "lost_frames": 0
+      },
+      "edi": {
+        "active": false,
+        "transport": null,
+        "destination": null,
+        "pft": null,
+        "fec": null,
+        "packets": null,
+        "lost_packets": null,
+        "bits_per_second": null
+      },
+      "tist": {
+        "present": false,
+        "ticks": null,
+        "offset_ms": null
+      },
+      "errors": {
+        "input_underruns": 0,
+        "input_losses": 0,
+        "late_frames": 0
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "origin": "SIMULATED",
+      "source_id": "simulator",
+      "timestamp": "2000-01-01T00:00:00+00:00",
+      "sequence": 2,
+      "quality": "UNAVAILABLE",
+      "channel": 1,
+      "block": "12C",
+      "frequency_hz": null,
+      "on_air": null,
+      "ensemble": {
+        "eid": "4FFF",
+        "ecc": "E1",
+        "label": "Example",
+        "short_label": "Ex",
+        "mode": 1
+      },
+      "capacity": {
+        "total_cu": 864,
+        "used_cu": 96
+      },
+      "subchannels": [
+        {
+          "id": 0,
+          "start_cu": 0,
+          "size_cu": 96,
+          "bitrate_kbps": 128,
+          "protection": {
+            "profile": "EEP_A",
+            "level": 3
+          }
+        }
+      ],
+      "services": [
+        {
+          "sid": "4FF1",
+          "label": "Example 1",
+          "short_label": "Ex1",
+          "kind": "AUDIO",
+          "codec": "DAB_PLUS",
+          "subchannel_ids": [
+            0
+          ],
+          "programme_type": 10,
+          "language": 10,
+          "audio": {
+            "level_left_dbfs": -14.0,
+            "level_right_dbfs": -14.0,
+            "silence": false
+          },
+          "dls": "Now playing",
+          "slideshow": false
+        }
+      ],
+      "fic": {
+        "fibs": 1000,
+        "crc_errors": 0
+      },
+      "msc": {
+        "frames": 100,
+        "rs_corrected": 0,
+        "rs_uncorrected": 0,
+        "au_crc_errors": 0
+      },
+      "eti": {
+        "active": true,
+        "frames": 100,
+        "frame_bytes": 6144,
+        "fct": 100,
+        "fp": 4,
+        "crc_errors": 0,
+        "lost_frames": 0
+      },
+      "edi": {
+        "active": false,
+        "transport": null,
+        "destination": null,
+        "pft": null,
+        "fec": null,
+        "packets": null,
+        "lost_packets": null,
+        "bits_per_second": null
+      },
+      "tist": {
+        "present": false,
+        "ticks": null,
+        "offset_ms": null
+      },
+      "errors": {
+        "input_underruns": 0,
+        "input_losses": 0,
+        "late_frames": 0
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "why": "no origin",
+      "document": {
+        "schema_version": "1.0",
+        "source_id": "simulator",
+        "timestamp": "2000-01-01T00:00:00+00:00",
+        "sequence": 1,
+        "quality": "VALID",
+        "channel": 1,
+        "block": "12C",
+        "frequency_hz": 227360000,
+        "on_air": false,
+        "ensemble": {
+          "eid": "4FFF",
+          "ecc": "E1",
+          "label": "Example",
+          "short_label": "Ex",
+          "mode": 1
+        },
+        "capacity": {
+          "total_cu": 864,
+          "used_cu": 96
+        },
+        "subchannels": [
+          {
+            "id": 0,
+            "start_cu": 0,
+            "size_cu": 96,
+            "bitrate_kbps": 128,
+            "protection": {
+              "profile": "EEP_A",
+              "level": 3
+            }
+          }
+        ],
+        "services": [
+          {
+            "sid": "4FF1",
+            "label": "Example 1",
+            "short_label": "Ex1",
+            "kind": "AUDIO",
+            "codec": "DAB_PLUS",
+            "subchannel_ids": [
+              0
+            ],
+            "programme_type": 10,
+            "language": 10,
+            "audio": {
+              "level_left_dbfs": -14.0,
+              "level_right_dbfs": -14.0,
+              "silence": false
+            },
+            "dls": "Now playing",
+            "slideshow": false
+          }
+        ],
+        "fic": {
+          "fibs": 1000,
+          "crc_errors": 0
+        },
+        "msc": {
+          "frames": 100,
+          "rs_corrected": 0,
+          "rs_uncorrected": 0,
+          "au_crc_errors": 0
+        },
+        "eti": {
+          "active": true,
+          "frames": 100,
+          "frame_bytes": 6144,
+          "fct": 100,
+          "fp": 4,
+          "crc_errors": 0,
+          "lost_frames": 0
+        },
+        "edi": {
+          "active": false,
+          "transport": null,
+          "destination": null,
+          "pft": null,
+          "fec": null,
+          "packets": null,
+          "lost_packets": null,
+          "bits_per_second": null
+        },
+        "tist": {
+          "present": false,
+          "ticks": null,
+          "offset_ms": null
+        },
+        "errors": {
+          "input_underruns": 0,
+          "input_losses": 0,
+          "late_frames": 0
+        }
+      }
+    },
+    {
+      "why": "more than the capacity of the main service channel",
+      "document": {
+        "schema_version": "1.0",
+        "origin": "SIMULATED",
+        "source_id": "simulator",
+        "timestamp": "2000-01-01T00:00:00+00:00",
+        "sequence": 1,
+        "quality": "VALID",
+        "channel": 1,
+        "block": "12C",
+        "frequency_hz": 227360000,
+        "on_air": false,
+        "ensemble": {
+          "eid": "4FFF",
+          "ecc": "E1",
+          "label": "Example",
+          "short_label": "Ex",
+          "mode": 1
+        },
+        "capacity": {
+          "total_cu": 864,
+          "used_cu": 865
+        },
+        "subchannels": [
+          {
+            "id": 0,
+            "start_cu": 0,
+            "size_cu": 96,
+            "bitrate_kbps": 128,
+            "protection": {
+              "profile": "EEP_A",
+              "level": 3
+            }
+          }
+        ],
+        "services": [
+          {
+            "sid": "4FF1",
+            "label": "Example 1",
+            "short_label": "Ex1",
+            "kind": "AUDIO",
+            "codec": "DAB_PLUS",
+            "subchannel_ids": [
+              0
+            ],
+            "programme_type": 10,
+            "language": 10,
+            "audio": {
+              "level_left_dbfs": -14.0,
+              "level_right_dbfs": -14.0,
+              "silence": false
+            },
+            "dls": "Now playing",
+            "slideshow": false
+          }
+        ],
+        "fic": {
+          "fibs": 1000,
+          "crc_errors": 0
+        },
+        "msc": {
+          "frames": 100,
+          "rs_corrected": 0,
+          "rs_uncorrected": 0,
+          "au_crc_errors": 0
+        },
+        "eti": {
+          "active": true,
+          "frames": 100,
+          "frame_bytes": 6144,
+          "fct": 100,
+          "fp": 4,
+          "crc_errors": 0,
+          "lost_frames": 0
+        },
+        "edi": {
+          "active": false,
+          "transport": null,
+          "destination": null,
+          "pft": null,
+          "fec": null,
+          "packets": null,
+          "lost_packets": null,
+          "bits_per_second": null
+        },
+        "tist": {
+          "present": false,
+          "ticks": null,
+          "offset_ms": null
+        },
+        "errors": {
+          "input_underruns": 0,
+          "input_losses": 0,
+          "late_frames": 0
+        }
+      }
+    },
+    {
+      "why": "a frame count outside the range",
+      "document": {
+        "schema_version": "1.0",
+        "origin": "SIMULATED",
+        "source_id": "simulator",
+        "timestamp": "2000-01-01T00:00:00+00:00",
+        "sequence": 1,
+        "quality": "VALID",
+        "channel": 1,
+        "block": "12C",
+        "frequency_hz": 227360000,
+        "on_air": false,
+        "ensemble": {
+          "eid": "4FFF",
+          "ecc": "E1",
+          "label": "Example",
+          "short_label": "Ex",
+          "mode": 1
+        },
+        "capacity": {
+          "total_cu": 864,
+          "used_cu": 96
+        },
+        "subchannels": [
+          {
+            "id": 0,
+            "start_cu": 0,
+            "size_cu": 96,
+            "bitrate_kbps": 128,
+            "protection": {
+              "profile": "EEP_A",
+              "level": 3
+            }
+          }
+        ],
+        "services": [
+          {
+            "sid": "4FF1",
+            "label": "Example 1",
+            "short_label": "Ex1",
+            "kind": "AUDIO",
+            "codec": "DAB_PLUS",
+            "subchannel_ids": [
+              0
+            ],
+            "programme_type": 10,
+            "language": 10,
+            "audio": {
+              "level_left_dbfs": -14.0,
+              "level_right_dbfs": -14.0,
+              "silence": false
+            },
+            "dls": "Now playing",
+            "slideshow": false
+          }
+        ],
+        "fic": {
+          "fibs": 1000,
+          "crc_errors": 0
+        },
+        "msc": {
+          "frames": 100,
+          "rs_corrected": 0,
+          "rs_uncorrected": 0,
+          "au_crc_errors": 0
+        },
+        "eti": {
+          "active": true,
+          "frames": 100,
+          "frame_bytes": 6144,
+          "fct": 250,
+          "fp": 4,
+          "crc_errors": 0,
+          "lost_frames": 0
+        },
+        "edi": {
+          "active": false,
+          "transport": null,
+          "destination": null,
+          "pft": null,
+          "fec": null,
+          "packets": null,
+          "lost_packets": null,
+          "bits_per_second": null
+        },
+        "tist": {
+          "present": false,
+          "ticks": null,
+          "offset_ms": null
+        },
+        "errors": {
+          "input_underruns": 0,
+          "input_losses": 0,
+          "late_frames": 0
+        }
+      }
+    },
+    {
+      "why": "the value that means no time stamp",
+      "document": {
+        "schema_version": "1.0",
+        "origin": "SIMULATED",
+        "source_id": "simulator",
+        "timestamp": "2000-01-01T00:00:00+00:00",
+        "sequence": 1,
+        "quality": "VALID",
+        "channel": 1,
+        "block": "12C",
+        "frequency_hz": 227360000,
+        "on_air": false,
+        "ensemble": {
+          "eid": "4FFF",
+          "ecc": "E1",
+          "label": "Example",
+          "short_label": "Ex",
+          "mode": 1
+        },
+        "capacity": {
+          "total_cu": 864,
+          "used_cu": 96
+        },
+        "subchannels": [
+          {
+            "id": 0,
+            "start_cu": 0,
+            "size_cu": 96,
+            "bitrate_kbps": 128,
+            "protection": {
+              "profile": "EEP_A",
+              "level": 3
+            }
+          }
+        ],
+        "services": [
+          {
+            "sid": "4FF1",
+            "label": "Example 1",
+            "short_label": "Ex1",
+            "kind": "AUDIO",
+            "codec": "DAB_PLUS",
+            "subchannel_ids": [
+              0
+            ],
+            "programme_type": 10,
+            "language": 10,
+            "audio": {
+              "level_left_dbfs": -14.0,
+              "level_right_dbfs": -14.0,
+              "silence": false
+            },
+            "dls": "Now playing",
+            "slideshow": false
+          }
+        ],
+        "fic": {
+          "fibs": 1000,
+          "crc_errors": 0
+        },
+        "msc": {
+          "frames": 100,
+          "rs_corrected": 0,
+          "rs_uncorrected": 0,
+          "au_crc_errors": 0
+        },
+        "eti": {
+          "active": true,
+          "frames": 100,
+          "frame_bytes": 6144,
+          "fct": 100,
+          "fp": 4,
+          "crc_errors": 0,
+          "lost_frames": 0
+        },
+        "edi": {
+          "active": false,
+          "transport": null,
+          "destination": null,
+          "pft": null,
+          "fec": null,
+          "packets": null,
+          "lost_packets": null,
+          "bits_per_second": null
+        },
+        "tist": {
+          "present": false,
+          "ticks": 16777215,
+          "offset_ms": null
+        },
+        "errors": {
+          "input_underruns": 0,
+          "input_losses": 0,
+          "late_frames": 0
+        }
+      }
+    },
+    {
+      "why": "an unknown codec",
+      "document": {
+        "schema_version": "1.0",
+        "origin": "SIMULATED",
+        "source_id": "simulator",
+        "timestamp": "2000-01-01T00:00:00+00:00",
+        "sequence": 1,
+        "quality": "VALID",
+        "channel": 1,
+        "block": "12C",
+        "frequency_hz": 227360000,
+        "on_air": false,
+        "ensemble": {
+          "eid": "4FFF",
+          "ecc": "E1",
+          "label": "Example",
+          "short_label": "Ex",
+          "mode": 1
+        },
+        "capacity": {
+          "total_cu": 864,
+          "used_cu": 96
+        },
+        "subchannels": [
+          {
+            "id": 0,
+            "start_cu": 0,
+            "size_cu": 96,
+            "bitrate_kbps": 128,
+            "protection": {
+              "profile": "EEP_A",
+              "level": 3
+            }
+          }
+        ],
+        "services": [
+          {
+            "sid": "4FF1",
+            "label": "Example 1",
+            "short_label": "Ex1",
+            "kind": "AUDIO",
+            "codec": "MP3",
+            "subchannel_ids": [
+              0
+            ],
+            "programme_type": 10,
+            "language": 10,
+            "audio": {
+              "level_left_dbfs": -14.0,
+              "level_right_dbfs": -14.0,
+              "silence": false
+            },
+            "dls": "Now playing",
+            "slideshow": false
+          }
+        ],
+        "fic": {
+          "fibs": 1000,
+          "crc_errors": 0
+        },
+        "msc": {
+          "frames": 100,
+          "rs_corrected": 0,
+          "rs_uncorrected": 0,
+          "au_crc_errors": 0
+        },
+        "eti": {
+          "active": true,
+          "frames": 100,
+          "frame_bytes": 6144,
+          "fct": 100,
+          "fp": 4,
+          "crc_errors": 0,
+          "lost_frames": 0
+        },
+        "edi": {
+          "active": false,
+          "transport": null,
+          "destination": null,
+          "pft": null,
+          "fec": null,
+          "packets": null,
+          "lost_packets": null,
+          "bits_per_second": null
+        },
+        "tist": {
+          "present": false,
+          "ticks": null,
+          "offset_ms": null
+        },
+        "errors": {
+          "input_underruns": 0,
+          "input_losses": 0,
+          "late_frames": 0
+        }
+      }
+    },
+    {
+      "why": "a sub-channel without a protection",
+      "document": {
+        "schema_version": "1.0",
+        "origin": "SIMULATED",
+        "source_id": "simulator",
+        "timestamp": "2000-01-01T00:00:00+00:00",
+        "sequence": 1,
+        "quality": "VALID",
+        "channel": 1,
+        "block": "12C",
+        "frequency_hz": 227360000,
+        "on_air": false,
+        "ensemble": {
+          "eid": "4FFF",
+          "ecc": "E1",
+          "label": "Example",
+          "short_label": "Ex",
+          "mode": 1
+        },
+        "capacity": {
+          "total_cu": 864,
+          "used_cu": 96
+        },
+        "subchannels": [
+          {
+            "id": 0,
+            "start_cu": 0,
+            "size_cu": 96,
+            "bitrate_kbps": 128
+          }
+        ],
+        "services": [
+          {
+            "sid": "4FF1",
+            "label": "Example 1",
+            "short_label": "Ex1",
+            "kind": "AUDIO",
+            "codec": "DAB_PLUS",
+            "subchannel_ids": [
+              0
+            ],
+            "programme_type": 10,
+            "language": 10,
+            "audio": {
+              "level_left_dbfs": -14.0,
+              "level_right_dbfs": -14.0,
+              "silence": false
+            },
+            "dls": "Now playing",
+            "slideshow": false
+          }
+        ],
+        "fic": {
+          "fibs": 1000,
+          "crc_errors": 0
+        },
+        "msc": {
+          "frames": 100,
+          "rs_corrected": 0,
+          "rs_uncorrected": 0,
+          "au_crc_errors": 0
+        },
+        "eti": {
+          "active": true,
+          "frames": 100,
+          "frame_bytes": 6144,
+          "fct": 100,
+          "fp": 4,
+          "crc_errors": 0,
+          "lost_frames": 0
+        },
+        "edi": {
+          "active": false,
+          "transport": null,
+          "destination": null,
+          "pft": null,
+          "fec": null,
+          "packets": null,
+          "lost_packets": null,
+          "bits_per_second": null
+        },
+        "tist": {
+          "present": false,
+          "ticks": null,
+          "offset_ms": null
+        },
+        "errors": {
+          "input_underruns": 0,
+          "input_losses": 0,
+          "late_frames": 0
+        }
+      }
+    }
+  ]
+}

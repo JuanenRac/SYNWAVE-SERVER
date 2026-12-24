@@ -1,0 +1,154 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Numbered catalog of the faults of the equipment",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "faults_version",
+  "status",
+  "note",
+  "languages",
+  "effects",
+  "groups",
+  "faults"
+ ],
+ "properties": {
+  "faults_version": {
+   "type": "string",
+   "minLength": 1
+  },
+  "status": {
+   "type": "string",
+   "minLength": 1
+  },
+  "note": {
+   "type": "string",
+   "minLength": 1
+  },
+  "languages": {
+   "type": "array",
+   "items": {
+    "type": "string",
+    "minLength": 1
+   }
+  },
+  "effects": {
+   "type": "object"
+  },
+  "groups": {
+   "type": "object"
+  },
+  "faults": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "number",
+     "code",
+     "group",
+     "severity",
+     "effect",
+     "latched",
+     "quantity",
+     "names"
+    ],
+    "properties": {
+     "number": {
+      "type": "integer",
+      "minimum": 100,
+      "maximum": 999
+     },
+     "code": {
+      "type": "string",
+      "minLength": 1
+     },
+     "group": {
+      "type": "string",
+      "minLength": 1
+     },
+     "severity": {
+      "enum": [
+       "INFO",
+       "WARNING",
+       "ERROR",
+       "CRITICAL"
+      ]
+     },
+     "effect": {
+      "enum": [
+       "trip",
+       "disarm",
+       "refuse_arm",
+       "reduce_power",
+       "alarm_only"
+      ]
+     },
+     "latched": {
+      "type": "boolean"
+     },
+     "quantity": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "names": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "en",
+       "es",
+       "de",
+       "fr",
+       "it",
+       "ja",
+       "zh",
+       "pt"
+      ],
+      "properties": {
+       "en": {
+        "type": "string",
+        "minLength": 1
+       },
+       "es": {
+        "type": "string",
+        "minLength": 1
+       },
+       "de": {
+        "type": "string",
+        "minLength": 1
+       },
+       "fr": {
+        "type": "string",
+        "minLength": 1
+       },
+       "it": {
+        "type": "string",
+        "minLength": 1
+       },
+       "ja": {
+        "type": "string",
+        "minLength": 1
+       },
+       "zh": {
+        "type": "string",
+        "minLength": 1
+       },
+       "pt": {
+        "type": "string",
+        "minLength": 1
+       }
+      }
+     },
+     "by_state": {
+      "type": "object"
+     },
+     "simulated": {
+      "type": "boolean"
+     }
+    }
+   }
+  }
+ }
+}

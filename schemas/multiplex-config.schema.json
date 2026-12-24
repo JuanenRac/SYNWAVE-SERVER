@@ -1,0 +1,179 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DAB multiplex configuration",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "ensemble",
+    "subchannels",
+    "services"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "ensemble": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "label",
+        "short_label"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 4
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "short_label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "ecc": {
+          "type": "string",
+          "minLength": 2
+        },
+        "lto_half_hours": {
+          "type": "integer",
+          "minimum": -24,
+          "maximum": 24
+        },
+        "international_table": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "date_time": {
+          "type": "boolean"
+        },
+        "alarm": {
+          "type": "boolean"
+        }
+      }
+    },
+    "subchannels": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "bitrate_kbps",
+          "level"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 63
+          },
+          "bitrate_kbps": {
+            "type": "integer",
+            "minimum": 8,
+            "maximum": 1728
+          },
+          "level": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4
+          }
+        }
+      }
+    },
+    "services": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "sid",
+          "label",
+          "short_label",
+          "components"
+        ],
+        "properties": {
+          "sid": {
+            "type": "string",
+            "minLength": 4
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "short_label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "language": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 255
+          },
+          "programme_type": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 31
+          },
+          "clusters": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 254
+            }
+          },
+          "announcements": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "alarm",
+                "traffic",
+                "transport",
+                "warning",
+                "news",
+                "weather",
+                "event",
+                "special",
+                "programme",
+                "sport",
+                "finance"
+              ]
+            }
+          },
+          "slideshow": {
+            "type": "boolean"
+          },
+          "components": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "subchannel",
+                "type"
+              ],
+              "properties": {
+                "subchannel": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 63
+                },
+                "type": {
+                  "enum": [
+                    "dab+",
+                    "dab"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

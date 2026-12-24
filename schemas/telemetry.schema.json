@@ -22,6 +22,18 @@
       "type": "string",
       "minLength": 1
     },
+    "origin": {
+      "description": "Where the number comes from. A reading that does not say HARDWARE is never shown as a real one.",
+      "enum": [
+        "HARDWARE",
+        "SIMULATED"
+      ]
+    },
+    "instance": {
+      "description": "Which one of several: module, supply, fan, rail or channel.",
+      "type": "string",
+      "minLength": 1
+    },
     "value": {
       "type": [
         "number",

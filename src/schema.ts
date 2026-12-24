@@ -6,25 +6,48 @@
 // A small JSON Schema checker for the contracts in schemas/, without
 // dependencies. It knows only the keywords those schemas use and refuses any
 // other, so a rule is never skipped in silence.
-import { readFileSync } from "node:fs";
+import alarmSchema from "../schemas/alarm.schema.json" with { type: "json" };
+import commandSchema from "../schemas/command.schema.json" with { type: "json" };
+import commandResultSchema from "../schemas/command-result.schema.json" with { type: "json" };
+import configTransactionSchema from "../schemas/config-transaction.schema.json" with { type: "json" };
+import dabTelemetrySchema from "../schemas/dab-telemetry.schema.json" with { type: "json" };
+import envelopeSchema from "../schemas/envelope.schema.json" with { type: "json" };
+import eventSchema from "../schemas/event.schema.json" with { type: "json" };
+import faultCatalogSchema from "../schemas/fault-catalog.schema.json" with { type: "json" };
+import stateMachineSchema from "../schemas/state-machine.schema.json" with { type: "json" };
+import fmTelemetrySchema from "../schemas/fm-telemetry.schema.json" with { type: "json" };
+import multiplexConfigSchema from "../schemas/multiplex-config.schema.json" with { type: "json" };
+import quantityCatalogSchema from "../schemas/quantity-catalog.schema.json" with { type: "json" };
+import settingsCatalogSchema from "../schemas/settings-catalog.schema.json" with { type: "json" };
+import telemetrySchema from "../schemas/telemetry.schema.json" with { type: "json" };
 
-export type SchemaName = "alarm" | "command" | "command-result" | "config-transaction" | "envelope" | "event" | "telemetry";
+export type SchemaName = "state-machine" | "fault-catalog" | "alarm" | "command" | "command-result" | "config-transaction" | "dab-telemetry" | "envelope" | "event" | "fm-telemetry" | "multiplex-config" | "quantity-catalog" | "settings-catalog" | "telemetry";
 
 type Schema = Record<string, unknown>;
 
 const KEYWORDS = new Set(["$schema", "title", "description", "type", "required", "properties", "additionalProperties", "enum", "const",
-  "minLength", "minimum", "format", "if", "then"]);
+  "minLength", "minimum", "maximum", "items", "format", "if", "then"]);
 const DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/;
-const cache = new Map<SchemaName, Schema>();
+const SCHEMAS: Record<SchemaName, Schema> = {
+  "alarm": alarmSchema,
+  "command": commandSchema,
+  "command-result": commandResultSchema,
+  "config-transaction": configTransactionSchema,
+  "dab-telemetry": dabTelemetrySchema,
+  "envelope": envelopeSchema,
+  "event": eventSchema,
+  "fault-catalog": faultCatalogSchema,
+  "state-machine": stateMachineSchema,
+  "fm-telemetry": fmTelemetrySchema,
+  "multiplex-config": multiplexConfigSchema,
+  "quantity-catalog": quantityCatalogSchema,
+  "settings-catalog": settingsCatalogSchema,
+  "telemetry": telemetrySchema,
+};
 
-/** The same relative path works from src/ and from the bundle in dist/. */
+/** Part of the program, so that a built package needs no schemas folder next to it. */
 export function loadSchema(name: SchemaName): Schema {
-  let schema = cache.get(name);
-  if (schema === undefined) {
-    schema = JSON.parse(readFileSync(new URL(`../schemas/${name}.schema.json`, import.meta.url), "utf8")) as Schema;
-    cache.set(name, schema);
-  }
-  return schema;
+  return SCHEMAS[name];
 }
 
 export function isObject(value: unknown): value is Record<string, unknown> {
@@ -59,6 +82,10 @@ export function schemaErrors(value: unknown, schema: Schema, where = "$"): strin
     }
   }
   if (typeof schema.minimum === "number" && typeof value === "number" && value < schema.minimum) found.push(`${where}: below ${schema.minimum}`);
+  if (typeof schema.maximum === "number" && typeof value === "number" && value > schema.maximum) found.push(`${where}: above ${schema.maximum}`);
+  if (schema.items !== undefined && Array.isArray(value)) {
+    value.forEach((item, index) => found.push(...schemaErrors(item, schema.items as Schema, `${where}[${index}]`)));
+  }
   if (isObject(value)) {
     const properties = (schema.properties ?? {}) as Record<string, Schema>;
     for (const key of (schema.required ?? []) as string[]) {
