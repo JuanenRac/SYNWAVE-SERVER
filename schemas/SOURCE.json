@@ -3,6 +3,8 @@
   "sha256": {
     "alarm.schema.json": "d4608f39a99f4355838d76f821d3a2d2a6a9a5e39b752ffc845873dbc210ff14",
     "catalog/alarm-cases.json": "538ec37ed648c1f434b96982a82c062dda732af72ff369be4960fd210bc21977",
+    "catalog/can-cases.json": "31b747309d23a22a85f1ce8facbbe9d3411b9e1e7d100b0dc688774bb8fe5d7e",
+    "catalog/can.json": "4dbf744af46af67fc61e563eaa7113af8bc79bc7345844b8772745ca104edcb1",
     "catalog/faults.json": "4748ab9d52cfa376ccabae22d04cd3851f2ada00f9f46f5ed4eb478854b94c9b",
     "catalog/multiplex-cases.json": "cfa38529faab2d0404243551f60f0bebeeffb051e6c15b17cc83fcb5a8745497",
     "catalog/quantities.json": "48156474837a756405b262706fbf72e93b00c12be2767ed7bf6e1e240ff401cd",
@@ -23,7 +25,7 @@
     "conformance/event.json": "c456dee7bafffa852e47c6bd556db3da4268fa05dbff84dbc37ba2a1253573e2",
     "conformance/fault-catalog.json": "7c146b8a7c91efa9f523fec4c1345ad9603b71560601877b3ca1d504bf9be566",
     "conformance/fm-telemetry.json": "0f23e969230ad7da97c528a92d683280f9b3fef58146097358205e4bf3d4d18d",
-    "conformance/model.json": "39ba44546481a513cd23746600fa777d9388ed906fcc65c81ff04af2f0b6156a",
+    "conformance/model.json": "a1ea4118b041b4234c4a0b75a3a8835c285b58c72cee0b727cd720242bb0db8c",
     "conformance/multiplex-config.json": "bb6d0f975bd4e53aa363925532a7ee80d40b4e80751eff1a76e8c8106c94efc7",
     "conformance/quantity-catalog.json": "acf62bff441b7f7949457d73a2f83010da3f38ddafac134fb71b01ea1129bb40",
     "conformance/settings-catalog.json": "465f2999b823be394992bc0de090de32b2047ccb2405305dcecf8adac8502b26",
@@ -42,10 +44,10 @@
     "telemetry.schema.json": "6d20165bd07bc9a7bf50297f56f8bf1daa311b407069757a8b7cab67861f8c04"
   },
   "openapi": {
-    "synwave-server.yaml": "9c828451653af78729620c97ec52e5f9472357a3c31380b13d6f0fa9efec8370",
+    "synwave-server.yaml": "38e2fd50d25b87a60e82f20feed3414b3bf3fb18dfd89b58f931f864fdb26bbf",
     "synwave-server-async.yaml": "e75093ea8f0c47471f7393b2ed9d49e7689cef441c87ebef8be7afb5434b7044"
   },
   "generated": {
-    "shared.ts": "d4a825edb414e0d4406e3506e49ab8707e84ca492e96a677194bfd320a729cb5"
+    "shared.ts": "045c3cc5e30d2b0580bb869a91bb7bea866d14346ed38dc2d8be22a31eadd789"
   }
 }

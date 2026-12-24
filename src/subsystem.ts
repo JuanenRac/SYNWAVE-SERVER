@@ -5,10 +5,12 @@
 // =============================================================================
 // Who the server asks about the RF and tells to mute: the simulator, or the
 // supervisor of SYNWAVE-CONTROL through its local socket. The other figures of the
-// unit still come from the simulator. The only order that leaves here takes the RF
-// off; without a fresh answer every reading is unknown, never "muted".
+// unit still come from the simulator. The mute takes the RF off and is the only
+// order repeated. "arm" and "activate" go to the supervisor of SYNWAVE-CONTROL
+// only when the server has them switched on: each is sent once, for one request of
+// a person, and never again. Without a fresh answer every reading is unknown.
 import { createConnection } from "node:net";
-import { CANONICAL_STATES, muteConfirmation, type CanonicalState } from "./contract.ts";
+import { CANONICAL_STATES, muteConfirmation, TX_CONDITIONS, type CanonicalState, type TxCondition } from "./contract.ts";
 import type { Clock } from "./simulator.ts";
 
 export interface MuteReadings {
@@ -33,6 +35,29 @@ export interface SupervisorState extends MuteReadings {
   state: CanonicalState;
   rf_requested: boolean;
   fault: string;
+  /** The conditions it reads as not met; null when it does not say. */
+  blockers: TxCondition[] | null;
+  /** true only when it says that it is a simulation. */
+  simulated: boolean;
+}
+
+/** What the supervisor answered to an order towards the air; null: no whole answer in time. */
+export type OrderAnswer = { armId: number; expiresInMs: number } | { done: true } | { refused: string } | null;
+
+export function parseOrder(line: string | null): OrderAnswer {
+  if (line === null) return null;
+  let value: Record<string, unknown>;
+  try {
+    value = JSON.parse(line) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+  if (typeof value !== "object" || value === null || value.v !== 1) return null;
+  if (value.status === "rejected") return { refused: typeof value.reason === "string" ? value.reason.slice(0, 256) : "" };
+  if (value.status !== "completed") return null;
+  const { arm_id: armId, expires_in_ms: expiresInMs } = value;
+  if (typeof armId === "number" && typeof expiresInMs === "number" && armId > 0 && expiresInMs > 0) return { armId, expiresInMs };
+  return { done: true };
 }
 
 const REPLY_MAX = 4096;
@@ -52,6 +77,8 @@ export function parseState(line: string): SupervisorState | null {
   return {
     state, rf_requested: value.rf_requested, fault: value.fault,
     command_mute: reading(value.command_mute), rf_permit: reading(value.rf_permit), rf_silent: reading(value.rf_silent),
+    blockers: typeof value.blockers === "string" ? TX_CONDITIONS.filter((item) => (value.blockers as string).split(" ").includes(item)) : null,
+    simulated: value.simulated === true,
   };
 }
 
@@ -92,6 +119,7 @@ export class SupervisorLink implements Subsystem {
   private last: SupervisorState | null = null;
   private asking: Promise<void> | null = null;
   private muting: Promise<void> | null = null;
+  private readonly ordering = new Set<Promise<void>>();
 
   constructor(path: string, clock: Clock, freshnessMs: number) {
     this.path = path;
@@ -124,6 +152,30 @@ export class SupervisorLink implements Subsystem {
   /** The cause latched in the supervisor, "" without one, null without a fresh reading. */
   fault(): string | null {
     return this.current()?.fault ?? null;
+  }
+
+  /** The conditions the supervisor reads as not met; null without a fresh reading that names them. */
+  blockers(): TxCondition[] | null {
+    return this.current()?.blockers ?? null;
+  }
+
+  /** True only with a fresh reading of a supervisor that says it is simulated. */
+  simulated(): boolean {
+    return this.current()?.simulated === true;
+  }
+
+  /**
+   * Sends one order towards the air, once. `answered` gets what came back, and then the state is asked again so that a
+   * reading can confirm it.
+   */
+  orderAir(request: { action: "arm" } | { action: "activate"; arm_id: number }, answered: (answer: OrderAnswer) => void): void {
+    const order = (async () => {
+      answered(parseOrder(await exchange(this.path, { v: 1, ...request }, Math.min(this.freshnessMs, 2000))));
+      await this.asking;
+      await this.poll();
+    })();
+    this.ordering.add(order);
+    void order.finally(() => this.ordering.delete(order));
   }
 
   muteReadings(): MuteReadings {
@@ -171,6 +223,8 @@ export class SupervisorLink implements Subsystem {
 
   /** Resolves when nothing is on its way. */
   async settled(): Promise<void> {
-    while (this.muting !== null || this.asking !== null) await (this.muting ?? this.asking);
+    while (this.muting !== null || this.asking !== null || this.ordering.size > 0) {
+      await Promise.all([this.muting, this.asking, ...this.ordering]);
+    }
   }
 }

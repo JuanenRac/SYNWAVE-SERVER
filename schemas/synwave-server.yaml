@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: SYNWAVE server API
   version: "0.0.4"
-  description: "Draft contract of SYNWAVE-SERVER. Everything runs on a simulated subsystem and nothing has been verified on SYNWAVE hardware. No route, command or message leads to transmission or arms anything: the server always reports transmit as inhibited, and the independent hardware interlock has the last word. The only routes that touch the RF side are a request to mute (rf/inhibit) and the configuration transaction, which changes parameters and never arms. The routes of /api/v1 live in this file; the WebSocket channel /ws and the MQTT topics are not part of OpenAPI: they are described in AsyncAPI in synwave-server-async.yaml, next to this file."
+  description: "Draft contract of SYNWAVE-SERVER. Everything runs on a simulated subsystem and nothing has been verified on SYNWAVE hardware. Nothing is ever transmitted: the server always reports transmit as inhibited, and the independent hardware interlock has the last word. Arming and activating exist only towards the simulated supervisor of SYNWAVE-CONTROL, are refused unless the server is started with them switched on (off by default), and nothing arms or activates by itself. The routes that touch the RF side are arm-request, activate-request, stop, a request to mute (rf/inhibit) and the configuration transaction, which changes parameters and never arms. The routes of /api/v1 live in this file; the WebSocket channel /ws and the MQTT topics are not part of OpenAPI: they are described in AsyncAPI in synwave-server-async.yaml, next to this file."
   license:
     name: GPL-3.0-or-later
     identifier: GPL-3.0-or-later
@@ -19,7 +19,7 @@ tags:
   - name: configuration
     description: "Configuration transactions. A completed transaction changes parameters only."
   - name: commands
-    description: "Commands on alarms, faults and the RF mute."
+    description: "Commands on alarms, faults, the RF mute and the simulated transmitter."
   - name: programme
     description: "Timetable of labels, texts, audio source and announcements. It never touches the transmitter."
   - name: rds
@@ -142,7 +142,7 @@ paths:
       operationId: getTransmitter
       tags: [read]
       summary: "State of the transmitter and what blocks it"
-      description: "transmit is always inhibited. rf_condition is derived from the state and the physical mute feedback; a missing or contradicting reading is UNKNOWN. Every readiness condition the software cannot confirm is listed in blockers."
+      description: "transmit is always inhibited: nothing real is ever on air. A simulated unit on air reads canonical_state TX_ACTIVE with rf_condition ACTIVE. rf_condition is derived from the state and the physical mute feedback; a missing or contradicting reading is UNKNOWN. Every readiness condition the software cannot confirm is listed in blockers."
       x-synwave-permission: read
       responses:
         "200":
@@ -641,7 +641,7 @@ paths:
       operationId: getPreflight
       tags: [read]
       summary: "The check before putting the unit to work"
-      description: "What holds, what blocks and what nobody can tell yet, one line for each condition of the transmitter and of the server. It only reads; can_arm is always false."
+      description: "What holds, what blocks and what nobody can tell yet, one line for each condition of the transmitter and of the server. It only reads; can_arm is true only with arming switched on, the simulated supervisor disarmed and ready and nothing blocking."
       x-synwave-permission: read
       responses:
         "200":
@@ -1380,6 +1380,116 @@ paths:
       x-synwave-permission: inhibit
       x-synwave-action: rf.inhibit
       x-synwave-target: rf
+      requestBody:
+        $ref: "#/components/requestBodies/Command"
+      responses:
+        "202":
+          description: "Requested, not yet confirmed; the resource is the transmitter."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransmitterAnswer"
+        "400":
+          $ref: "#/components/responses/InvalidSchema"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+  /api/v1/transmitter/arm-request:
+    post:
+      operationId: requestArm
+      tags: [commands]
+      summary: "Ask to arm the simulated transmitter"
+      description: "The first of two orders. Refused with UNSUPPORTED_CAPABILITY unless arming is switched on at the server, which needs the simulated supervisor of SYNWAVE-CONTROL. parameters carry config_generation and boot_id, which have to be the current ones (STALE_REVISION), and destination. Also refused with LOCAL_ONLY, FAULT_LATCHED, BUSY without a fresh reading and INVALID_STATE unless the unit is disarmed and ready with no mute pending. It answers 202 with tx_request.status REQUESTED: only a later reading that shows ARMED_MUTED turns it CONFIRMED and gives arm, with the number, the summary to read and its digest. REFUSED says the supervisor did not take it; UNCONFIRMED that there is no answer in time, and then a mute is asked. The order is sent once and never again."
+      x-synwave-permission: arm
+      x-synwave-action: transmitter.arm
+      x-synwave-target: transmitter
+      x-synwave-parameters:
+        $ref: "#/components/schemas/ArmParameters"
+      requestBody:
+        $ref: "#/components/requestBodies/Command"
+      responses:
+        "202":
+          description: "Requested, not yet confirmed; the resource is the transmitter."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransmitterAnswer"
+        "400":
+          $ref: "#/components/responses/InvalidSchema"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "422":
+          $ref: "#/components/responses/IncompatibleHardware"
+        "423":
+          $ref: "#/components/responses/InterlockOpen"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+        "503":
+          $ref: "#/components/responses/Busy"
+  /api/v1/transmitter/activate-request:
+    post:
+      operationId: requestActivate
+      tags: [commands]
+      summary: "Ask to go on air, simulated, with an arming"
+      description: "The second order, the confirmation of the first. parameters carry arm_id and summary_digest of the arming in force. EXPIRED after it ran out; STALE_REVISION when what the summary said has changed, and the unit is disarmed; INVALID_STATE without that arming. tx_request turns CONFIRMED only when a later reading shows TX_ACTIVE with the RF permitted and not silent; without it, UNCONFIRMED and a mute is asked. A repeat of the same command_id gets the first answer and sends nothing."
+      x-synwave-permission: transmit
+      x-synwave-action: transmitter.activate
+      x-synwave-target: transmitter
+      x-synwave-parameters:
+        $ref: "#/components/schemas/ActivateParameters"
+      requestBody:
+        $ref: "#/components/requestBodies/Command"
+      responses:
+        "202":
+          description: "Requested, not yet confirmed; the resource is the transmitter."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransmitterAnswer"
+        "400":
+          $ref: "#/components/responses/InvalidSchema"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "422":
+          $ref: "#/components/responses/IncompatibleHardware"
+        "423":
+          $ref: "#/components/responses/InterlockOpen"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+        "503":
+          $ref: "#/components/responses/Busy"
+  /api/v1/transmitter/stop:
+    post:
+      operationId: stopTransmitter
+      tags: [commands]
+      summary: "Ask to stop and disarm"
+      description: "Always available, whatever the state: it takes the RF off and cancels any arming, as rf/inhibit does, and is not held back by the age of the command, by a full server or by an address with many failed authentications. It answers 202 with mute_request.status REQUESTED; only readings turn it CONFIRMED."
+      x-synwave-permission: inhibit
+      x-synwave-action: transmitter.stop
+      x-synwave-target: transmitter
       requestBody:
         $ref: "#/components/requestBodies/Command"
       responses:
@@ -2209,7 +2319,6 @@ components:
           description: "Nothing blocks and nothing is left unevaluated."
         can_arm:
           type: boolean
-          const: false
         simulated:
           type: boolean
     MonthlyReport:
@@ -2491,7 +2600,7 @@ components:
     Action:
       type: string
       description: "What a role may be allowed. Each list is explicit and no role inherits from another."
-      enum: [read, acknowledge, configure, inhibit, clear_fault, audit, simulate, programme, administer]
+      enum: [read, acknowledge, configure, inhibit, clear_fault, audit, simulate, programme, administer, arm, transmit]
     Health:
       type: string
       enum: [UNKNOWN, STARTING, ONLINE, DEGRADED, WARNING, ERROR, CRITICAL, MAINTENANCE, OFFLINE]
@@ -3022,7 +3131,7 @@ components:
           type: boolean
         arm:
           type: boolean
-          description: "Whether arming and transmitting can be asked for. false: there is no such route."
+          description: "Whether arming and activating can be asked for, towards the simulated supervisor only. false, the default: those two orders are refused."
         modes:
           type: array
           items:
@@ -3091,6 +3200,10 @@ components:
           $ref: "#/components/schemas/MuteRequest"
         mute_feedback:
           $ref: "#/components/schemas/MuteFeedback"
+        tx_request:
+          $ref: "#/components/schemas/TxRequest"
+        arm:
+          $ref: "#/components/schemas/ArmView"
         reference:
           $ref: "#/components/schemas/ReferenceView"
         local_only:
@@ -3158,6 +3271,87 @@ components:
         deadline:
           type: string
           format: date-time
+    TxRequest:
+      type: object
+      description: "The last order towards the air; absent when none has been made or a mute or a stop came after it. UNCONFIRMED is never a yes or a no."
+      required: [kind, status, requested_at, deadline]
+      properties:
+        kind:
+          type: string
+          enum: [arm, activate]
+        status:
+          type: string
+          enum: [REQUESTED, CONFIRMED, UNCONFIRMED, REFUSED]
+        requested_at:
+          type: string
+          format: date-time
+        deadline:
+          type: string
+          format: date-time
+        detail:
+          type: string
+          description: "Why the supervisor refused it, in its words."
+    ArmSummary:
+      type: object
+      description: "What the person reads before activating. Simulated."
+      required: [mode, destination, config_generation, boot_id, warnings, simulated]
+      properties:
+        mode:
+          type: string
+          const: SIMULATION
+        destination:
+          type: string
+          enum: [ANTENNA, LOAD]
+        config_generation:
+          type: integer
+          minimum: 0
+        boot_id:
+          type: string
+        warnings:
+          type: array
+          description: "Codes of the alarms in force."
+          items:
+            type: string
+        simulated:
+          type: boolean
+          const: true
+    ArmView:
+      type: object
+      description: "The arming in force; absent once it is used, cancelled or expired."
+      required: [arm_id, expires_at, summary_digest, summary]
+      properties:
+        arm_id:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
+        summary_digest:
+          type: string
+          pattern: "^sha256:[0-9a-f]{64}$"
+        summary:
+          $ref: "#/components/schemas/ArmSummary"
+    ArmParameters:
+      type: object
+      description: "The parameters of transmitter.arm."
+      required: [config_generation, boot_id, destination]
+      properties:
+        config_generation:
+          type: integer
+          minimum: 0
+        boot_id:
+          type: string
+        destination:
+          type: string
+          enum: [ANTENNA, LOAD]
+    ActivateParameters:
+      type: object
+      description: "The parameters of transmitter.activate."
+      required: [arm_id, summary_digest]
+      properties:
+        arm_id:
+          type: string
+        summary_digest:
+          type: string
     TelemetryList:
       type: object
       required: [readings]
@@ -3459,7 +3653,7 @@ components:
                     resource:
                       $ref: "../schemas/alarm.schema.json"
     TransmitterAnswer:
-      description: "The answer to a request to mute."
+      description: "The answer to a command on the transmitter."
       allOf:
         - $ref: "#/components/schemas/Envelope"
         - type: object

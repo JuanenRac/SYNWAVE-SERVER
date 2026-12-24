@@ -72,7 +72,7 @@ test("the caller learns its user, role and permissions, and nothing about its to
   const bench = build();
   const expected: Record<string, string[]> = {
     viewer: ["read"],
-    operator: ["read", "acknowledge", "inhibit", "programme"],
+    operator: ["read", "acknowledge", "inhibit", "programme", "arm", "transmit"],
     engineer: ["read", "acknowledge", "configure", "inhibit", "simulate", "programme"],
     service: ["read", "acknowledge", "inhibit", "clear_fault", "simulate"],
     administrator: ["read", "acknowledge", "inhibit", "clear_fault", "audit", "administer"],
@@ -94,7 +94,7 @@ test("the permissions told to a caller are those of the security file", () => {
   const me = (role: "viewer" | "operator") =>
     data(api.handle({ method: "GET", url: "/api/v1/me", authorization: `Bearer ${TOKENS[role]}`, address: "local" })).permissions;
   assert.deepEqual(me("viewer"), ["read", "inhibit"]);
-  assert.deepEqual(me("operator"), ["read", "programme"]);
+  assert.deepEqual(me("operator"), ["read", "programme", "arm", "transmit"]);
 });
 
 test("a command names the user that sends it and the route it goes to", () => {

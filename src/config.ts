@@ -40,6 +40,8 @@ export interface Config {
   backend: "simulator" | "supervisor";
   /** The local socket of the supervisor; used with the supervisor backend only. */
   supervisorSocket: string;
+  /** Accepts the orders to arm and to activate, towards the simulated supervisor only. Off unless asked for. */
+  armEnabled: boolean;
   /** Lets an authorised user inject faults into the simulator. */
   simulatorControl: boolean;
   /** The simulated readings show a carrier (power, deviation on air). Nothing is emitted; off unless asked for. */
@@ -204,6 +206,12 @@ function backendFrom(env: Env): Pick<Config, "backend" | "supervisorSocket"> {
   return { backend, supervisorSocket };
 }
 
+function armFrom(env: Env): boolean {
+  const on = flag(env, "SYNWAVE_ARM_ENABLED");
+  if (on && env.SYNWAVE_BACKEND !== "supervisor") throw new Error("SYNWAVE_ARM_ENABLED=1 needs SYNWAVE_BACKEND=supervisor");
+  return on;
+}
+
 const LOOPBACK = new Set(["127.0.0.1", "::1", "localhost"]);
 
 /** The settings come from the environment; the defaults listen on this computer only and connect to no broker. */
@@ -230,6 +238,7 @@ export function loadConfig(env: Env = process.env): Config {
     backup: backupFrom(env),
     metricsTokenSha256: metricsDigest(env.SYNWAVE_METRICS_TOKEN_SHA256 ?? ""),
     ...backendFrom(env),
+    armEnabled: armFrom(env),
     simulatorControl: flag(env, "SYNWAVE_SIMULATOR_CONTROL"),
     simulatorCarrier: flag(env, "SYNWAVE_SIM_CARRIER"),
     samplePeriodMs,

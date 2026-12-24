@@ -25,6 +25,8 @@ import { FAULTS, type Fault, type Settings } from "./simulator.ts";
 import { SETTINGS_MAX, type System } from "./system.ts";
 
 const COMMANDS_KEPT = 10_000;
+/** Never held back by the age of the command, a full server or failed authentications. */
+const TAKES_RF_OFF = ["/api/v1/rf/inhibit", "/api/v1/transmitter/stop"];
 
 export interface Request {
   method: string;
@@ -461,6 +463,18 @@ export class Api {
         method: "POST", path: "/api/v1/rf/inhibit", permission: "inhibit", action: "rf.inhibit",
         target: () => "rf", run: () => system.inhibit(),
       },
+      {
+        method: "POST", path: "/api/v1/transmitter/arm-request", permission: "arm", action: "transmitter.arm",
+        target: () => "transmitter", run: (command, { identity }) => system.requestArm(identity, command.parameters ?? {}),
+      },
+      {
+        method: "POST", path: "/api/v1/transmitter/activate-request", permission: "transmit", action: "transmitter.activate",
+        target: () => "transmitter", run: (command, { identity }) => system.requestActivate(identity, command.parameters ?? {}),
+      },
+      {
+        method: "POST", path: "/api/v1/transmitter/stop", permission: "inhibit", action: "transmitter.stop",
+        target: () => "transmitter", run: () => system.inhibit(),
+      },
     ];
     if (system.config.simulatorControl) {
       list.push({
@@ -518,7 +532,8 @@ export class Api {
     }
     const now = this.system.clock.mono();
     const maxAge = this.system.config.commandMaxAgeMs;
-    const mute = route.action === "rf.inhibit";
+    // Muting and stopping take the RF off.
+    const mute = TAKES_RF_OFF.includes(route.path);
     for (const [key, operation] of this.operations) {
       if (operation.keptUntil > now) break;
       this.operations.delete(key);
@@ -531,7 +546,7 @@ export class Api {
       if (!mute && Math.abs(this.system.clock.wall().getTime() - Date.parse(timestamp)) > maxAge) throw new ApiError("STALE_COMMAND");
       if (!mute && this.operations.size >= COMMANDS_KEPT) throw new ApiError("RESOURCE_EXHAUSTED");
       const resource = structuredClone(route.run(command, context));
-      const status = route.action === "config.create" ? 201 : mute ? 202 : 200;
+      const status = route.action === "config.create" ? 201 : mute || route.action.startsWith("transmitter.") ? 202 : 200;
       response = { status, body: this.envelope({ command: result, resource }) };
     } catch (thrown) {
       const code = thrown instanceof ApiError ? thrown.code : "INTERNAL_FAULT";
@@ -557,7 +572,7 @@ export class Api {
       // A path such as "//[" is read as a host that cannot be: it names nothing, and is not a fault of the server.
       const url = URL.parse(request.url, "http://localhost");
       const found = url === null ? null : this.match(request.method, url.pathname);
-      const identity = this.authenticate(request.address, request.authorization, found?.route.path === "/api/v1/rf/inhibit");
+      const identity = this.authenticate(request.address, request.authorization, found !== null && found !== undefined && TAKES_RF_OFF.includes(found.route.path));
       if (url === null || found === null) throw new ApiError("NOT_FOUND");
       const { route, params } = found;
       try {

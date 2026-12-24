@@ -2,7 +2,7 @@
 
 **Draft.** Routes, roles, error codes and message topics may still change. The server works on a simulated subsystem: nothing has run on SYNWAVE hardware.
 
-No route, message or command leads to transmission. A completed configuration transaction changes parameters only and never arms.
+Nothing is ever transmitted. Arming and activating exist only towards the simulated supervisor and are off by default (see [Arm, activate and stop](#arm-activate-and-stop)). A completed configuration transaction changes parameters only and never arms.
 
 Configuration transactions are set in the environment (see `.env.example`): `SYNWAVE_TXN_ENABLED` switches them, `SYNWAVE_TXN_MAX_SETTINGS` and `SYNWAVE_TXN_MAX_OPEN` limit them, `SYNWAVE_TXN_LIMITS_FILE` names a JSON file with a rule for each setting that validation checks, and `SYNWAVE_TXN_AUTO_REVERT` puts the old settings back after a failed commit.
 
@@ -53,6 +53,8 @@ Each action has its own list; no role inherits from another. The key `permission
 | `simulate` | no | no | yes | yes | no | no |
 | `programme` | no | yes | yes | no | no | no |
 | `administer` | no | no | no | no | yes | no |
+| `arm` | no | yes | no | no | no | no |
+| `transmit` | no | yes | no | no | no | no |
 
 `GET /api/v1/me` answers every role. The `auditor` only reads the audit: the status channels and the other routes are closed to it.
 
@@ -64,7 +66,7 @@ Each entry carries `prev_hash`, the hash of the entry before, and `hash`, the SH
 
 ## Capabilities and state
 
-`GET /api/v1/capabilities` says what is present, so that a client offers no more than that: `arm` is false (no route arms or transmits), `modes` is `SIMULATION`, `dac_module` and `max_carriers` are null (not known), there is no PA, analyzer, pair or input module, and `services` lists what is switched on.
+`GET /api/v1/capabilities` says what is present, so that a client offers no more than that: `arm` is false unless the server is started with `SYNWAVE_ARM_ENABLED=1` (simulated supervisor only), `modes` is `SIMULATION`, `dac_module` and `max_carriers` are null (not known), there is no PA, analyzer, pair or input module, and `services` lists what is switched on.
 
 The transmitter carries `canonical_state`, the one to show, and `reason`. `state` stays for older clients. A stopped unit is `DISARMED_READY`; one that reads as armed is `ARMED_MUTED`, and one whose reading is too old is `DISCOVERY`. `reason` is `NO_CONFIG` before the first configuration, `OPERATOR` after a request to mute, or null.
 
@@ -181,6 +183,9 @@ With `SYNWAVE_METRICS_TOKEN_SHA256`, `GET /metrics` answers figures in the text 
 | `GET /api/v1/notifications` | `read` |
 | `POST /api/v1/notifications/test` | `administer` |
 | `POST /api/v1/rf/inhibit` | `inhibit` |
+| `POST /api/v1/transmitter/arm-request` | `arm` |
+| `POST /api/v1/transmitter/activate-request` | `transmit` |
+| `POST /api/v1/transmitter/stop` | `inhibit` |
 | `GET /api/v1/programs` | `read` |
 | `GET /api/v1/programs/{id}` | `read` |
 | `POST /api/v1/programs` | `configure` |
@@ -303,7 +308,29 @@ The transmitter also carries `mute_feedback`, the three readings (`null`: missin
 | `rf_permit` | Permit feedback of the inhibit circuit (`RF_PERMIT_FB`) | `false` |
 | `rf_silent` | RF detector after the switch (`MUTE_FB`) | `true` |
 
-A client shows the RF as silenced only on `CONFIRMED`. `UNCONFIRMED` raises a latched `CRITICAL` alarm: `RF_MUTE_FEEDBACK_MISMATCH` when a reading contradicts the mute, `RF_MUTE_UNCONFIRMED` when readings are missing or none is new. Each is closed like any latched alarm, by an authorised person. Asking again while the request is pending or unconfirmed, or while one of these alarms is open, does not start a new one: the deadline does not move and the alarm cannot be closed by repeating the request. The server has no link to SYNWAVE-CONTROL yet: it sends nothing to a transmitter, it only watches the three simulated readings.
+A client shows the RF as silenced only on `CONFIRMED`. `UNCONFIRMED` raises a latched `CRITICAL` alarm: `RF_MUTE_FEEDBACK_MISMATCH` when a reading contradicts the mute, `RF_MUTE_UNCONFIRMED` when readings are missing or none is new. Each is closed like any latched alarm, by an authorised person. Asking again while the request is pending or unconfirmed, or while one of these alarms is open, does not start a new one: the deadline does not move and the alarm cannot be closed by repeating the request. With `SYNWAVE_BACKEND=supervisor` the request is also sent to the simulated supervisor of SYNWAVE-CONTROL; in both cases only simulated readings are watched.
+
+## Arm, activate and stop
+
+**Simulation only: nothing is transmitted.** `arm-request` and `activate-request` answer `UNSUPPORTED_CAPABILITY` unless the server is started with `SYNWAVE_BACKEND=supervisor` and `SYNWAVE_ARM_ENABLED=1` (off by default), and the supervisor says that it is simulated (`synwave-supervisor-sim --socket-arm`). Each order is sent once, for one request of a person: never at start, never again after a loss or a reconnection, and nothing about it is kept across a restart.
+
+1. `POST /api/v1/transmitter/arm-request` with `parameters.config_generation`, `boot_id` (the current ones) and `destination` (`ANTENNA` or `LOAD`).
+2. Read `arm` in `GET /api/v1/transmitter`: `arm_id`, `expires_at`, `summary` and `summary_digest`.
+3. Confirm with `POST /api/v1/transmitter/activate-request` and `parameters.arm_id` and `summary_digest`.
+4. `POST /api/v1/transmitter/stop` at any time.
+
+Both orders answer 202 and `tx_request` says how each one goes:
+
+| `tx_request.status` | Meaning |
+|---|---|
+| `REQUESTED` | Asked, waiting for a reading |
+| `CONFIRMED` | A later reading shows `ARMED_MUTED`, or `TX_ACTIVE` with the RF permitted and not silent |
+| `REFUSED` | The supervisor did not take it; `detail` says why |
+| `UNCONFIRMED` | No answer or no such reading before the deadline (`SYNWAVE_MUTE_CONFIRM_MS`), or a critical alarm came first; a mute is asked |
+
+Refusals before anything is sent: `LOCAL_ONLY`, `FAULT_LATCHED`, `BUSY` (no fresh reading), `STALE_REVISION` (generation, boot, digest, or the summary changed: the unit is disarmed), `EXPIRED`, and `INVALID_STATE` (not disarmed and ready, no such arming, a mute or an order still pending). The supervisor has the last word in every case.
+
+`stop` needs the permission `inhibit`, like the request to mute, and like it is never held back by its age, by a full server or by failed authentications. It drops any arming and any pending order and carries `mute_request`: only `CONFIRMED` says that it is stopped. A simulated unit on air reads `canonical_state` `TX_ACTIVE` and `rf_condition` `ACTIVE`; `transmit` stays `inhibited`, because nothing real is ever on air.
 
 ## Answers and error codes
 

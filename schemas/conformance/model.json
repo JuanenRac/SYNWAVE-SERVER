@@ -173,7 +173,9 @@
       "audit",
       "simulate",
       "programme",
-      "administer"
+      "administer",
+      "arm",
+      "transmit"
     ]
   },
   "transitions": {
@@ -658,6 +660,12 @@
     ],
     "administer": [
       "administrator"
+    ],
+    "arm": [
+      "operator"
+    ],
+    "transmit": [
+      "operator"
     ]
   }
 }

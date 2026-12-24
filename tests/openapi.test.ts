@@ -184,9 +184,10 @@ test("the simulator route is documented as existing only with simulator control"
   assert.equal((off.get("/api/v1/capabilities").body.data as { simulator_control: boolean }).simulator_control, false);
 });
 
-test("no route of the contract arms or transmits, and the server still inhibits after a whole configuration", () => {
-  for (const operation of contract) {
-    assert.doesNotMatch(operation.path, /(^|[/-])(arm|transmit|tx|start|enable|power)([/-]|$)/, key(operation.method, operation.path));
+test("only the two transmitter orders arm or activate, off by default, and nothing transmits after a whole configuration", () => {
+  const orders = ["/api/v1/transmitter/arm-request", "/api/v1/transmitter/activate-request"];
+  for (const operation of contract.filter((item) => !orders.includes(item.path))) {
+    assert.doesNotMatch(operation.path, /(^|[/-])(arm|activate|transmit|tx|start|enable|power)([/-]|$)/, key(operation.method, operation.path));
   }
   const rf = contract.filter((operation) => operation.path.includes("/rf/"));
   assert.deepEqual(rf.map((operation) => key(operation.method, operation.path)), ["POST /api/v1/rf/inhibit"]);

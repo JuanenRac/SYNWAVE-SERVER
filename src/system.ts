@@ -5,15 +5,17 @@
 // =============================================================================
 // The state of the server: alarms, events, audit, the configuration transaction
 // and the transmitter. With a data folder, what state.ts names outlives a restart.
-// There is no path to transmission: nothing here moves the transmitter towards
-// TX_ACTIVE, and a completed transaction changes parameters only.
+// Nothing real is ever transmitted. With SYNWAVE_ARM_ENABLED (off by default) a
+// person may arm and then activate the simulated supervisor of SYNWAVE-CONTROL;
+// nothing here sends either by itself, at start, after a loss or on reconnection.
+// A completed transaction changes parameters only.
 import { AnalyzerLink } from "./analyzer.ts";
 import { seal } from "./auditChain.ts";
 import { createHash, randomUUID } from "node:crypto";
 import type { Config } from "./config.ts";
 import {
   canMoveConfig, canonicalState, commitBlockers, eventsMissed, passes, rfCondition, txBlockers, UNCOMMITTED, TRANSMITTER_TRANSITIONS,
-  type AbiError, type CanonicalState, type ConfigState, type RuleResult, type Severity, type Transaction, type TransmitterState,
+  type AbiError, type CanonicalState, type TxCondition, type ConfigState, type RuleResult, type Severity, type Transaction, type TransmitterState,
 } from "./contract.ts";
 import { QUANTITIES } from "./catalog.ts";
 import { ApiError } from "./errors.ts";
@@ -78,6 +80,45 @@ export interface AuditEntry {
   /** The hash chain (auditChain.ts); absent in an entry written before it existed. */
   prev_hash?: string;
   hash?: string;
+}
+
+export type TxStatus = "REQUESTED" | "CONFIRMED" | "UNCONFIRMED" | "REFUSED";
+type Who = { actor: string; role: AuditEntry["role"] };
+
+/** The last order towards the air and what became of it. It is not kept across a restart. */
+interface TxRequest {
+  kind: "arm" | "activate";
+  status: TxStatus;
+  who: Who;
+  requestedAt: string;
+  deadline: string;
+  expiresAt: number;
+  /** Set when the supervisor took the order: only a later reading than this confirms it. */
+  afterReading?: number;
+  armed?: { supervisorId: number; expiresInMs: number; destination: Destination };
+  detail?: string;
+}
+
+const DESTINATIONS = ["ANTENNA", "LOAD"] as const;
+type Destination = (typeof DESTINATIONS)[number];
+
+interface ArmSummary {
+  mode: "SIMULATION";
+  destination: Destination;
+  config_generation: number;
+  boot_id: string;
+  warnings: string[];
+  simulated: true;
+}
+
+/** An arming in force: used once, and gone with a mute, a stop or a critical alarm. */
+interface Arming {
+  id: string;
+  supervisorId: number;
+  expiresAt: number;
+  expiresWall: string;
+  summary: ArmSummary;
+  digest: string;
 }
 
 interface Record_ {
@@ -147,6 +188,9 @@ const CONDITIONS: Record<string, {
 const levelOf = (alarm: Alarm): Level | null => LEVELS.find((level) => alarm.activation_condition?.startsWith(`${level} `)) ?? null;
 const sameSubject = (a: Alarm, b: Alarm) => a.code === b.code && a.source === b.source && a.instance_id === b.instance_id;
 
+/** The digest a person confirms: the summary of an arming, its fields always in the same order. */
+const digestOfSummary = (summary: ArmSummary) => `sha256:${createHash("sha256").update(JSON.stringify(summary)).digest("hex")}`;
+
 /** Objects with their keys sorted, so that the same settings always give the same digest. */
 export function digestOf(settings: Settings): string {
   const sorted = Object.keys(settings).sort().map((key) => [key, settings[key]]);
@@ -187,6 +231,8 @@ export class System {
   private previous: Settings | null = null;
   transmitter: TransmitterState = "STOPPED";
   muteRequest: MuteRequest | null = null;
+  private txRequest: TxRequest | null = null;
+  private arming: Arming | null = null;
   /** When the count without a time reference started; null while there is one. */
   referenceLostAt: string | null = null;
   readonly alarms = new Map<string, Alarm>();
@@ -230,7 +276,12 @@ export class System {
     this.history = new History(clock, config.dataDir, config.historyIntervalMs, () => Number(this.written["system.history_days"] ?? config.historyDays));
     this.tick();
     // A reading that arrives between two ticks confirms a mute without waiting for the next one.
-    if (this.supervisor !== null) this.supervisor.onReading = () => this.watchMute();
+    if (this.supervisor !== null) {
+      this.supervisor.onReading = () => {
+        this.watchMute();
+        this.watchAir();
+      };
+    }
     if (!restored || this.programme.loadFailed || this.rds.loadFailed || this.nodes.loadFailed || this.inputs.loadFailed || this.preferences.loadFailed) this.raise("STATE_NOT_RESTORED");
   }
 
@@ -481,6 +532,7 @@ export class System {
     if (this.simulator.health() === "UNKNOWN") this.interrupt();
     this.history.record(() => this.simulator.telemetry());
     this.watchMute();
+    this.watchAir();
     this.watchReference();
     this.programme.tick();
     this.inputs.tick();
@@ -562,7 +614,11 @@ export class System {
     this.alarms.set(alarm.alarm_id, alarm);
     if (alarm.severity === "CRITICAL") {
       this.moveTransmitter("FAULT_MUTED");
-      this.subsystem.orderMute();
+      // An order that was on its way may still arrive: the mute is then tracked and sent until it is confirmed.
+      const pending = this.txRequest?.status === "REQUESTED";
+      this.arming = null;
+      if (pending) this.endRequest("UNCONFIRMED");
+      else this.subsystem.orderMute();
     }
     this.emit("FAULT_RAISED", alarm.severity, { alarm_id: alarm.alarm_id, code: alarm.code, source: alarm.source });
   }
@@ -661,7 +717,7 @@ export class System {
     };
   }
 
-  /** What is present. Nothing here can arm, and no figure of a real unit is known. */
+  /** What is present. `arm` is towards the simulated supervisor only; no figure of a real unit is known. */
   capabilities() {
     const { config } = this;
     const services = [
@@ -673,7 +729,7 @@ export class System {
     ];
     return {
       simulated: true, evidence: "simulator", transmit: "never", simulator_control: config.simulatorControl,
-      arm: false, modes: ["SIMULATION"], dac_module: null, max_carriers: { fm: null, dab: null },
+      arm: config.armEnabled, modes: ["SIMULATION"], dac_module: null, max_carriers: { fm: null, dab: null },
       pa: false, analyzer: this.analyzer.enabled, pair: false, input_modules: this.inputs.modules().modules.filter((module) => module.status === "authorized").map((module) => module.id), services,
     };
   }
@@ -708,13 +764,164 @@ export class System {
       state: this.transmitter,
       canonical_state: canonical,
       reason: this.stateReason(canonical),
-      rf_condition: rfCondition(this.transmitter, mute),
+      rf_condition: rfCondition(supervised === "TX_ACTIVE" ? "TX_ACTIVE" : this.transmitter, mute),
+      // Nothing real is on air: a simulated emission shows in canonical_state and rf_condition.
       transmit: "inhibited",
-      // Neither backend reports of the readiness conditions, so every one of them blocks.
-      blockers: txBlockers({
-        NO_LATCHED_FAULT: { value: !this.latchedFault() && (this.supervisor === null || this.supervisor.fault() === ""), ageMs: this.simulator.ageMs(), limitMs: this.config.freshnessMs },
-      }),
+      blockers: this.blockers(),
+      ...this.airView(),
     };
+  }
+
+  /**
+   * With arming switched on the supervisor says which conditions are not met. Otherwise, or without a fresh reading,
+   * nothing reports them, so every one of them blocks.
+   */
+  private blockers(): TxCondition[] {
+    const faultFree = !this.latchedFault() && (this.supervisor === null || this.supervisor.fault() === "");
+    const read = this.config.armEnabled ? this.supervisor?.blockers() ?? null : null;
+    if (read !== null) return faultFree ? read : [...read, "NO_LATCHED_FAULT"];
+    return txBlockers({ NO_LATCHED_FAULT: { value: faultFree, ageMs: this.simulator.ageMs(), limitMs: this.config.freshnessMs } });
+  }
+
+  private airView() {
+    const request = this.txRequest;
+    const arming = this.arming;
+    const armed = arming !== null && this.clock.mono() < arming.expiresAt && this.supervisor?.state() === "ARMED_MUTED";
+    return {
+      ...(request === null ? {} : {
+        tx_request: {
+          kind: request.kind, status: request.status, requested_at: request.requestedAt, deadline: request.deadline,
+          ...(request.detail === undefined ? {} : { detail: request.detail }),
+        },
+      }),
+      ...(armed ? {
+        arm: { arm_id: arming.id, expires_at: arming.expiresWall, summary_digest: arming.digest, summary: { ...arming.summary } },
+      } : {}),
+    };
+  }
+
+  /** What an order towards the air needs before anything is sent. The supervisor still decides. */
+  private airGate(): SupervisorLink {
+    const link = this.supervisor;
+    if (link === null || !this.config.armEnabled) throw new ApiError("UNSUPPORTED_CAPABILITY", "Arming is switched off.");
+    if (this.simulator.localOnly() !== false) throw new ApiError("LOCAL_ONLY");
+    if (this.latchedFault() || this.transmitter !== "STOPPED") throw new ApiError("FAULT_LATCHED");
+    if (link.state() === null || this.simulator.health() === "UNKNOWN") throw new ApiError("BUSY");
+    if (!link.simulated()) throw new ApiError("UNSUPPORTED_CAPABILITY", "Only a simulated supervisor may be armed.");
+    if (link.state() === "FAULT_LATCHED" || link.fault() !== "") throw new ApiError("FAULT_LATCHED");
+    if (this.muteRequest !== null && this.muteRequest.status !== "CONFIRMED") {
+      throw new ApiError("INVALID_STATE", "A mute is still pending.");
+    }
+    if (this.txRequest?.status === "REQUESTED") throw new ApiError("INVALID_STATE", "An order is still pending.");
+    return link;
+  }
+
+  private summaryOf(destination: Destination): ArmSummary {
+    return {
+      mode: "SIMULATION", destination, config_generation: this.generation, boot_id: this.bootId,
+      warnings: [...new Set(this.activeAlarms().map((alarm) => alarm.code))].sort(), simulated: true,
+    };
+  }
+
+  private newRequest(kind: TxRequest["kind"], who: Who): TxRequest {
+    const now = this.clock.wall().getTime();
+    const request: TxRequest = {
+      kind, status: "REQUESTED", who, requestedAt: new Date(now).toISOString(),
+      deadline: new Date(now + this.config.muteConfirmMs).toISOString(), expiresAt: this.clock.mono() + this.config.muteConfirmMs,
+    };
+    this.txRequest = request;
+    this.emit(`${kind.toUpperCase()}_REQUESTED`, "INFO", { actor: who.actor });
+    return request;
+  }
+
+  /** Sends one order once. An answer that comes after a mute, a stop or the deadline changes nothing. */
+  private send(link: SupervisorLink, request: TxRequest, order: Parameters<SupervisorLink["orderAir"]>[0]): void {
+    link.orderAir(order, (answer) => {
+      if (this.txRequest !== request || request.status !== "REQUESTED") return;
+      if (answer === null) this.endRequest("UNCONFIRMED");
+      else if ("refused" in answer) this.endRequest("REFUSED", answer.refused);
+      else {
+        if (request.armed !== undefined && "armId" in answer) {
+          request.armed.supervisorId = answer.armId;
+          request.armed.expiresInMs = answer.expiresInMs;
+        }
+        request.afterReading = link.mark();
+      }
+    });
+  }
+
+  /** The first order: asks the simulated supervisor to arm. A reading confirms it. */
+  requestArm(who: Who, parameters: Record<string, unknown>) {
+    const link = this.airGate();
+    const { config_generation: generation, boot_id: boot, destination } = parameters;
+    if (typeof generation !== "number" || typeof boot !== "string" || !DESTINATIONS.includes(destination as Destination)) {
+      throw new ApiError("INVALID_SCHEMA", "config_generation, boot_id and destination (ANTENNA or LOAD) are needed.");
+    }
+    if (boot !== this.bootId || generation !== this.generation) throw new ApiError("STALE_REVISION");
+    if (link.state() !== "DISARMED_READY") throw new ApiError("INVALID_STATE", "The unit is not disarmed and ready.");
+    // The confirmed mute is over: from here the readings may stop reading as muted.
+    this.muteRequest = null;
+    this.arming = null;
+    const request = this.newRequest("arm", who);
+    request.armed = { supervisorId: 0, expiresInMs: 0, destination: destination as Destination };
+    this.send(link, request, { action: "arm" });
+    return this.transmitterView();
+  }
+
+  /** The second order, the confirmation of the first: the arming and the digest of what was read. */
+  requestActivate(who: Who, parameters: Record<string, unknown>) {
+    const link = this.airGate();
+    const { arm_id: id, summary_digest: digest } = parameters;
+    if (typeof id !== "string" || typeof digest !== "string") throw new ApiError("INVALID_SCHEMA", "arm_id and summary_digest are needed.");
+    const arming = this.arming;
+    if (arming === null || arming.id !== id) throw new ApiError("INVALID_STATE", "There is no such arming.");
+    if (this.clock.mono() >= arming.expiresAt) throw new ApiError("EXPIRED");
+    if (link.state() !== "ARMED_MUTED") throw new ApiError("INVALID_STATE", "The unit is not armed.");
+    if (digest !== arming.digest) throw new ApiError("STALE_REVISION", "That is not the digest of this arming.");
+    if (digestOfSummary(this.summaryOf(arming.summary.destination)) !== arming.digest) {
+      this.inhibit();
+      throw new ApiError("STALE_REVISION", "What the summary said has changed; the unit is disarmed.");
+    }
+    this.arming = null;
+    this.send(link, this.newRequest("activate", who), { action: "activate", arm_id: arming.supervisorId });
+    return this.transmitterView();
+  }
+
+  /** Confirms the pending order by a reading, or gives it up at its deadline. */
+  private watchAir(): void {
+    const request = this.txRequest;
+    const link = this.supervisor;
+    if (link === null || request === null || request.status !== "REQUESTED") return;
+    if (this.clock.mono() >= request.expiresAt) {
+      this.endRequest("UNCONFIRMED");
+      return;
+    }
+    if (request.afterReading === undefined || link.readingNumber() <= request.afterReading) return;
+    const { rf_permit: permit, rf_silent: silent } = link.muteReadings();
+    if (request.kind === "activate") {
+      if (link.state() === "TX_ACTIVE" && permit === true && silent === false) this.endRequest("CONFIRMED");
+      return;
+    }
+    if (link.state() !== "ARMED_MUTED" || request.armed === undefined) return;
+    const summary = this.summaryOf(request.armed.destination);
+    this.arming = {
+      id: `a-${randomUUID().slice(0, 8)}`, supervisorId: request.armed.supervisorId,
+      expiresAt: this.clock.mono() + request.armed.expiresInMs,
+      expiresWall: new Date(this.clock.wall().getTime() + request.armed.expiresInMs).toISOString(),
+      summary, digest: digestOfSummary(summary),
+    };
+    this.endRequest("CONFIRMED");
+  }
+
+  /** Records the end of an order. Without a confirmation the RF is asked off: that direction is always safe. */
+  private endRequest(status: Exclude<TxStatus, "REQUESTED">, detail?: string): void {
+    const request = this.txRequest;
+    if (request === null) return;
+    request.status = status;
+    if (detail !== undefined) request.detail = detail;
+    this.record({ ...request.who, action: `transmitter.${request.kind}`, target: "transmitter", outcome: status });
+    this.emit(`${request.kind.toUpperCase()}_${status}`, status === "CONFIRMED" ? "INFO" : "WARNING", { actor: request.who.actor });
+    if (status === "UNCONFIRMED") this.muteNow();
   }
 
   private interrupt(): void {
@@ -863,11 +1070,18 @@ export class System {
 
   /**
    * A request to mute. It is never refused for the state of the server, and it is only a request: it stays REQUESTED
-   * until later readings confirm it (see watchMute). The server has no link to the transmitter controller yet,
-   * so nothing is sent to it. A repeat while one is pending or unconfirmed, or while its alarm
+   * until later readings confirm it (see watchMute). It also stops: any arming and any pending order are dropped.
+   * A repeat while one is pending or unconfirmed, or while its alarm
    * is open, is the same request: the deadline does not move and it does not go back to REQUESTED.
    */
   inhibit() {
+    this.txRequest = null;
+    this.arming = null;
+    this.muteNow();
+    return this.transmitterView();
+  }
+
+  private muteNow(): void {
     this.emit("STOP_REQUESTED", "INFO");
     if (this.muteRequest === null || (this.muteRequest.status === "CONFIRMED" &&
       !this.activeAlarm("RF_MUTE_UNCONFIRMED") && !this.activeAlarm("RF_MUTE_FEEDBACK_MISMATCH"))) {
@@ -882,7 +1096,6 @@ export class System {
       };
     }
     this.subsystem.orderMute();
-    return this.transmitterView();
   }
 
   /**
