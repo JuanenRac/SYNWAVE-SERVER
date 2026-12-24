@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- The administrator, as well as the engineer, may add, change and remove streaming stations (permission `configure` or `administer`). A PIN session of the screen still may not.
 - A PIN session of the screen no longer has the permission `configure`, so it cannot apply or take back a DAB multiplex, nor replace programmes, streams, stations, RDS settings or the timetable. It still writes the settings of the equipment with the permissions of its person (`equipment_settings` in `GET /api/v1/me`). The copy of the server contract follows SYNWAVE-CORE.
 - The length of a body sent on to the station service is counted as bytes of that body.
 - DAB+ streaming stations of SYNWAVE-MUX from the server (`/api/stations`): the list with what each one plays, its levels, title and alarms; adding, changing and removing with their logos (permission `configure`, the engineer by default, audited); listening to a station and playing one on the audio output of the computer. Off unless `SYNWAVE_STATIONS_URL` and `SYNWAVE_STATIONS_TOKEN_FILE` are set; the address has to be of this computer. These routes are not in the OpenAPI contract yet. Tried against a stand-in only.
