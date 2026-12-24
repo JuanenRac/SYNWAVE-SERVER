@@ -1,0 +1,51 @@
+# SYNWAVE-SERVER - before a release: an installation of the latest published release is upgraded to this code on arm64.
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+# GPL-3.0-or-later - see LICENSE
+#
+# The rehearsal itself is tests/upgrade_rehearsal of SYNWAVE-OS (container with systemd on an arm64 runner, not the board).
+# It runs on a change of the version, which every release makes, and by hand.
+name: Upgrade rehearsal
+
+on:
+  pull_request:
+    paths:
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/upgrade-rehearsal.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: upgrade-rehearsal-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  upgrade:
+    name: Upgrade from the published release, way back and restore
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          package-manager-cache: false
+
+      # The branch of the same name of each repository is used where there is one, so this commit is what is upgraded to.
+      - name: Previous release, upgrade, way back, restore
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          set -euo pipefail
+          git clone --quiet --depth 1 "https://github.com/$GITHUB_REPOSITORY_OWNER/SYNWAVE-OS" "$RUNNER_TEMP/os"
+          bash "$RUNNER_TEMP/os/tests/upgrade_rehearsal/run.sh" "$RUNNER_TEMP/upgrade"
+
+      - name: What the services said
+        if: failure()
+        run: |
+          docker exec upgrade systemctl --no-pager --failed || true
+          docker exec upgrade journalctl --no-pager -n 120 || true
+          docker logs upgrade || true
