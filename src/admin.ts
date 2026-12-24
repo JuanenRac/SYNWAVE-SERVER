@@ -58,7 +58,7 @@ export function adminRoutes(api: Api): Router {
       const param = String(request.params.name ?? "");
       const target = param || "account";
       try {
-        if (who === "administrator" && identity.role !== "administrator") throw new ApiError("PERMISSION_DENIED");
+        if (who === "administrator" && (identity.role !== "administrator" || identity.panel === true)) throw new ApiError("PERMISSION_DENIED");
         // A token of the security file has no account of its own to change.
         if (who === "user" && accounts.session(token) === null) throw refuse("INVALID_STATE", "not_a_user");
         const fields = method === "post" ? await read(parser, request, response) : {};
@@ -98,6 +98,28 @@ export function adminRoutes(api: Api): Router {
       if (reason !== "code_required" && reason !== "too_many_attempts") record({ actor: name, role: "none" }, "auth.login", "account", reason);
       throw thrown;
     }
+  }));
+
+  /**
+   * What the screen of the equipment needs to know before anybody signs in: whether PINs are on, after how long without
+   * anybody a session ends and whether the unit was ever set up (a user, or a setting written).
+   */
+  router.get("/auth/panel", (request: Request, response: Response) => void send(response, () => {
+    api.authenticate(api.clientAddress(request), request.headers.authorization, false, true);
+    const { panelPin, panelArm, panelSessionMs } = api.system.config;
+    return {
+      pin: panelPin, arm: panelPin && panelArm, idle_s: panelSessionMs / 1000,
+      commissioned: accounts.list().length > 0 || api.system.generation > 0,
+    };
+  }));
+
+  /** The screen says that the person signed in is still there. It is not written to the audit. */
+  router.post("/auth/pin-touch", (request: Request, response: Response) => void send(response, () => {
+    const address = api.clientAddress(request);
+    api.authenticate(address, request.headers.authorization, false, true);
+    const token = (request.headers.authorization ?? "").slice("Bearer ".length);
+    if (!accounts.touch(token)) throw new ApiError("PERMISSION_DENIED");
+    return { idle_s: api.system.config.panelSessionMs / 1000 };
   }));
 
   /** The screen of the equipment signs a person in: it brings its own token, the person their name and PIN. */

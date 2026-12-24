@@ -38,7 +38,8 @@ The server reads the environment; it does not load a file by itself (`.env.examp
 | `SYNWAVE_REQUIRE_CEILING` | `1` | Arming is refused (`INVALID_STATE`, reason `no_level_ceiling`) while no ceiling of the output level is in force or it cannot be read. `0` switches this off; the supervisor of SYNWAVE-CONTROL has its own switch (`--no-require-ceiling`). |
 | `SYNWAVE_SIMULATOR_CONTROL` | 0 | Lets a permitted user inject faults |
 | `SYNWAVE_PANEL_PIN` | 0 | Lets users sign in on the screen of the equipment with a PIN ([API](API.md)) |
-| `SYNWAVE_PANEL_SESSION_S` | 300 | How long such a session lasts, 60 to 1800 s |
+| `SYNWAVE_PANEL_SESSION_S` | 300 | Time without anybody at the screen after which such a session ends, 60 to 1800 s (1 to 30 minutes) |
+| `SYNWAVE_PANEL_ARM` | 0 | `1` lets a PIN session arm and activate, for the roles that may (needs `SYNWAVE_PANEL_PIN=1`; arming itself still needs `SYNWAVE_ARM_ENABLED=1`) |
 | `SYNWAVE_HISTORY_INTERVAL_MS` | 10000 | How often a line of the history of the readings is kept |
 | `SYNWAVE_HISTORY_DAYS` | 30 | Days of history kept in the data folder |
 | `SYNWAVE_SIM_CARRIER` | 0 | Shows the figures of a pretend carrier in the simulated readings; nothing is emitted |

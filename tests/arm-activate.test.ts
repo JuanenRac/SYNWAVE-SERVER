@@ -8,6 +8,7 @@
 // Everything is simulated: nothing is transmitted.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { randomInt, randomUUID } from "node:crypto";
 import { existsSync, mkdtempSync } from "node:fs";
 import { createServer, type Server } from "node:net";
 import { tmpdir } from "node:os";
@@ -376,4 +377,47 @@ test("nothing is armed while no ceiling of the output level is in force, unless 
   }
   assert.equal(loadConfig({}).requireCeiling, true);
   assert.throws(() => loadConfig({ SYNWAVE_REQUIRE_CEILING: "no" }), /SYNWAVE_REQUIRE_CEILING/);
+});
+
+test("a person signed in with a PIN arms and activates from the screen only when that is switched on", async () => {
+  for (const panelArm of ["0", "1"]) {
+    const { dir, path } = socketPath();
+    const data_ = mkdtempSync(join(tmpdir(), "syn-pin-arm-"));
+    const stand = new Stand();
+    await stand.listen(path);
+    try {
+      const bench = build({
+        SYNWAVE_BACKEND: "supervisor", SYNWAVE_SUPERVISOR_SOCKET: path, SYNWAVE_ARM_ENABLED: "1", SYNWAVE_MUTE_CONFIRM_MS: "3000",
+        SYNWAVE_DATA_DIR: data_, SYNWAVE_PANEL_PIN: "1", SYNWAVE_PANEL_ARM: panelArm,
+      });
+      await step(bench);
+      const password = randomUUID();
+      const pin = String(randomInt(100_000, 1_000_000));
+      await bench.api.accounts.create("ana", "operator", password);
+      await bench.api.accounts.setPin("ana", password, pin);
+      const { token } = await bench.api.accounts.pinLogin("local", "ana", pin);
+      const send = (url: string, action: string, parameters: Record<string, unknown>) => bench.api.handle({
+        method: "POST", url, authorization: `Bearer ${token}`, address: "local",
+        body: { ...bench.command("operator", action, "transmitter", parameters), actor: "ana" },
+      });
+      const asked = send("/api/v1/transmitter/arm-request", "transmitter.arm",
+        { config_generation: bench.system.generation, boot_id: bench.system.bootId, destination: "LOAD" });
+      if (panelArm === "0") {
+        assert.equal(error(asked).code, "PERMISSION_DENIED");
+        assert.equal(stand.orders.length, 0);
+        continue;
+      }
+      assert.equal(asked.status, 202);
+      await settle(bench);
+      assert.equal(send("/api/v1/transmitter/activate-request", "transmitter.activate", confirmed(bench)).status, 202);
+      await settle(bench);
+      assert.equal(view(bench).canonical_state, "TX_ACTIVE");
+      const orders = bench.system.audit.filter((entry) => entry.actor === "ana" && entry.reason === "screen").map((entry) => entry.action);
+      assert.deepEqual(orders, ["transmitter.arm", "transmitter.activate"]);
+    } finally {
+      await stand.close();
+      removeFolder(dir);
+      removeFolder(data_);
+    }
+  }
 });

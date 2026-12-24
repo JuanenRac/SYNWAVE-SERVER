@@ -164,6 +164,8 @@ export class Api {
     const token = /^Bearer (\S{1,512})$/.exec(authorization ?? "")?.[1] ?? "";
     const identity = identify(this.security, authorization) ?? this.accounts.session(token) ??
       (screenToo ? this.accounts.screenSession(token) : null);
+    // without PIN sign-in the token of the screen is a token like any other
+    if (identity?.panel === true && !this.system.config.panelPin) delete identity.panel;
     if (this.heldBack(address) && !(muteRequest && identity !== null)) throw new ApiError("RATE_LIMITED");
     if (identity === null) {
       if (authorization !== undefined) this.countFailure(address);
@@ -585,7 +587,9 @@ export class Api {
   }
 
   private audit(identity: Identity, action: string, target: string, outcome: string, reason?: string): void {
-    this.system.record({ actor: identity.actor, role: identity.role, action, target, outcome, ...(reason === undefined ? {} : { reason }) });
+    // the audit tells apart what was ordered from the screen of the equipment
+    const said = identity.screen === true ? (reason === undefined ? "screen" : `screen: ${reason}`) : reason;
+    this.system.record({ actor: identity.actor, role: identity.role, action, target, outcome, ...(said === undefined ? {} : { reason: said }) });
   }
 
   handle(request: Request): Response {
@@ -603,6 +607,10 @@ export class Api {
         throw denied;
       }
       const context: Context = { identity, params, query: url.searchParams };
+      // an order is a person at the screen; reading is not, the screen reads by itself
+      if (identity.screen === true && route.method === "POST") {
+        this.accounts.touch(/^Bearer (\S{1,512})$/.exec(request.authorization ?? "")?.[1] ?? "");
+      }
       if (route.method === "POST") return this.command(route, context, request.body);
       return { status: 200, body: this.envelope(route.run(context)) };
     } catch (thrown) {

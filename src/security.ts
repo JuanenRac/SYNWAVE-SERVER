@@ -20,18 +20,28 @@ export interface Identity {
   role: Role;
   /** A session signed in with a PIN on the screen of the equipment: it may do less than the user. */
   screen?: boolean;
+  /** A PIN session that may also arm and activate (SYNWAVE_PANEL_ARM). */
+  arm?: boolean;
+  /** The token of the screen of the equipment ("panel": true in the security file), while signing in with a PIN is on. */
+  panel?: boolean;
 }
 
 /**
- * What a PIN session of the screen may do at most, whatever the role: it never arms, transmits, raises the output ceiling,
- * clears a fault or administers.
+ * What a PIN session of the screen may do at most, whatever the role: it never raises the output ceiling or administers,
+ * and it arms and transmits only when that is switched on for the screen.
  */
-export const SCREEN_ACTIONS: readonly Action[] = ["read", "acknowledge", "configure", "inhibit", "programme"];
+export const SCREEN_ACTIONS: readonly Action[] = ["read", "acknowledge", "configure", "inhibit", "programme", "clear_fault"];
+/** Added for a PIN session when arming from the screen is switched on. */
+export const SCREEN_AIR_ACTIONS: readonly Action[] = ["arm", "transmit"];
+/** What the token of the screen may do while people sign in with a PIN: what needs a person goes with their session. */
+export const PANEL_ACTIONS: readonly Action[] = ["read", "inhibit"];
 
-/** The permissions that hold for who is asking: those of the security file, fewer for a PIN session. */
+/** The permissions that hold for who is asking: those of the security file, fewer for the screen and its PIN sessions. */
 export function permissionsOf(security: Security, identity: Identity): Permissions {
-  if (identity.screen !== true) return security.permissions;
-  return Object.fromEntries(ACTIONS.map((action) => [action, SCREEN_ACTIONS.includes(action) ? security.permissions[action] : []])) as unknown as Permissions;
+  const allowed = identity.screen === true ? [...SCREEN_ACTIONS, ...(identity.arm === true ? SCREEN_AIR_ACTIONS : [])]
+    : identity.panel === true ? PANEL_ACTIONS : null;
+  if (allowed === null) return security.permissions;
+  return Object.fromEntries(ACTIONS.map((action) => [action, allowed.includes(action) ? security.permissions[action] : []])) as unknown as Permissions;
 }
 
 export interface Security {
@@ -47,11 +57,12 @@ export function parseSecurity(document: unknown): Security {
   if (!isObject(document) || !Array.isArray(document.tokens)) throw new Error("the security file needs a list of tokens");
   const users = document.tokens.map((entry: unknown, index: number) => {
     if (!isObject(entry)) throw new Error(`token ${index} is not an object`);
-    const { actor, role, token_sha256: digest } = entry;
+    const { actor, role, token_sha256: digest, panel } = entry;
     if (typeof actor !== "string" || actor === "") throw new Error(`token ${index} needs an actor`);
     if (!ROLES.includes(role as Role)) throw new Error(`token ${index} has an unknown role`);
     if (typeof digest !== "string" || !/^[0-9a-f]{64}$/.test(digest)) throw new Error(`token ${index} needs token_sha256 in lower-case hexadecimal`);
-    return { actor, role: role as Role, digest: Buffer.from(digest, "hex") };
+    if (panel !== undefined && typeof panel !== "boolean") throw new Error(`token ${index} has a "panel" that is not true or false`);
+    return { actor, role: role as Role, digest: Buffer.from(digest, "hex"), ...(panel === true ? { panel } : {}) };
   });
   const permissions: Permissions = { ...DEFAULT_PERMISSIONS };
   if (document.permissions !== undefined) {
@@ -76,7 +87,7 @@ export function identify(security: Security, authorization: string | undefined):
   const digest = createHash("sha256").update(token).digest();
   let found: Identity | null = null;
   for (const user of security.users) {
-    if (timingSafeEqual(user.digest, digest)) found = { actor: user.actor, role: user.role };
+    if (timingSafeEqual(user.digest, digest)) found = { actor: user.actor, role: user.role, ...(user.panel === true ? { panel: true } : {}) };
   }
   return found;
 }

@@ -299,7 +299,23 @@ export class Accounts {
     const session = this.sessions.get(digest(token));
     if (!this.config.panelPin || session?.screen !== true || session.expiresAt <= this.clock.mono()) return null;
     const user = this.users.get(session.name);
-    return user === undefined || user.disabled || user.pin === undefined ? null : { actor: user.name, role: user.role, screen: true };
+    return user === undefined || user.disabled || user.pin === undefined ? null : this.screenIdentity(user);
+  }
+
+  private screenIdentity(user: User): Identity {
+    return { actor: user.name, role: user.role, screen: true, ...(this.config.panelArm ? { arm: true } : {}) };
+  }
+
+  /**
+   * A person is at the screen: the time of a PIN session counts from now again, so that it ends only after that long
+   * without anybody. False when there is no such session.
+   */
+  touch(token: string): boolean {
+    if (this.screenSession(token) === null) return false;
+    const session = this.sessions.get(digest(token)) as Session;
+    session.expiresAt = this.clock.mono() + this.config.panelSessionMs;
+    session.expiresIso = new Date(this.clock.wall().getTime() + this.config.panelSessionMs).toISOString();
+    return true;
   }
 
   /** A user sets their own PIN, or takes it away with null. It needs the password. */
@@ -348,7 +364,7 @@ export class Accounts {
     }
     // One screen session for each user: the next sign in ends the one before.
     for (const [key, session] of this.sessions) if (session.name === name && session.screen === true) this.sessions.delete(key);
-    const identity: Identity = { actor: name, role: user.role, screen: true };
+    const identity = this.screenIdentity(user);
     return { ...this.open(name, address, this.config.panelSessionMs, true), identity };
   }
 

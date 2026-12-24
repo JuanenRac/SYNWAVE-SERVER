@@ -31,6 +31,8 @@ export interface Config {
   sessionTtlMs: number;
   /** Signing in on the screen of the equipment with a PIN; off unless switched on. */
   panelPin: boolean;
+  /** A PIN session of the screen may arm and activate, when the role may. */
+  panelArm: boolean;
   /** How long a session signed in with a PIN lasts. */
   panelSessionMs: number;
   /** Entries of the audit kept in memory, in the state file and in backups; without a data folder, all there is. */
@@ -245,6 +247,7 @@ export function loadConfig(env: Env = process.env): Config {
     secretKeyFile: env.SYNWAVE_SECRET_KEY_FILE ?? "",
     sessionTtlMs: integer(env, "SYNWAVE_SESSION_TTL_MS", 43_200_000, 60_000, 604_800_000),
     panelPin: flag(env, "SYNWAVE_PANEL_PIN"),
+    panelArm: flag(env, "SYNWAVE_PANEL_ARM"),
     panelSessionMs: integer(env, "SYNWAVE_PANEL_SESSION_S", 300, 60, 1800) * 1000,
     auditKept: integer(env, "SYNWAVE_AUDIT_KEPT", 1000, 100, 10_000),
     auditRetentionDays: integer(env, "SYNWAVE_AUDIT_RETENTION_DAYS", 365, 0, 3650),
