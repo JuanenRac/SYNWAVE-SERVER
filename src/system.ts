@@ -481,14 +481,23 @@ export class System {
     this.simulator.values = { ...factoryValues(), ...written };
   }
 
+  /**
+   * With the supervisor link the ceiling is the one the supervisor says it holds, null also when that cannot be read;
+   * who set it is known only when it is the one set through this server.
+   */
   levelCeilingView(): { level_dbm: number | null; set_by: string | null; set_at: string | null; simulated: true } {
-    return { ...(this.levelCeiling ?? { level_dbm: null, set_by: null, set_at: null }), simulated: true };
+    const none = { level_dbm: null, set_by: null, set_at: null };
+    if (this.supervisor === null) return { ...(this.levelCeiling ?? none), simulated: true };
+    const held = this.supervisor.ceiling() ?? null;
+    const kept = this.levelCeiling?.level_dbm === held ? this.levelCeiling : null;
+    return { ...(kept ?? { ...none, level_dbm: held }), simulated: true };
   }
 
   /**
    * The stored ceiling of the output level. Only with the RF off; lowering it takes nothing more than the route, raising
-   * it or setting the first one needs "level_ceiling" and a confirmation. It arms and starts nothing. Simulation: no
-   * level is measured or applied.
+   * it or setting the first one needs "level_ceiling" and a confirmation. It arms and starts nothing. With the
+   * supervisor link it is sent to the simulated supervisor once and counts only when it takes it. Simulation: no level
+   * is measured or applied.
    */
   setLevelCeiling(who: { actor: string; role: AuditEntry["role"] }, permissions: Permissions, level: unknown, confirm: unknown) {
     if (typeof level !== "number" || !(level >= CEILING_MIN_DBM && level <= CEILING_MAX_DBM)) {
@@ -498,16 +507,40 @@ export class System {
     if (off === null) throw new ApiError("BUSY", "Without a fresh reading it is unknown whether RF is off.");
     if (!off) throw new ApiError("INVALID_STATE", "The ceiling changes only with the RF off and disarmed.", { reason: "rf_not_off" });
     const value = Math.round(level * 10) / 10;
-    const previous = this.levelCeiling?.level_dbm ?? null;
-    if (previous === null || value > previous) {
+    const link = this.supervisor;
+    let previous = this.levelCeiling?.level_dbm ?? null;
+    if (link !== null) {
+      const held = link.ceiling();
+      if (!link.simulated() || held === undefined) {
+        throw new ApiError("UNSUPPORTED_CAPABILITY", "The supervisor does not say that it keeps a simulated ceiling.");
+      }
+      previous = held;
+    }
+    const raise = previous === null || value > previous;
+    if (raise) {
       if (!permissions.level_ceiling.includes(who.role as never)) throw new ApiError("PERMISSION_DENIED", "Raising the ceiling needs the permission level_ceiling.");
       if (confirm !== true) throw new ApiError("INVALID_STATE", "Raising the ceiling needs a confirmation.", { reason: "confirmation_required" });
     }
-    this.useCeiling({ level_dbm: value, set_by: who.actor, set_at: this.clock.wall().toISOString() });
-    this.record({ actor: who.actor, role: who.role, action: "ceiling.value", target: "transmitter", outcome: "ACCEPTED",
-      reason: `${previous ?? "none"} -> ${value} dBm` });
-    this.emit("LEVEL_CEILING_SET", "WARNING", { actor: who.actor, level_dbm: value, previous_dbm: previous });
+    const ceiling = { level_dbm: value, set_by: who.actor, set_at: this.clock.wall().toISOString() };
+    if (link === null) this.takeCeiling(who, ceiling, previous);
+    else {
+      link.orderCeiling(value, raise, (answer) => {
+        if (answer !== null && !("refused" in answer)) return this.takeCeiling(who, ceiling, previous);
+        const status = answer === null ? "UNCONFIRMED" : "REFUSED";
+        const detail = answer === null ? undefined : answer.refused;
+        this.record({ actor: who.actor, role: who.role, action: "ceiling.value", target: "transmitter", outcome: status,
+          reason: `${previous ?? "none"} -> ${value} dBm${detail === undefined ? "" : `: ${detail}`}` });
+        this.emit(`LEVEL_CEILING_${status}`, "WARNING", { actor: who.actor, level_dbm: value, ...(detail === undefined ? {} : { detail }) });
+      });
+    }
     return this.levelCeilingView();
+  }
+
+  private takeCeiling(who: { actor: string; role: AuditEntry["role"] }, ceiling: LevelCeiling, previous: number | null): void {
+    this.useCeiling(ceiling);
+    this.record({ actor: who.actor, role: who.role, action: "ceiling.value", target: "transmitter", outcome: "ACCEPTED",
+      reason: `${previous ?? "none"} -> ${ceiling.level_dbm} dBm` });
+    this.emit("LEVEL_CEILING_SET", "WARNING", { actor: who.actor, level_dbm: ceiling.level_dbm, previous_dbm: previous });
   }
 
   private useCeiling(ceiling: LevelCeiling | null): void {

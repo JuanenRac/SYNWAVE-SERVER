@@ -15,7 +15,7 @@ import { test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { loadConfig } from "../src/config.ts";
 import { parseState } from "../src/subsystem.ts";
-import { build, data, removeFolder } from "./helpers.ts";
+import { build, data, error, removeFolder } from "./helpers.ts";
 
 type Bench = ReturnType<typeof build>;
 
@@ -31,13 +31,24 @@ class Stand {
   obeys = true;
   fault = "";
   service: Record<string, unknown> = {};
+  /** The ceiling it holds; undefined: it is a supervisor that says nothing of it. */
+  ceiling: number | null | undefined = undefined;
+  ceilingAnswer: "take" | "refuse" | "silent" = "take";
+  requests: Record<string, unknown>[] = [];
   private server: Server | null = null;
 
   async listen(path: string) {
     this.server = createServer((client) => {
       client.once("data", (chunk) => {
-        const request = JSON.parse(chunk.toString()) as { action?: string; type?: string };
+        const request = JSON.parse(chunk.toString()) as { action?: string; type?: string; level_dbm?: number };
         this.orders.push(request.action ?? request.type ?? "?");
+        if (request.action === "ceiling") {
+          this.requests.push(request);
+          if (this.ceilingAnswer === "silent") return void client.destroy();
+          if (this.ceilingAnswer === "refuse") return void client.end('{"v":1,"status":"rejected","reason":"state FAULT_LATCHED"}\n');
+          this.ceiling = request.level_dbm!;
+          return void client.end('{"v":1,"status":"completed","reason":"ceiling stored"}\n');
+        }
         if (request.action === "mute" && this.obeys) this.onAir = false;
         client.end(request.action === "mute" ? '{"v":1,"status":"completed","reason":"RF reads muted"}\n' : this.line());
       });
@@ -50,7 +61,7 @@ class Stand {
     return `${JSON.stringify({
       v: 1, status: "completed", state: this.fault !== "" ? "FAULT_LATCHED" : this.onAir ? "TX_ACTIVE" : "DISARMED_READY",
       rf_requested: this.onAir, fault: this.fault, command_mute: !this.onAir, rf_permit: this.onAir, rf_silent: !this.onAir, simulated: true,
-      ...this.service,
+      level_ceiling_dbm: this.ceiling, ...this.service,
     })}\n`;
   }
 
@@ -262,6 +273,106 @@ test("the loads and fan hours of the supervisor are its readings and notices, an
   }
 });
 
+test("end to end: the simulated supervisor keeps the ceiling sent to it", { skip: sim === "" }, async () => {
+  const { dir, path } = socketPath();
+  const child = spawn(sim, [process.env.SYNWAVE_SUPERVISOR_LIMITS ?? "", path, dir, "--socket-arm"], { stdio: ["pipe", "pipe", "inherit"] });
+  try {
+    for (let i = 0; i < 200 && !existsSync(path); i++) await sleep(25);
+    const bench = connect(path);
+    await step(bench);
+    assert.equal(ceilingOf(bench).level_dbm, null);
+    setCeiling(bench, "administrator", 7.5, true);
+    await bench.system.supervisor!.settled();
+    assert.equal(ceilingOf(bench).level_dbm, 7.5);
+    setCeiling(bench, "operator", -2);
+    await bench.system.supervisor!.settled();
+    assert.equal(ceilingOf(bench).level_dbm, -2);
+    assert.deepEqual(ceilingAudit(bench), ["ACCEPTED", "ACCEPTED"]);
+  } finally {
+    child.kill();
+    removeFolder(dir);
+  }
+});
+
 test("without the supervisor the telemetry has no member of it", () => {
   assert.equal(data(build().get("/api/v1/telemetry")).supervisor, undefined);
+});
+
+const URL_CEILING = "/api/v1/transmitter/level-ceiling";
+const setCeiling = (bench: Bench, role: "operator" | "administrator", level: number, confirm?: boolean) =>
+  bench.post(URL_CEILING, role, bench.command(role, "ceiling.set", "transmitter", { level_dbm: level, ...(confirm === undefined ? {} : { confirm }) }));
+const ceilingOf = (bench: Bench) => data(bench.get(URL_CEILING));
+const ceilingAudit = (bench: Bench) => bench.system.audit.filter((entry) => entry.action === "ceiling.value").map((entry) => entry.outcome);
+
+test("the ceiling goes to the supervisor and only what it holds is the ceiling", async () => {
+  const { dir, path } = socketPath();
+  const stand = new Stand();
+  stand.onAir = false;
+  stand.ceiling = null;
+  await stand.listen(path);
+  const bench = connect(path);
+  try {
+    await step(bench);
+    assert.equal(ceilingOf(bench).level_dbm, null);
+    assert.equal(error(setCeiling(bench, "operator", 5, true)).code, "PERMISSION_DENIED");
+    assert.equal(error(setCeiling(bench, "administrator", 5)).details.reason, "confirmation_required");
+    assert.equal(stand.requests.length, 0, "nothing refused here is sent");
+
+    assert.equal(setCeiling(bench, "administrator", 5, true).status, 200);
+    await bench.system.supervisor!.settled();
+    assert.deepEqual(stand.requests, [{ v: 1, action: "ceiling", level_dbm: 5, raise: true }]);
+    assert.deepEqual([ceilingOf(bench).level_dbm, ceilingOf(bench).set_by], [5, "administrator-1"]);
+    assert.equal(readingsOf(bench, "frequency.level_ceiling")[0]!.value, 5);
+
+    // Lowering carries no permission to go up.
+    setCeiling(bench, "operator", -3.2);
+    await bench.system.supervisor!.settled();
+    assert.deepEqual(stand.requests.at(-1), { v: 1, action: "ceiling", level_dbm: -3.2 });
+    assert.equal(ceilingOf(bench).level_dbm, -3.2);
+
+    // Changed at the supervisor itself: that is the ceiling, and it was not set from here.
+    stand.ceiling = -10;
+    await step(bench);
+    assert.deepEqual([ceilingOf(bench).level_dbm, ceilingOf(bench).set_by], [-10, null]);
+    assert.equal(error(setCeiling(bench, "operator", -5)).code, "PERMISSION_DENIED");
+
+    for (const answer of ["refuse", "silent"] as const) {
+      stand.ceilingAnswer = answer;
+      setCeiling(bench, "administrator", 20, true);
+      await bench.system.supervisor!.settled();
+      assert.equal(ceilingOf(bench).level_dbm, -10, answer);
+    }
+    assert.deepEqual(ceilingAudit(bench), ["ACCEPTED", "ACCEPTED", "REFUSED", "UNCONFIRMED"]);
+    const sent = stand.requests.length;
+    for (let i = 0; i < 3; i += 1) await step(bench);
+    assert.equal(stand.requests.length, sent, "it is never sent again by itself");
+
+    // Without the link nothing is known.
+    await stand.close();
+    for (let i = 0; i < 6; i += 1) await step(bench);
+    assert.equal(ceilingOf(bench).level_dbm, null);
+    assert.equal(readingsOf(bench, "frequency.level_ceiling")[0]!.quality, "UNAVAILABLE");
+    assert.equal(error(setCeiling(bench, "administrator", 0, true)).code, "BUSY");
+  } finally {
+    await bench.system.supervisor!.settled();
+    await stand.close();
+    removeFolder(dir);
+  }
+});
+
+test("a supervisor that says nothing of a ceiling is not told one", async () => {
+  const { dir, path } = socketPath();
+  const stand = new Stand();
+  stand.onAir = false;
+  await stand.listen(path);
+  const bench = connect(path);
+  try {
+    await step(bench);
+    assert.equal(error(setCeiling(bench, "administrator", 0, true)).code, "UNSUPPORTED_CAPABILITY");
+    assert.equal(stand.requests.length, 0);
+  } finally {
+    await bench.system.supervisor!.settled();
+    await stand.close();
+    removeFolder(dir);
+  }
 });

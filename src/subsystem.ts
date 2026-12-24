@@ -10,7 +10,9 @@
 // only when the server has them switched on: each is sent once, for one request of
 // a person, and never again. Without a fresh answer every reading is unknown.
 // The loads it switched off and the hours of its fans are given as readings in place
-// of the pretend ones, and its notices raise the alarms of the same codes.
+// of the pretend ones, and its notices raise the alarms of the same codes. It
+// keeps the ceiling of the output level: the one of a person is sent to it once,
+// and what it says it holds is the only one shown.
 import { createConnection } from "node:net";
 import { CANONICAL_STATES, muteConfirmation, TX_CONDITIONS, type CanonicalState, type TxCondition } from "./contract.ts";
 import type { Reading } from "./plant.ts";
@@ -43,6 +45,8 @@ export interface SupervisorState extends MuteReadings {
   /** true only when it says that it is a simulation. */
   simulated: boolean;
   service: SupervisorService;
+  /** The ceiling of the output level it holds, in dBm; null: none; absent: it does not say. */
+  level_ceiling?: number | null;
 }
 
 /** The service loads and fans as the supervisor says them; null for what it does not say. */
@@ -114,7 +118,9 @@ export function parseState(line: string): SupervisorState | null {
   const state = CANONICAL_STATES.find((item) => item === value.state);
   if (state === undefined || typeof value.rf_requested !== "boolean" || typeof value.fault !== "string") return null;
   const reading = (item: unknown) => (typeof item === "boolean" ? item : null);
+  const ceiling = value.level_ceiling_dbm;
   return {
+    ...(ceiling === null || (typeof ceiling === "number" && Number.isFinite(ceiling)) ? { level_ceiling: ceiling } : {}),
     state, rf_requested: value.rf_requested, fault: value.fault,
     command_mute: reading(value.command_mute), rf_permit: reading(value.rf_permit), rf_silent: reading(value.rf_silent),
     blockers: typeof value.blockers === "string" ? TX_CONDITIONS.filter((item) => (value.blockers as string).split(" ").includes(item)) : null,
@@ -212,6 +218,11 @@ export class SupervisorLink implements Subsystem {
     return this.current()?.service ?? UNKNOWN_SERVICE;
   }
 
+  /** The ceiling it holds; null: none; undefined without a fresh reading that says it. */
+  ceiling(): number | null | undefined {
+    return this.current()?.level_ceiling;
+  }
+
   /** For the answer of the telemetry: the figures that are not readings of the catalog. */
   serviceView() {
     const { service_usb, front_leds, fan_test, fans_saved, alarms } = this.service();
@@ -220,7 +231,7 @@ export class SupervisorLink implements Subsystem {
   }
 
   /**
-   * The readings with those of the loads switched off and of the fan hours taken from the supervisor. One it does not
+   * The readings with those of the loads switched off, of the fan hours and of the ceiling taken from the supervisor. One it does not
    * say, or says too long ago, carries no value.
    */
   overlay(readings: Reading[]): Reading[] {
@@ -238,6 +249,7 @@ export class SupervisorLink implements Subsystem {
     const fans = this.fans > 0 ? this.fans : pretend.length;
     return readings.flatMap((item) => {
       if (item.metric_id === "supply.load_shed") return [reading(item.metric_id, "enum", service.load_shed)];
+      if (item.metric_id === "frequency.level_ceiling") return [reading(item.metric_id, "dBm", this.ceiling() ?? null)];
       if (item.metric_id !== "fans.running_hours") return [item];
       if (item !== pretend[0]) return [];
       return Array.from({ length: fans }, (_none, index) => reading(item.metric_id, "h", service.fan_hours?.[index] ?? null, String(index + 1)));
@@ -249,6 +261,15 @@ export class SupervisorLink implements Subsystem {
    * reading can confirm it.
    */
   orderAir(request: { action: "arm" } | { action: "activate"; arm_id: number }, answered: (answer: OrderAnswer) => void): void {
+    this.sendOnce(request, answered);
+  }
+
+  /** Sends the ceiling of a person, once. `raise` says that going up was allowed. */
+  orderCeiling(level: number, raise: boolean, answered: (answer: OrderAnswer) => void): void {
+    this.sendOnce({ action: "ceiling", level_dbm: level, ...(raise ? { raise: true } : {}) }, answered);
+  }
+
+  private sendOnce(request: object, answered: (answer: OrderAnswer) => void): void {
     const order = (async () => {
       answered(parseOrder(await exchange(this.path, { v: 1, ...request }, Math.min(this.freshnessMs, 2000))));
       await this.asking;
