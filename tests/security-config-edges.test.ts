@@ -10,7 +10,7 @@
 // Everything runs in memory or on a temporary file; there is no network.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -18,6 +18,7 @@ import { loadConfig } from "../src/config.ts";
 import { parseLimits, violations } from "../src/limits.ts";
 import { schemaErrors } from "../src/schema.ts";
 import { DEFAULT_PERMISSIONS, identify, loadSecurity, parseSecurity } from "../src/security.ts";
+import { removeFolder } from "./helpers.ts";
 
 const DIGEST = createHash("sha256").update("secret").digest("hex");
 const entry = (extra: Record<string, unknown> = {}) => ({ actor: "a", role: "viewer", token_sha256: DIGEST, ...extra });
@@ -29,7 +30,7 @@ function withFile(text: string, run: (path: string) => void) {
     writeFileSync(path, text);
     run(path);
   } finally {
-    rmSync(folder, { recursive: true, force: true });
+    removeFolder(folder);
   }
 }
 

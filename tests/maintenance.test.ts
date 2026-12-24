@@ -6,7 +6,7 @@
 // Information, log, diagnostics and restart of the server program.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -14,10 +14,10 @@ import { after, test } from "node:test";
 import { createSynwaveServer } from "../src/app.ts";
 import { LINES_KEPT, LogBook, redact } from "../src/logbook.ts";
 import type { Maintenance } from "../src/maintenance.ts";
-import { build, TOKENS } from "./helpers.ts";
+import { build, TOKENS, removeFolder } from "./helpers.ts";
 
 const data = mkdtempSync(join(tmpdir(), "synwave-maintenance-"));
-after(() => rmSync(data, { recursive: true, force: true }));
+after(() => removeFolder(data));
 
 async function serve(env: Record<string, string> = {}, extra: Partial<Maintenance> = {}) {
   const bench = build(env);

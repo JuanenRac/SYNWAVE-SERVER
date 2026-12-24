@@ -6,14 +6,14 @@
 // Delays, acknowledgement and history of the alarms, and the notices sent about them.
 import assert from "node:assert/strict";
 import { createHmac, randomUUID } from "node:crypto";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { parseAlarmDelays } from "../src/alarmTiming.ts";
 import { loadConfig } from "../src/config.ts";
 import { EXPIRE_MS, FAILING_MS, Notices, QUEUE_MAX, type Post } from "../src/notices.ts";
-import { build, data, resource } from "./helpers.ts";
+import { build, data, resource, removeFolder } from "./helpers.ts";
 
 function folder(run: (write: (name: string, text: string) => string) => void): void {
   const dir = mkdtempSync(join(tmpdir(), "synwave-alarms-"));
@@ -24,7 +24,7 @@ function folder(run: (write: (name: string, text: string) => string) => void): v
       return path;
     });
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    removeFolder(dir);
   }
 }
 

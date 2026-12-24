@@ -6,7 +6,7 @@
 // Persistence, users, one-time codes and backups.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import type { IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -15,7 +15,7 @@ import { after, test } from "node:test";
 import { createSynwaveServer } from "../src/app.ts";
 import { restoreBackup } from "../src/backup.ts";
 import { base32, code, STEP_MS } from "../src/totp.ts";
-import { build, TOKENS } from "./helpers.ts";
+import { build, TOKENS, removeFolder } from "./helpers.ts";
 
 const folders: string[] = [];
 const folder = () => {
@@ -23,7 +23,7 @@ const folder = () => {
   folders.push(path);
   return path;
 };
-after(() => folders.forEach((path) => rmSync(path, { recursive: true, force: true })));
+after(() => folders.forEach((path) => removeFolder(path)));
 
 /** Made up for each run: no password is written anywhere. */
 const PASSWORD = randomUUID();

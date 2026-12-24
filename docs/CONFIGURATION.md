@@ -19,7 +19,8 @@ The server reads the environment; it does not load a file by itself (`.env.examp
 | `SYNWAVE_WS_MAX_CLIENTS` | 64 | 0 to 10000: `/ws` channels open at once; 0: no limit |
 | `SYNWAVE_TRUST_PROXY` | 0 | Count failures by `X-Forwarded-For` of a proxy of this computer |
 | `SYNWAVE_ALLOWED_ORIGINS` | empty | Web origins that may open `/ws`, separated by commas |
-| `SYNWAVE_AUDIT_KEPT` | 1000 | Audit entries kept, 100 to 10000 |
+| `SYNWAVE_AUDIT_KEPT` | 1000 | Audit entries kept in memory, in `state.json` and in backups, 100 to 10000; without a data folder, all there is |
+| `SYNWAVE_AUDIT_RETENTION_DAYS` | 365 | Days a line of the audit stays in the database of the data folder, 0 to 3650; 0: never removed |
 | `SYNWAVE_AUDIT_SIGNING_KEY_FILE` | empty | Ed25519 private key (PEM), kept outside the repository, that signs audit exports. Empty: not signed; a wrong file stops the start |
 | `SYNWAVE_COMMAND_MAX_AGE_MS` | 60000 | A command further from the server's time is refused; 1000 to 600000 |
 | `SYNWAVE_RESTART_ENABLED` | 0 | Lets an administrator restart the server; needs a service manager |

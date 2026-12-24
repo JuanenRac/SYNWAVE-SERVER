@@ -7,7 +7,7 @@
 // socket. With SYNWAVE_SUPERVISOR_SIM and SYNWAVE_SUPERVISOR_LIMITS set, the same is done against synwave-supervisor-sim.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync } from "node:fs";
 import { createServer, type Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -15,7 +15,7 @@ import { test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { loadConfig } from "../src/config.ts";
 import { parseState } from "../src/subsystem.ts";
-import { build, data } from "./helpers.ts";
+import { build, data, removeFolder } from "./helpers.ts";
 
 type Bench = ReturnType<typeof build>;
 
@@ -101,7 +101,7 @@ test("a request to mute reaches the supervisor and only its readings confirm it"
     assert.equal(lost(bench), undefined);
   } finally {
     await stand.close();
-    rmSync(dir, { recursive: true, force: true });
+    removeFolder(dir);
   }
 });
 
@@ -124,7 +124,7 @@ test("a supervisor that stays on air is a mismatch, and its latched fault shows"
     assert.ok(view(bench).blockers.includes("NO_LATCHED_FAULT"));
   } finally {
     await stand.close();
-    rmSync(dir, { recursive: true, force: true });
+    removeFolder(dir);
   }
 });
 
@@ -153,7 +153,7 @@ test("without the link the fault is visible, nothing reads muted and the pending
     assert.equal(view(bench).state, "FAULT_MUTED");
   } finally {
     await stand.close();
-    rmSync(dir, { recursive: true, force: true });
+    removeFolder(dir);
   }
 });
 
@@ -171,7 +171,7 @@ test("a link that was lost and nothing else leaves the unit stopped when it retu
     assert.equal(view(bench).state, "STOPPED");
   } finally {
     await stand.close();
-    rmSync(dir, { recursive: true, force: true });
+    removeFolder(dir);
   }
 });
 
@@ -204,6 +204,6 @@ test("end to end with the simulated supervisor of SYNWAVE-CONTROL", { skip: sim 
     assert.equal(view(bench).rf_condition, "UNKNOWN");
   } finally {
     child.kill();
-    rmSync(dir, { recursive: true, force: true });
+    removeFolder(dir);
   }
 });

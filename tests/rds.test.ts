@@ -6,12 +6,12 @@
 // The RDS data: its checks, who may change it, what the programme in force gives
 // it, the traffic announcement and the text for the encoder.
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { airable, DEFAULT_RDS, type RdsSettings } from "../src/rds.ts";
-import { build, data, error, resource } from "./helpers.ts";
+import { build, data, error, resource, removeFolder } from "./helpers.ts";
 
 const settings = (changes: Partial<RdsSettings> = {}): RdsSettings => ({
   ...DEFAULT_RDS, enabled: true, pi: "2C01", ps: "STATION", radiotext: "Our own text", pty: 10, tp: true, ...changes,
@@ -144,7 +144,7 @@ test("the settings outlive a restart, an announcement does not, and a damaged fi
     assert.equal(view(damaged).settings.pi, "");
     assert.ok([...damaged.system.alarms.values()].some((alarm) => alarm.code === "STATE_NOT_RESTORED"));
   } finally {
-    rmSync(folder, { recursive: true, force: true });
+    removeFolder(folder);
   }
 });
 

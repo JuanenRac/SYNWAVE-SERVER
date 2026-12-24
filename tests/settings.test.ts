@@ -5,7 +5,7 @@
 // =============================================================================
 // Writing the settings of the catalog: the shared cases of SYNWAVE-CORE, permissions, confirmation, audit and way back.
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -13,7 +13,7 @@ import type { Role } from "../src/contract.ts";
 import { checkSchema } from "../src/schema.ts";
 import { DEFAULT_PERMISSIONS } from "../src/security.ts";
 import { checkChanges } from "../src/settings.ts";
-import { build, data, error, resource } from "./helpers.ts";
+import { build, data, error, resource, removeFolder } from "./helpers.ts";
 
 const shared = JSON.parse(readFileSync(new URL("../schemas/catalog/settings-cases.json", import.meta.url), "utf8")) as {
   cases: { name: string; roles: Role[]; rf_off: boolean | null; current: Record<string, never>; changes: Record<string, unknown>;
@@ -123,6 +123,6 @@ test("the settings outlive a restart, and a transaction does not take a setting 
     assert.equal(view(again).generation, 1);
     assert.equal(error(again.create("t-1", { "system.name": "x" })).code, "INVALID_SCHEMA");
   } finally {
-    rmSync(dataDir, { recursive: true, force: true });
+    removeFolder(dataDir);
   }
 });

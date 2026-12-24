@@ -8,14 +8,14 @@
 // Everything is simulated: nothing is transmitted.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync } from "node:fs";
 import { createServer, type Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { loadConfig } from "../src/config.ts";
-import { build, data, error, resource } from "./helpers.ts";
+import { build, data, error, resource, removeFolder } from "./helpers.ts";
 
 type Bench = ReturnType<typeof build>;
 
@@ -107,7 +107,7 @@ async function bench_(run: (bench: Bench, stand: Stand, path: string) => Promise
     await run(bench, stand, path);
   } finally {
     await stand.close();
-    rmSync(dir, { recursive: true, force: true });
+    removeFolder(dir);
   }
 }
 
@@ -329,6 +329,6 @@ test("end to end: arm, activate, stop and a lost supervisor, with synwave-superv
     assert.equal(view(bench).mute_request.status, "UNCONFIRMED", "a stop nobody can read is not said to be done");
   } finally {
     child.kill();
-    rmSync(dir, { recursive: true, force: true });
+    removeFolder(dir);
   }
 });

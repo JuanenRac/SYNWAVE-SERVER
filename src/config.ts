@@ -29,8 +29,10 @@ export interface Config {
   secretKeyFile: string;
   /** How long a session lasts after signing in with a password. */
   sessionTtlMs: number;
-  /** Entries of the audit that are kept. */
+  /** Entries of the audit kept in memory, in the state file and in backups; without a data folder, all there is. */
   auditKept: number;
+  /** Days a line of the audit stays in the database; 0: it is never removed. */
+  auditRetentionDays: number;
   /** Ed25519 key that signs audit exports; null: exports are not signed. */
   auditSigningKey: KeyObject | null;
   /** Backups made by the server itself; off without a folder. */
@@ -237,6 +239,7 @@ export function loadConfig(env: Env = process.env): Config {
     secretKeyFile: env.SYNWAVE_SECRET_KEY_FILE ?? "",
     sessionTtlMs: integer(env, "SYNWAVE_SESSION_TTL_MS", 43_200_000, 60_000, 604_800_000),
     auditKept: integer(env, "SYNWAVE_AUDIT_KEPT", 1000, 100, 10_000),
+    auditRetentionDays: integer(env, "SYNWAVE_AUDIT_RETENTION_DAYS", 365, 0, 3650),
     auditSigningKey: signingKeyFrom(env.SYNWAVE_AUDIT_SIGNING_KEY_FILE ?? ""),
     backup: backupFrom(env),
     metricsTokenSha256: metricsDigest(env.SYNWAVE_METRICS_TOKEN_SHA256 ?? ""),

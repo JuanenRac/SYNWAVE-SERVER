@@ -6,7 +6,7 @@
 // The time reference, the time left without it and the local only lock as the
 // transmitter shows them. The durations here are invented for the tests.
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -14,7 +14,7 @@ import { loadConfig } from "../src/config.ts";
 import { holdoverRemaining, parseTiming } from "../src/reference.ts";
 import { parseState } from "../src/state.ts";
 import { System } from "../src/system.ts";
-import { build, data } from "./helpers.ts";
+import { build, data, keep, removeFolder } from "./helpers.ts";
 
 function withTiming(run: (file: string, folder: string) => void) {
   const folder = mkdtempSync(join(tmpdir(), "synwave-reference-"));
@@ -23,7 +23,7 @@ function withTiming(run: (file: string, folder: string) => void) {
     writeFileSync(file, JSON.stringify({ holdover_fm_s: 90, holdover_dab_s: 20 }));
     run(file, folder);
   } finally {
-    rmSync(folder, { recursive: true, force: true });
+    removeFolder(folder);
   }
 }
 
@@ -69,9 +69,9 @@ test("the start of the count outlives a restart", () => {
     const env = { SYNWAVE_DATA_DIR: folder, SYNWAVE_TIMING_FILE: file };
     let now = 0;
     const clock = { mono: () => now, wall: () => new Date(Date.parse("2000-01-01T00:00:00Z") + now) };
-    const first = new System(loadConfig(env), clock, ["reference_lost"]);
+    const first = keep(new System(loadConfig(env), clock, ["reference_lost"]));
     now = 40_000;
-    const again = new System(loadConfig(env), clock, ["reference_lost"]);
+    const again = keep(new System(loadConfig(env), clock, ["reference_lost"]));
     assert.equal(again.referenceLostAt, first.referenceLostAt);
     assert.equal(again.transmitterView().reference.remaining_s.fm, 50);
   });

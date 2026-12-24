@@ -6,14 +6,14 @@
 // Recovery codes: shown once, kept as digests, good once, renewable and limited.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { Accounts } from "../src/accounts.ts";
 import { newRecoveryCodes, recoveryCode } from "../src/recovery.ts";
 import { code, STEP_MS } from "../src/totp.ts";
-import { build } from "./helpers.ts";
+import { build, removeFolder } from "./helpers.ts";
 
 const folders: string[] = [];
 const folder = () => {
@@ -21,7 +21,7 @@ const folder = () => {
   folders.push(path);
   return path;
 };
-after(() => folders.forEach((path) => rmSync(path, { recursive: true, force: true })));
+after(() => folders.forEach((path) => removeFolder(path)));
 
 /** Made up for each run: no password is written anywhere. */
 const PASSWORD = randomUUID();

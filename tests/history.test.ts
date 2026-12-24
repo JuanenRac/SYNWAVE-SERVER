@@ -5,11 +5,11 @@
 // =============================================================================
 // The history of the readings: kept on disk, asked for by time and exported as CSV.
 import assert from "node:assert/strict";
-import { appendFileSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { build, data, error } from "./helpers.ts";
+import { build, data, error, removeFolder } from "./helpers.ts";
 
 const folders: string[] = [];
 const folder = () => {
@@ -17,7 +17,7 @@ const folder = () => {
   folders.push(made);
   return made;
 };
-after(() => folders.forEach((item) => rmSync(item, { recursive: true, force: true })));
+after(() => folders.forEach((item) => removeFolder(item)));
 
 const range = "from=2000-01-01T00:00:00Z&to=2000-01-01T01:00:00Z";
 const series = (bench: ReturnType<typeof build>, extra = "") =>

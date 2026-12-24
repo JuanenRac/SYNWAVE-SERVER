@@ -6,7 +6,7 @@
 // The link to the RF analyzer against a pretend analyzer on this computer.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -14,13 +14,13 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { loadConfig } from "../src/config.ts";
 import { FAULT_SPECS } from "../src/catalog.ts";
-import { build, data } from "./helpers.ts";
+import { build, data, removeFolder } from "./helpers.ts";
 
 const folders: string[] = [];
 const closers: (() => void)[] = [];
 after(() => {
   for (const close of closers) close();
-  for (const folder of folders) rmSync(folder, { recursive: true, force: true });
+  for (const folder of folders) removeFolder(folder);
 });
 
 function folder(): string {

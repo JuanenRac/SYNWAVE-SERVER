@@ -5,14 +5,14 @@
 // =============================================================================
 import assert from "node:assert/strict";
 import { createHash, generateKeyPairSync, verify } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { verifyChain } from "../src/auditChain.ts";
 import { loadConfig } from "../src/config.ts";
 import { CANONICAL_STATES, canonicalState, type TransmitterState } from "../src/contract.ts";
-import { build, data } from "./helpers.ts";
+import { build, data, removeFolder } from "./helpers.ts";
 
 const cases = JSON.parse(readFileSync(new URL("../schemas/conformance/canonical-states.json", import.meta.url), "utf8")) as {
   states: string[];
@@ -85,6 +85,6 @@ test("with an Ed25519 key the export is signed, and another kind of file stops t
     writeFileSync(file, "not a key");
     assert.throws(() => loadConfig({ SYNWAVE_AUDIT_SIGNING_KEY_FILE: file }), /cannot be read as a private key/);
   } finally {
-    rmSync(folder, { recursive: true, force: true });
+    removeFolder(folder);
   }
 });

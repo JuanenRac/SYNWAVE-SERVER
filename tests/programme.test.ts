@@ -6,7 +6,7 @@
 // The timetable with a clock that the test moves: the grid, the events, the
 // changes of hour, conflicts, the override, persistence and backups.
 import assert from "node:assert/strict";
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -21,7 +21,7 @@ import { instantOf, knownZone, localText, parseLocal } from "../src/programme/ti
 import { parseTimetable, TimetableError, type Problem, type Timetable } from "../src/programme/timetable.ts";
 import { parseSecurity } from "../src/security.ts";
 import { System } from "../src/system.ts";
-import { build, data, error, resource, securityDocument, TOKENS } from "./helpers.ts";
+import { build, data, error, resource, securityDocument, TOKENS, keep, removeFolder } from "./helpers.ts";
 
 /** A clock that only the test moves. */
 function fakeClock(start: string) {
@@ -242,12 +242,12 @@ test("the timetable and the override outlive a restart, and an unreadable file i
     assert.deepEqual(second.programme.view().programme, { dls: "kept", radiotext: "forced" });
     assert.deepEqual(service("2030-01-07T10:00:00Z", folder).programme.view().programme, { dls: "kept" });
     writeFileSync(join(folder, "programme.json"), '{"version":1,"revision":2,"timetable":{"time_zone":"Nowhere/Nothing"}}');
-    const system = new System(loadConfig({ SYNWAVE_DATA_DIR: folder }), fakeClock("2030-01-07T08:00:00Z"));
+    const system = keep(new System(loadConfig({ SYNWAVE_DATA_DIR: folder }), fakeClock("2030-01-07T08:00:00Z")));
     assert.equal(system.programme.loadFailed, true);
     assert.ok(system.activeAlarm("STATE_NOT_RESTORED"));
     assert.ok(readdirSync(folder).some((name) => name.startsWith("programme.json.bad-")));
   } finally {
-    rmSync(folder, { recursive: true, force: true });
+    removeFolder(folder);
   }
 });
 
