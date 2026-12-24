@@ -3,11 +3,13 @@
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
-// The read only link to SYNWAVE-RF-ANALYZER. It only asks (GET); off until an
-// address is configured. What the analyzer does not answer is not shown: no
+// The link to SYNWAVE-RF-ANALYZER; off until an address is configured. It asks
+// (GET), and the one order it passes on is where the receiver listens (frequency,
+// width, gain): reception only. What the analyzer does not answer is not shown: no
 // figure is kept to stand in for it, and it never counts for or against the DAB
 // mask. Its levels are relative and uncalibrated.
 import { readFileSync } from "node:fs";
+import { ApiError } from "./errors.ts";
 import { isObject } from "./schema.ts";
 import type { Clock } from "./simulator.ts";
 
@@ -58,7 +60,7 @@ export function analyzerConfigFrom(env: Env): AnalyzerConfig {
   const config = {
     url: "",
     token: "",
-    pollMs: number(env, "SYNWAVE_ANALYZER_POLL_MS", 2000, 500, 60_000),
+    pollMs: number(env, "SYNWAVE_ANALYZER_POLL_MS", 500, 500, 60_000),
     timeoutMs: number(env, "SYNWAVE_ANALYZER_TIMEOUT_MS", 5000, 100, 60_000),
     mask,
   };
@@ -175,6 +177,39 @@ export class AnalyzerLink {
 
   maskView(): MaskView {
     return { ...this.mask };
+  }
+
+  /**
+   * Passes on where the receiver should listen and gives back what the analyzer says is set. Reception only: there is
+   * nothing here that could make anything transmit. The analyzer checks the ranges.
+   */
+  async tune(changes: Record<string, number>): Promise<Document> {
+    if (!this.enabled) throw new ApiError("UNSUPPORTED_CAPABILITY", "No analyzer is configured.", { reason: "no_analyzer" });
+    let status = 0;
+    let document: unknown;
+    try {
+      const answer = await fetch(`${this.config.url}${PATHS.summary}/tuning`, {
+        method: "POST",
+        redirect: "error",
+        signal: AbortSignal.timeout(this.config.timeoutMs),
+        headers: { "content-type": "application/json", ...(this.config.token === "" ? {} : { authorization: `Bearer ${this.config.token}` }) },
+        body: JSON.stringify(changes),
+      });
+      status = answer.status;
+      if (status === 200) document = await answer.json();
+      else await answer.body?.cancel();
+    } catch {
+      if (status !== 200) throw new ApiError("BUSY", "The analyzer is not answering.", { reason: "analyzer_unreachable" });
+    }
+    if (status === 400) throw new ApiError("INVALID_SCHEMA", "The analyzer does not take these figures.", { reason: "tuning_not_accepted" });
+    if (status === 404 || status === 409) {
+      throw new ApiError("UNSUPPORTED_CAPABILITY", "This analyzer cannot be tuned.", { reason: "analyzer_not_tunable" });
+    }
+    if (status !== 200 || !isObject(document) || !isObject(document.tuning)) {
+      throw new ApiError("BUSY", "The analyzer did not take the order.", { reason: "analyzer_refused" });
+    }
+    void this.poll();
+    return document.tuning;
   }
 
   private async get(part: Part): Promise<Document> {

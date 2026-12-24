@@ -469,7 +469,7 @@ With `SYNWAVE_DAB_CHAIN_FILE` set ([CONFIGURATION.md](CONFIGURATION.md)), `GET /
 
 ## RF analyzer
 
-The server reads the HTTP API of SYNWAVE-RF-ANALYZER and offers it with its own sessions and roles; a client never talks to the analyzer. It only asks (`GET`). Off until `SYNWAVE_ANALYZER_URL` is set ([CONFIGURATION.md](CONFIGURATION.md)); `capabilities.analyzer` says whether it is.
+The server reads the HTTP API of SYNWAVE-RF-ANALYZER and offers it with its own sessions and roles; a client never talks to the analyzer. It asks (`GET`), and passes on the one order of the section below. Off until `SYNWAVE_ANALYZER_URL` is set ([CONFIGURATION.md](CONFIGURATION.md)); `capabilities.analyzer` says whether it is.
 
 Every answer is `{enabled, link, link_age_ms, reading}`. `reading` is the document of the analyzer, with its `state`, `stale`, `age_s`, `simulated` (`true`: a synthetic signal; `null`: nobody knows) and `calibrated: false`. Levels are relative (dBFS): they are not power.
 
@@ -485,6 +485,18 @@ Every answer is `{enabled, link, link_age_ms, reading}`. `reading` is the docume
 Unless the link is `ok`, `reading` is `null`: no old figure stands in for a missing one.
 
 `GET /api/v1/analyzer` also carries `mask` (`limits`, `exceeded`, `worst_margin_db`, `worst_offset_hz`, `simulated`, `measured_at`). Two different measurements in a row that exceed the DAB mask raise the warning `DAB_MASK_EXCEEDED` (805), and two that pass close it. No answer, an old result or a block without a DAB signal changes nothing, also after a restart. The alarm moves nothing on the transmitter. A receiver adds its own noise, so a failure at the far end of the mask may be the receiver's.
+
+### Tuning the receiver
+
+`POST /api/analyzer/tuning` (apart from `/api/v1`, like the routes of the stations) takes one or more of `frequency_hz`, `sample_rate_hz` (the width seen) and `gain_db`, as numbers, and passes them to the analyzer, which checks their ranges. It is **reception only**: nothing of it touches the transmitter. The permission is that of the stations (`configure` or `administer`: by default the engineer and the administrator; never a PIN session of the screen). Every order is written to the audit (`analyzer.tune`) and at most 60 per minute are taken from one address. The answer carries `tuning` (`tunable`, `frequency_hz`, `sample_rate_hz`, `gain_db`, `spans_hz`), which is also in the `reading` of `GET /api/v1/analyzer`.
+
+| Error | Meaning |
+|---|---|
+| `INVALID_SCHEMA` | Not one of the three figures, or one the analyzer does not take |
+| `UNSUPPORTED_CAPABILITY` | No analyzer, or one that cannot be tuned (a recording, or an older version) |
+| `BUSY` | The analyzer does not answer or did not take the order |
+
+### Smaller waterfall
 
 `GET /api/v1/analyzer/waterfall` can be asked for a smaller answer, for a client with little memory: `?rows=60&cols=256`. Without them it is the document of the analyzer as it is, which can take several MiB.
 
