@@ -80,6 +80,8 @@ These routes are not part of `/api/v1` nor of the radio contract of SYNWAVE-CORE
 |---|---|---|
 | `POST /api/auth/login` | anyone | `user`, `password`, and `code` when asked (`details.reason` = `code_required`) |
 | `POST /api/auth/logout` | signed in | |
+| `POST /api/auth/pin` | the user | `password`, `pin` (6 to 12 digits, or null to remove it) |
+| `POST /api/auth/pin-login` | a token of the security file that may read | `user`, `pin`; answers `token`, `expires_at`, `actor`, `role` |
 | `GET /api/auth/account` | signed in | |
 | `POST /api/auth/password` | the user | `current`, `password` |
 | `POST /api/auth/two-factor/start` | the user | `password`; answers the secret, once |
@@ -99,6 +101,8 @@ These routes are not part of `/api/v1` nor of the radio contract of SYNWAVE-CORE
 | `POST /api/admin/backup/restore` | administrator | `passphrase`, `backup`, `confirm` |
 | `POST /api/admin/backup/verify` | administrator | `passphrase`, `backup`; opens and checks it and changes nothing |
 | `GET /api/admin/backup/schedule` | administrator | the backups the server makes by itself: the latest, the number kept and the last error |
+
+**PIN on the screen of the equipment.** Off unless `SYNWAVE_PANEL_PIN=1`. The server, not the screen, checks the PIN: the request comes with the token of the screen and the name and PIN of a user who set one with their password. The session lasts `SYNWAVE_PANEL_SESSION_S` seconds (300), one for each user, and works only on `/api/v1` and to sign out. Whatever the role, it may at most read, acknowledge, configure, request a mute and choose the source of a programme: it never arms, transmits, raises the output ceiling, clears a fault or administers. Five wrong PINs of a user make it wait a minute; ten in a row remove the PIN. A new password given by an administrator removes it too.
 
 The `id` of a session only names it in these lists: it cannot be used to sign in. `GET /api/admin/roles` answers the lists as the security file leaves them; no route changes them.
 

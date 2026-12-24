@@ -20,7 +20,7 @@ import { noticesOff } from "./notices.ts";
 import { preflight } from "./preflight.ts";
 import { monthlyReport } from "./report.ts";
 import { PREVIEW_DAYS_MAX } from "./programme/service.ts";
-import { ACTIONS, authorise, identify, type Action, type Identity, type Security } from "./security.ts";
+import { ACTIONS, authorise, identify, type Action, type Identity, type Security, permissionsOf } from "./security.ts";
 import { checkSchema, isObject } from "./schema.ts";
 import { FAULTS, type Fault, type Settings } from "./simulator.ts";
 import { SETTINGS_MAX, type System } from "./system.ts";
@@ -160,9 +160,10 @@ export class Api {
   }
 
   /** The user behind a request. An address with too many failures is held back, except to ask for a mute. */
-  authenticate(address: string, authorization: string | undefined, muteRequest = false): Identity {
-    const identity = identify(this.security, authorization) ??
-      this.accounts.session(/^Bearer (\S{1,512})$/.exec(authorization ?? "")?.[1] ?? "");
+  authenticate(address: string, authorization: string | undefined, muteRequest = false, screenToo = false): Identity {
+    const token = /^Bearer (\S{1,512})$/.exec(authorization ?? "")?.[1] ?? "";
+    const identity = identify(this.security, authorization) ?? this.accounts.session(token) ??
+      (screenToo ? this.accounts.screenSession(token) : null);
     if (this.heldBack(address) && !(muteRequest && identity !== null)) throw new ApiError("RATE_LIMITED");
     if (identity === null) {
       if (authorization !== undefined) this.countFailure(address);
@@ -250,7 +251,7 @@ export class Api {
         method: "GET", path: "/api/v1/me", permission: "any",
         run: ({ identity }) => ({
           actor: identity.actor, role: identity.role,
-          permissions: ACTIONS.filter((action) => this.security.permissions[action].includes(identity.role)),
+          permissions: ACTIONS.filter((action) => permissionsOf(this.security, identity)[action].includes(identity.role)),
         }),
       },
       {
@@ -309,19 +310,19 @@ export class Api {
       {
         // Each setting is then checked against its own permission.
         method: "POST", path: "/api/v1/settings", permission: "programme", action: "settings.write", target: () => "settings",
-        run: (command, { identity }) => system.writeSettings(identity, this.security.permissions, command.parameters?.base_generation,
+        run: (command, { identity }) => system.writeSettings(identity, permissionsOf(this.security, identity), command.parameters?.base_generation,
           command.parameters?.changes, command.parameters?.confirm),
       },
       {
         method: "POST", path: "/api/v1/settings/rollback", permission: "programme", action: "settings.rollback", target: () => "settings",
-        run: (command, { identity }) => system.rollbackSettings(identity, this.security.permissions, command.parameters?.base_generation,
+        run: (command, { identity }) => system.rollbackSettings(identity, permissionsOf(this.security, identity), command.parameters?.base_generation,
           command.parameters?.confirm),
       },
       { method: "GET", path: "/api/v1/transmitter/level-ceiling", permission: "read", run: () => system.levelCeilingView() },
       {
         // Lowering needs only "inhibit"; raising is checked inside against "level_ceiling".
         method: "POST", path: "/api/v1/transmitter/level-ceiling", permission: "inhibit", action: "ceiling.set", target: () => "transmitter",
-        run: (command, { identity }) => system.setLevelCeiling(identity, this.security.permissions, command.parameters?.level_dbm,
+        run: (command, { identity }) => system.setLevelCeiling(identity, permissionsOf(this.security, identity), command.parameters?.level_dbm,
           command.parameters?.confirm),
       },
       { method: "GET", path: "/api/v1/preflight", permission: "read", run: () => preflight(system, this.backups) },
@@ -594,7 +595,7 @@ export class Api {
       // A path such as "//[" is read as a host that cannot be: it names nothing, and is not a fault of the server.
       const url = URL.parse(request.url, "http://localhost");
       const found = url === null ? null : this.match(request.method, url.pathname);
-      const identity = this.authenticate(request.address, request.authorization, found !== null && found !== undefined && TAKES_RF_OFF.includes(found.route.path));
+      const identity = this.authenticate(request.address, request.authorization, found !== null && found !== undefined && TAKES_RF_OFF.includes(found.route.path), true);
       if (url === null || found === null) throw new ApiError("NOT_FOUND");
       const { route, params } = found;
       try {

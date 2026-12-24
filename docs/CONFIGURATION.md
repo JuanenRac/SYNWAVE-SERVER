@@ -36,6 +36,8 @@ The server reads the environment; it does not load a file by itself (`.env.examp
 | `SYNWAVE_SUPERVISOR_SOCKET` | empty | Local socket of the supervisor; needed with `supervisor`. The user of the server needs write access to it |
 | `SYNWAVE_ARM_ENABLED` | `0` | `1` accepts arm and activate, towards the simulated supervisor of SYNWAVE-CONTROL only (needs `SYNWAVE_BACKEND=supervisor`). Nothing is transmitted. Stop and mute work either way |
 | `SYNWAVE_SIMULATOR_CONTROL` | 0 | Lets a permitted user inject faults |
+| `SYNWAVE_PANEL_PIN` | 0 | Lets users sign in on the screen of the equipment with a PIN ([API](API.md)) |
+| `SYNWAVE_PANEL_SESSION_S` | 300 | How long such a session lasts, 60 to 1800 s |
 | `SYNWAVE_HISTORY_INTERVAL_MS` | 10000 | How often a line of the history of the readings is kept |
 | `SYNWAVE_HISTORY_DAYS` | 30 | Days of history kept in the data folder |
 | `SYNWAVE_SIM_CARRIER` | 0 | Shows the figures of a pretend carrier in the simulated readings; nothing is emitted |
