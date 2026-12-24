@@ -10,6 +10,7 @@
 import { localText } from "./programme/time.ts";
 import { isObject } from "./schema.ts";
 
+const PLACEHOLDER_MARK = /\{(station|time|date|weekday|wd|day_month|freq|freq_fm|freqfm|fm_freq|freq_mhz)\}/g;
 export const PS_MODES = ["static", "frames", "scroll", "words", "blocks"] as const;
 export const PS_ALIGNS = ["left", "center", "right"] as const;
 export const SEQUENCE_GROUPS = ["0A", "2A", "14A"] as const;
@@ -112,12 +113,22 @@ function entries<T>(value: unknown, field: string, max: number, fields: string[]
   });
 }
 
+/**
+ * A text for the 8 characters of the name. A placeholder is written longer than what it stands for, so only the rest has to fit;
+ * what does not fit once filled is cut.
+ */
+function screenText(item: Record<string, unknown>, field: string, report: Report, text: Text): string {
+  const written = text(item, "text", 64, field);
+  if (written.replace(PLACEHOLDER_MARK, "").trim().length > 8) report(field, "must be at most 8 characters besides the placeholders");
+  return written;
+}
+
 export const parseFrames = (value: unknown, report: Report, text: Text): PsFrame[] =>
   entries(value, "ps_frames", FRAMES_MAX, ["enabled", "text", "seconds", "repeats"], report, (item, name) => {
     if (item.enabled !== undefined && typeof item.enabled !== "boolean") report(`${name}.enabled`, "must be true or false");
     if (!isSeconds(item.seconds, 0.5, 60)) report(`${name}.seconds`, "must be from 0.5 to 60 seconds in steps of 0.1");
     if (!whole(item.repeats, 1, 16)) report(`${name}.repeats`, "must be a whole number from 1 to 16");
-    return { enabled: item.enabled !== false, text: text(item, "text", 8, `${name}.text`), seconds: item.seconds as number, repeats: item.repeats as number };
+    return { enabled: item.enabled !== false, text: screenText(item, `${name}.text`, report, text), seconds: item.seconds as number, repeats: item.repeats as number };
   });
 
 export const parseMessages = (value: unknown, report: Report, text: Text): RtMessage[] =>
@@ -154,7 +165,7 @@ export const parseSchedule = (value: unknown, report: Report, text: Text): Sched
     if (typeof to !== "string" || !CLOCK.test(to) || to === from) report(`${name}.to`, "must be a time such as 09:00, other than the start");
     if (!whole(priority, 0, 9)) report(`${name}.priority`, "must be a whole number from 0 to 9");
     return {
-      enabled: item.enabled !== false, target: target === "radiotext" ? "radiotext" : "ps", text: text(item, "text", target === "radiotext" ? 64 : 8, `${name}.text`),
+      enabled: item.enabled !== false, target: target === "radiotext" ? "radiotext" : "ps", text: target === "radiotext" ? text(item, "text", 64, `${name}.text`) : screenText(item, `${name}.text`, report, text),
       days: validDays ? [...(days as number[])].sort() : [], from: from as string, to: to as string, priority: priority as number,
     };
   });

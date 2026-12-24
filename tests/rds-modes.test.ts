@@ -159,3 +159,10 @@ test("each user keeps the profile of the editor, which grants nothing", () => {
   const answer = bench.post("/api/v1/rds/settings", "viewer", bench.command("viewer", "rds.settings", "rds", { base_revision: 0, settings: settings() }));
   assert.equal(answer.status, 403);
 });
+
+test("a frame and a timed name may hold placeholders longer than what they stand for", () => {
+  const frame = (text: string) => parseRdsSettings({ ...DEFAULT_RDS, ps_frames: [{ text, seconds: 2, repeats: 1 }] });
+  for (const text of ["{station}", "{weekday}", "{day_month}", "{freq_fm}", "FM {freq}"]) assert.ok("settings" in frame(text), text);
+  assert.ok("problems" in frame("TOO LONG FOR IT {wd}"));
+  assert.ok("problems" in frame("123456789"));
+});
