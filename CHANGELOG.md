@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- Copy of the server contract of SYNWAVE-CORE: it now describes `rows` and `cols` of the analyzer waterfall and its `INVALID_SCHEMA` answer. No change of behaviour.
 - `GET /api/stations/levels` and the orders `ensemble`, `order`, `output`, `setups` and `preview` under `/api/stations`, with the same roles and audit as the other station orders.
 - A refused station order now passes the code and the numbers of the reason (`code`, `params`), so that a client can say it in its own language.
 - RF analyzer: `GET /api/v1/analyzer/waterfall` takes `rows` and `cols` to deliver the waterfall already reduced, keeping the strongest level of each stretch. Without them the answer is the same as before. Tested against a pretend analyzer.
