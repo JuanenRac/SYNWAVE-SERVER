@@ -33,6 +33,7 @@ import { ProgrammeService } from "./programme/service.ts";
 import { RdsService } from "./rds.ts";
 import { NodeRegistry, SimulatedNodes } from "./nodes.ts";
 import { Simulator, SOURCE_ID, systemClock, type Clock, type Fault, type Settings } from "./simulator.ts";
+import { SupervisorLink, type Subsystem } from "./subsystem.ts";
 
 const EVENTS_KEPT = 1000;
 const TRANSACTIONS_KEPT = 1000;
@@ -122,6 +123,8 @@ const CONDITIONS: Record<string, {
   SIM_SENSOR_FAULT: { severity: "WARNING", latched: false, holds: (s) => s.simulator.faults.has("sensor_fault") },
   TELEMETRY_STALE: { severity: "ERROR", latched: false, holds: (s) => s.simulator.health() === "UNKNOWN" },
   SIM_CRITICAL_FAULT: { severity: "CRITICAL", latched: true, holds: (s) => s.simulator.faults.has("critical_fault") },
+  // The supervisor does not answer: nothing about the RF can be read.
+  SUPERVISOR_HEARTBEAT_LOST: { severity: "CRITICAL", latched: false, holds: (s) => s.supervisor?.lost() === true },
   // A mute was asked for and no reading says that it happened.
   RF_MUTE_UNCONFIRMED: {
     severity: "CRITICAL", latched: true, holds: (s) => s.muteRequest?.status === "UNCONFIRMED" && !s.muteRequest.mismatch,
@@ -155,6 +158,10 @@ export class System {
   readonly config: Config;
   readonly clock: Clock;
   readonly simulator: Simulator;
+  /** The link to the supervisor of SYNWAVE-CONTROL; null with the simulator as backend. */
+  readonly supervisor: SupervisorLink | null;
+  /** Who is asked about the RF and told to mute. */
+  readonly subsystem: Subsystem;
   /** The read only link to the RF analyzer; it is asked apart from the readings (server.ts). */
   readonly analyzer: AnalyzerLink;
   /** The readings kept over time. */
@@ -204,6 +211,8 @@ export class System {
     this.config = config;
     this.clock = clock;
     this.simulator = new Simulator(clock, config.freshnessMs, config.samplePeriodMs, config.simulatorCarrier);
+    this.supervisor = config.backend === "supervisor" ? new SupervisorLink(config.supervisorSocket, clock, config.freshnessMs) : null;
+    this.subsystem = this.supervisor ?? this.simulator;
     this.analyzer = new AnalyzerLink(config.analyzer, clock);
     this.simulator.carrierAllowed = () => this.muteRequest === null;
     for (const fault of faults) this.simulator.faults.add(fault);
@@ -220,6 +229,8 @@ export class System {
     this.preferences = new PreferencesStore(config.dataDir, () => clock.wall().getTime());
     this.history = new History(clock, config.dataDir, config.historyIntervalMs, () => Number(this.written["system.history_days"] ?? config.historyDays));
     this.tick();
+    // A reading that arrives between two ticks confirms a mute without waiting for the next one.
+    if (this.supervisor !== null) this.supervisor.onReading = () => this.watchMute();
     if (!restored || this.programme.loadFailed || this.rds.loadFailed || this.nodes.loadFailed || this.inputs.loadFailed || this.preferences.loadFailed) this.raise("STATE_NOT_RESTORED");
   }
 
@@ -249,7 +260,7 @@ export class System {
     this.audit.push(...saved.audit.slice(-this.config.auditKept));
     this.referenceLostAt = saved.reference_lost_at ?? null;
     // A request that was pending has to be confirmed again: its deadline is over.
-    this.muteRequest = saved.mute === null ? null : { ...saved.mute, expiresAt: this.clock.mono(), afterReading: this.simulator.readingNumber() };
+    this.muteRequest = saved.mute === null ? null : { ...saved.mute, expiresAt: this.clock.mono(), afterReading: this.subsystem.mark() };
     if ([...this.alarms.values()].some((alarm) => alarm.active && alarm.severity === "CRITICAL")) this.moveTransmitter("FAULT_MUTED");
   }
 
@@ -284,7 +295,7 @@ export class System {
    * disarmed. No alarm that is active here is closed, and the audit of both is kept.
    */
   restoreBackup(saved: SavedState): void {
-    if (this.simulator.muteConfirmed() !== true || this.simulator.disarmed() !== true) {
+    if (this.subsystem.muteConfirmed() !== true || this.subsystem.disarmed() !== true) {
       throw new ApiError("INTERLOCK_OPEN", "A backup is restored only with the transmitter muted and disarmed.");
     }
     const limits = this.config.transactionLimits;
@@ -314,8 +325,8 @@ export class System {
 
   /** True only when RF is confirmed off; null when it cannot be known. A pretend carrier counts as RF on. */
   rfOff(): boolean | null {
-    const mute = this.simulator.muteConfirmed();
-    const disarmed = this.simulator.disarmed();
+    const mute = this.subsystem.muteConfirmed();
+    const disarmed = this.subsystem.disarmed();
     if (mute === null || disarmed === null) return null;
     const carrier = this.config.simulatorCarrier && this.muteRequest === null;
     return mute && disarmed && !carrier && this.transmitter !== "TX_ACTIVE";
@@ -462,6 +473,11 @@ export class System {
   /** One reading of the subsystem, and what follows from it: alarms, expiry and the loss of the link. */
   tick(): void {
     this.simulator.sample();
+    if (this.supervisor !== null) {
+      // A mute that nothing has confirmed yet is sent again: taking the RF off twice does no harm.
+      if (this.muteRequest !== null && this.muteRequest.status !== "CONFIRMED") this.supervisor.orderMute();
+      void this.supervisor.poll();
+    }
     if (this.simulator.health() === "UNKNOWN") this.interrupt();
     this.history.record(() => this.simulator.telemetry());
     this.watchMute();
@@ -544,7 +560,10 @@ export class System {
     const now = this.clock.wall().toISOString();
     const alarm: Alarm = { alarm_id: randomUUID(), ...subject, started_at: now, updated_at: now, active: true };
     this.alarms.set(alarm.alarm_id, alarm);
-    if (alarm.severity === "CRITICAL") this.moveTransmitter("FAULT_MUTED");
+    if (alarm.severity === "CRITICAL") {
+      this.moveTransmitter("FAULT_MUTED");
+      this.subsystem.orderMute();
+    }
     this.emit("FAULT_RAISED", alarm.severity, { alarm_id: alarm.alarm_id, code: alarm.code, source: alarm.source });
   }
 
@@ -564,7 +583,10 @@ export class System {
 
   private close(code: string): void {
     const alarm = this.activeAlarm(code);
-    if (alarm !== undefined) this.retire(alarm);
+    if (alarm === undefined) return;
+    this.retire(alarm);
+    // The link with the supervisor is the one critical alarm that closes by itself; what it stopped stays stopped.
+    if (code === "SUPERVISOR_HEARTBEAT_LOST") this.recover();
   }
 
   private retire(alarm: Alarm): void {
@@ -664,9 +686,11 @@ export class System {
   }
 
   transmitterView() {
-    const canonical = canonicalState(this.transmitter, this.simulator.disarmed());
+    // With the server itself stopped and healthy, the supervisor says where the unit is.
+    const supervised = this.supervisor !== null && this.transmitter === "STOPPED" ? (this.supervisor.state() ?? "DISCOVERY") : null;
+    const canonical = supervised ?? canonicalState(this.transmitter, this.subsystem.disarmed());
     const localOnly = this.simulator.localOnly();
-    const mute = this.simulator.muteConfirmed();
+    const mute = this.subsystem.muteConfirmed();
     const request = this.muteRequest;
     return {
       ...(request === null ? {} : {
@@ -677,7 +701,7 @@ export class System {
           deadline: request.deadline,
         },
       }),
-      mute_feedback: this.simulator.muteReadings(),
+      mute_feedback: this.subsystem.muteReadings(),
       reference: this.referenceView(),
       // A lock that cannot be read is taken as set.
       local_only: { locked: localOnly !== false, readable: localOnly !== null },
@@ -686,9 +710,9 @@ export class System {
       reason: this.stateReason(canonical),
       rf_condition: rfCondition(this.transmitter, mute),
       transmit: "inhibited",
-      // The simulator reports none of the readiness conditions, so every one of them blocks.
+      // Neither backend reports of the readiness conditions, so every one of them blocks.
       blockers: txBlockers({
-        NO_LATCHED_FAULT: { value: !this.latchedFault(), ageMs: this.simulator.ageMs(), limitMs: this.config.freshnessMs },
+        NO_LATCHED_FAULT: { value: !this.latchedFault() && (this.supervisor === null || this.supervisor.fault() === ""), ageMs: this.simulator.ageMs(), limitMs: this.config.freshnessMs },
       }),
     };
   }
@@ -803,8 +827,8 @@ export class System {
       activeGeneration: this.generation,
       stagedDigest: digestOf(record.settings),
       expired: this.clock.mono() >= record.expiresAt,
-      muteConfirmed: this.simulator.muteConfirmed(),
-      disarmed: this.simulator.disarmed(),
+      muteConfirmed: this.subsystem.muteConfirmed(),
+      disarmed: this.subsystem.disarmed(),
       hardwareCompatible: this.simulator.hardwareCompatible(),
       latchedFault: this.latchedFault(),
     });
@@ -853,10 +877,11 @@ export class System {
         requestedAt: new Date(now).toISOString(),
         deadline: new Date(now + this.config.muteConfirmMs).toISOString(),
         expiresAt: this.clock.mono() + this.config.muteConfirmMs,
-        afterReading: this.simulator.readingNumber(),
+        afterReading: this.subsystem.mark(),
         mismatch: false,
       };
     }
+    this.subsystem.orderMute();
     return this.transmitterView();
   }
 
@@ -867,8 +892,8 @@ export class System {
   private watchMute(): void {
     const request = this.muteRequest;
     if (request === null) return;
-    const muted = this.simulator.muteConfirmed();
-    const read = muted === true && this.simulator.readingNumber() > request.afterReading;
+    const muted = this.subsystem.muteConfirmed();
+    const read = muted === true && this.subsystem.readingNumber() > request.afterReading;
     let next: MuteStatus = request.status;
     if (request.status === "REQUESTED") {
       if (this.clock.mono() >= request.expiresAt) next = "UNCONFIRMED";

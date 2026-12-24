@@ -45,7 +45,7 @@ GPL-3.0-or-later - see LICENSE
 | Stack | Node.js 22+, TypeScript |
 | Target | Linux on the compute module |
 | License | GPL-3.0-or-later |
-| Tests | 331 (`node --test`) |
+| Tests | 338 (`node --test`) |
 
 ## 📡 What it is
 

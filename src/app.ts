@@ -39,7 +39,7 @@ const SECURITY_HEADERS = {
 /** How the updates see the transmitter, and where their notices go. */
 export function updateHooks(system: System): UpdateHooks {
   return {
-    quiet: () => system.simulator.muteConfirmed() === true && system.simulator.disarmed() === true && system.transmitter !== "TX_ACTIVE",
+    quiet: () => system.subsystem.muteConfirmed() === true && system.subsystem.disarmed() === true && system.transmitter !== "TX_ACTIVE",
     notice: (type, payload) => system.emit(type, type === "UPDATE_SCHEDULED_DROPPED" ? "WARNING" : "INFO", payload),
   };
 }

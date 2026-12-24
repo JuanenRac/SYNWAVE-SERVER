@@ -25,7 +25,7 @@ const api = new Api(system, loadSecurity(config.securityFile));
 const maintenance: Maintenance = { log, restart: () => process.exit(RESTART_EXIT) };
 const updates = new UpdateManager(config.update, undefined, undefined, updateHooks(system));
 createSynwaveServer(api, updates, maintenance).listen(config.port, config.host, () => {
-  console.log(`SYNWAVE-SERVER listening on http://${config.host}:${config.port} (simulated subsystem, transmit inhibited)`);
+  console.log(`SYNWAVE-SERVER listening on http://${config.host}:${config.port} (simulated ${config.backend === "supervisor" ? "subsystem, supervisor link" : "subsystem"}, transmit inhibited)`);
 });
 setInterval(() => {
   system.tick();

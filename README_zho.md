@@ -45,7 +45,7 @@ GPL-3.0-or-later - see LICENSE
 | 技术栈 | Node.js 22+, TypeScript |
 | 目标环境 | 计算模块上的 Linux |
 | 许可证 | GPL-3.0-or-later |
-| 测试 | 331 (`node --test`) |
+| 测试 | 338 (`node --test`) |
 
 ## 📡 项目简介
 

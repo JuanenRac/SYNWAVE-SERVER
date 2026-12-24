@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- Link with the supervisor of SYNWAVE-CONTROL (`SYNWAVE_BACKEND=supervisor`, `SYNWAVE_SUPERVISOR_SOCKET`; the default stays the simulator): the RF state and the three mute readings come from it, a request to mute is sent to it and confirmed only by a later reading, and a critical alarm sends it too. Without an answer everything about the RF is unknown and `SUPERVISOR_HEARTBEAT_LOST` is raised. No order to arm or to transmit exists. Simulation only.
 - README (eight languages): readings, analyzer and alarm notices under what is here today and the number of automated tests.
 - Check before putting the unit to work (`GET /api/v1/preflight`): what holds, what blocks and what nobody can tell; it cannot arm.
 - Report of a month (`GET /api/v1/reports/monthly`): hours recorded and with forward power, interruptions, alarms and requests to mute, from simulated readings.

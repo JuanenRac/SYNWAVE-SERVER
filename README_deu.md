@@ -45,7 +45,7 @@ GPL-3.0-or-later - see LICENSE
 | Technik | Node.js 22+, TypeScript |
 | Ziel | Linux auf dem Rechenmodul |
 | Lizenz | GPL-3.0-or-later |
-| Tests | 331 (`node --test`) |
+| Tests | 338 (`node --test`) |
 
 ## 📡 Worum es geht
 
