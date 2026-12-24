@@ -178,3 +178,12 @@ All off by default.
 | `SYNWAVE_AGENT_ALLOW_DOWNGRADE` | agent | Accept an older version |
 | `SYNWAVE_UPDATE_PREFIX` | agent | Where the programs live (`/opt/synwave`) |
 | `SYNWAVE_AGENT_HEALTH_URL` | agent | Health address asked after a restart |
+
+## DAB+ streaming stations
+
+Off unless both are set. The server passes the list, the orders and the audio of the station service of SYNWAVE-MUX (`synwave_stations.py`) on the same computer. Nothing is transmitted.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `SYNWAVE_STATIONS_URL` | empty | `http://127.0.0.1:8480`; only an address of this computer |
+| `SYNWAVE_STATIONS_TOKEN_FILE` | empty | The file with the key of the service |

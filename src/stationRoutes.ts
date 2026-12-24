@@ -1,0 +1,137 @@
+// =============================================================================
+// SYNWAVE - src/stationRoutes.ts
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
+// The routes of the DAB+ streaming stations, apart from /api/v1 like the other
+// routes of the machine: every role that reads may look and listen, the role
+// that may configure changes them, and every order is audited.
+import express, { type Request, type Response, type Router } from "express";
+import type { Api } from "./api.ts";
+import { ApiError } from "./errors.ts";
+import { isObject } from "./schema.ts";
+import { authorise, type Identity } from "./security.ts";
+import { askStations, LOGO_MAX, openStations, readAnswer } from "./stations.ts";
+
+/** How often a session that is listening is looked at again. */
+const RECHECK_MS = 5_000;
+
+export function stationRoutes(api: Api): Router {
+  const router = express.Router();
+  const small = express.json({ limit: "16kb" });
+  const picture = express.raw({ type: () => true, limit: LOGO_MAX });
+  const config = () => api.system.config.stations;
+
+  const refused = (response: Response, thrown: unknown) => {
+    const answer = api.refusal(thrown);
+    response.status(answer.status).set("Cache-Control", "no-store").json(answer.body);
+  };
+  const reader = (request: Request): Identity => {
+    const identity = api.authenticate(api.clientAddress(request), request.headers.authorization);
+    authorise(api.security, identity, "read");
+    return identity;
+  };
+  /** The number of a station, or null. */
+  const ident = (request: Request): number => {
+    const text = String(request.params.id ?? "");
+    if (!/^[0-9]{1,2}$/.test(text)) throw new ApiError("NOT_FOUND");
+    return Number(text);
+  };
+
+  router.get("/", async (request: Request, response: Response) => {
+    try {
+      reader(request);
+      const enabled = config().url !== "";
+      const report = enabled ? await askStations(config(), "GET", "/status") : null;
+      response.status(200).set("Cache-Control", "no-store").json(api.reply({ enabled, report }).body);
+    } catch (thrown) {
+      refused(response, thrown);
+    }
+  });
+
+  router.get("/:id/logo", async (request: Request, response: Response) => {
+    try {
+      reader(request);
+      const answer = await openStations(config(), "GET", `/stations/${ident(request)}/logo`);
+      const data = await readAnswer(answer);
+      const type = String(answer.headers["content-type"] ?? "");
+      if (answer.statusCode !== 200 || !/^image\/(png|jpeg|gif|webp)$/.test(type)) throw new ApiError("NOT_FOUND");
+      response.status(200).set({ "Cache-Control": "no-store", "Content-Type": type, "X-Content-Type-Options": "nosniff" }).end(data);
+    } catch (thrown) {
+      refused(response, thrown);
+    }
+  });
+
+  router.get("/:id/listen", async (request: Request, response: Response) => {
+    try {
+      reader(request);
+      const authorization = request.headers.authorization ?? "";
+      const answer = await openStations(config(), "GET", `/listen/${ident(request)}`, undefined, 15_000);
+      if (answer.statusCode !== 200) {
+        answer.destroy();
+        throw new ApiError(answer.statusCode === 404 ? "NOT_FOUND" : "BUSY");
+      }
+      const recheck = setInterval(() => {
+        if (!api.stillReads(authorization)) response.destroy();
+      }, RECHECK_MS);
+      response.on("close", () => {
+        clearInterval(recheck);
+        answer.destroy();
+      });
+      answer.on("error", () => response.destroy());
+      response.status(200).set({
+        "Cache-Control": "no-store", "Content-Type": "application/octet-stream", "X-Audio-Format": "s16le; rate=48000; channels=2",
+      });
+      answer.pipe(response);
+    } catch (thrown) {
+      refused(response, thrown);
+    }
+  });
+
+  /** An order: who, what it names, its body read only once allowed, and its end in the audit. */
+  const order = (
+    path: string, action: string, body: typeof small,
+    run: (request: Request) => Promise<unknown>,
+  ) => {
+    router.post(path, async (request: Request, response: Response) => {
+      let identity: Identity;
+      try {
+        identity = api.authenticate(api.clientAddress(request), request.headers.authorization);
+      } catch (thrown) {
+        refused(response, thrown);
+        return;
+      }
+      const id = String(request.params.id ?? "");
+      const audit = (outcome: string) => api.system.record({
+        actor: identity.actor, role: identity.role, action, target: /^[0-9]{1,2}$/.test(id) ? `station-${id}` : "stations", outcome,
+      });
+      try {
+        authorise(api.security, identity, "configure");
+        await new Promise<void>((done, fail) => body(request, response, (error?: unknown) =>
+          (error ? fail(new ApiError((error as { status?: number }).status === 413 ? "PAYLOAD_TOO_LARGE" : "INVALID_SCHEMA")) : done())));
+        const data = await run(request);
+        audit("ACCEPTED");
+        response.status(200).set("Cache-Control", "no-store").json(api.reply(data).body);
+      } catch (thrown) {
+        audit(String((thrown as ApiError).details?.reason ?? (thrown as ApiError).code ?? "INTERNAL_FAULT"));
+        refused(response, thrown);
+      }
+    });
+  };
+
+  const fields = (request: Request): Buffer => {
+    if (!isObject(request.body)) throw new ApiError("INVALID_SCHEMA");
+    return Buffer.from(JSON.stringify(request.body), "utf8");
+  };
+
+  order("/", "station.add", small, (request) => askStations(config(), "POST", "/stations", fields(request)));
+  order("/monitor", "station.monitor", small, (request) => askStations(config(), "POST", "/monitor", fields(request)));
+  order("/:id", "station.change", small, (request) => askStations(config(), "PUT", `/stations/${ident(request)}`, fields(request)));
+  order("/:id/delete", "station.remove", small, (request) => askStations(config(), "DELETE", `/stations/${ident(request)}`));
+  order("/:id/logo", "station.logo", picture, (request) => {
+    if (!Buffer.isBuffer(request.body) || request.body.length === 0) throw new ApiError("INVALID_SCHEMA");
+    return askStations(config(), "PUT", `/stations/${ident(request)}/logo`, request.body);
+  });
+  order("/:id/logo/delete", "station.logo_remove", small, (request) => askStations(config(), "DELETE", `/stations/${ident(request)}/logo`));
+  return router;
+}

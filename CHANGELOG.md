@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- DAB+ streaming stations of SYNWAVE-MUX from the server (`/api/stations`): the list with what each one plays, its levels, title and alarms; adding, changing and removing with their logos (permission `configure`, the engineer by default, audited); listening to a station and playing one on the audio output of the computer. Off unless `SYNWAVE_STATIONS_URL` and `SYNWAVE_STATIONS_TOKEN_FILE` are set; the address has to be of this computer. These routes are not in the OpenAPI contract yet. Tried against a stand-in only.
 - Screen of the equipment, with PINs on: arming and activating from a PIN session behind `SYNWAVE_PANEL_ARM=1` (off by default, simulation only); clearing a fault from it for the roles that may; the session now ends after `SYNWAVE_PANEL_SESSION_S` seconds with nobody there, with `POST /api/auth/pin-touch`; `GET /api/auth/panel` says how PINs work and whether the unit was ever set up; a token marked `"panel": true` may only read and mute; its orders are audited with the reason `screen`. A user with two-factor may use a PIN.
 
 - A multiplex configuration can be applied to the DAB chain service of the same computer and taken back (`GET` and `POST /api/v1/dab/multiplex`, `POST /api/v1/dab/multiplex/revert`), with the permission `configure`, a confirmation and the order and its result in the audit. Off unless `SYNWAVE_DAB_APPLY_FILE` is set. Simulation; not tried on hardware.
