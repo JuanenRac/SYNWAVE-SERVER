@@ -12,6 +12,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { createSynwaveServer } from "../src/app.ts";
+import { permissionsOf, parseSecurity } from "../src/security.ts";
+import { base32, code, STEP_MS } from "../src/totp.ts";
 import { build, removeFolder, TOKENS } from "./helpers.ts";
 
 const folders: string[] = [];
@@ -26,6 +28,7 @@ async function serve(env: Record<string, string> = {}) {
   const data = mkdtempSync(join(tmpdir(), "synwave-pin-"));
   folders.push(data);
   const bench = build({ SYNWAVE_DATA_DIR: data, ...env });
+  if (env.PANEL_TOKEN === "1") bench.api.security.users.find((item) => item.actor === "operator-1")!.panel = true;
   const server = createSynwaveServer(bench.api);
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -74,7 +77,7 @@ test("a PIN session does less than the user and ends by itself", async () => {
     const token = answer.body.data.token as string;
     const me = (await server.call("/api/v1/me", token)).body.data;
     assert.equal(me.actor, "boss");
-    assert.deepEqual(me.permissions, ["read", "acknowledge", "inhibit"]);
+    assert.deepEqual(me.permissions, ["read", "acknowledge", "inhibit", "clear_fault"]);
     // administration does not know this session
     assert.equal((await server.call("/api/admin/users", token)).status, 401);
     assert.equal((await server.call("/api/auth/pin", token, { password: PASSWORD, pin: PIN })).status, 401);
@@ -137,6 +140,91 @@ test("a PIN of the wrong shape is refused", async () => {
   const server = await serve({ SYNWAVE_PANEL_PIN: "1" });
   try {
     assert.equal((await server.user("ana", "operator", "1234")).pin?.status, 400);
+  } finally {
+    server.close();
+  }
+});
+
+test("the screen learns how PINs work here and whether the unit was ever set up", async () => {
+  const server = await serve({ SYNWAVE_PANEL_PIN: "1", SYNWAVE_PANEL_SESSION_S: "1800" });
+  try {
+    const fresh = await server.call("/api/auth/panel", TOKENS.viewer);
+    assert.deepEqual(fresh.body.data, { pin: true, arm: false, idle_s: 1800, commissioned: false });
+    await server.user("ana", "operator");
+    assert.equal((await server.call("/api/auth/panel", TOKENS.viewer)).body.data.commissioned, true);
+    assert.equal((await server.call("/api/auth/panel", "none")).status, 401);
+  } finally {
+    server.close();
+  }
+});
+
+test("the session ends after a time with nobody there, not while somebody is", async () => {
+  const server = await serve({ SYNWAVE_PANEL_PIN: "1", SYNWAVE_PANEL_SESSION_S: "60" });
+  try {
+    await server.user("ana", "operator");
+    const token = (await server.signIn("ana", PIN)).body.data.token as string;
+    server.advance(40_000);
+    // the screen reading by itself is not a person
+    assert.equal((await server.call("/api/v1/me", token)).status, 200);
+    assert.equal((await server.call("/api/auth/pin-touch", token, {})).status, 200);
+    server.advance(40_000);
+    assert.equal((await server.call("/api/v1/me", token)).status, 200);
+    server.advance(20_000);
+    assert.equal((await server.call("/api/v1/me", token)).status, 401);
+    assert.equal((await server.call("/api/auth/pin-touch", token, {})).status, 401);
+    assert.equal((await server.call("/api/auth/pin-touch", TOKENS.viewer, {})).status, 403);
+  } finally {
+    server.close();
+  }
+});
+
+test("arming from the screen is a switch of its own", async () => {
+  const off = await serve({ SYNWAVE_PANEL_PIN: "1" });
+  const on = await serve({ SYNWAVE_PANEL_PIN: "1", SYNWAVE_PANEL_ARM: "1" });
+  try {
+    for (const [server, expected] of [[off, false], [on, true]] as const) {
+      await server.user("ana", "operator");
+      const token = (await server.signIn("ana", PIN)).body.data.token as string;
+      const permissions = (await server.call("/api/v1/me", token)).body.data.permissions as string[];
+      assert.equal(permissions.includes("arm") && permissions.includes("transmit"), expected);
+      assert.equal((await server.call("/api/auth/panel", token)).body.data.arm, expected);
+    }
+  } finally {
+    off.close();
+    on.close();
+  }
+});
+
+test("with PINs on, the token marked as the screen only reads and mutes", async () => {
+  const on = await serve({ SYNWAVE_PANEL_PIN: "1", PANEL_TOKEN: "1" });
+  const off = await serve({ PANEL_TOKEN: "1" });
+  try {
+    assert.deepEqual((await on.call("/api/v1/me", TOKENS.operator)).body.data.permissions, ["read", "inhibit"]);
+    assert.ok((await off.call("/api/v1/me", TOKENS.operator)).body.data.permissions.includes("programme"));
+    const security = parseSecurity({ tokens: [{ actor: "screen", role: "engineer", token_sha256: "0".repeat(64), panel: true }] });
+    assert.deepEqual(permissionsOf(security, { actor: "screen", role: "engineer", panel: true }).configure, []);
+    assert.throws(() => parseSecurity({ tokens: [{ actor: "a", role: "viewer", token_sha256: "0".repeat(64), panel: "yes" }] }), /panel/);
+  } finally {
+    on.close();
+    off.close();
+  }
+});
+
+test("a user with two-factor sets a PIN with the code and signs in on the screen with the PIN", async () => {
+  const server = await serve({ SYNWAVE_PANEL_PIN: "1" });
+  try {
+    const { session } = await server.user("ana", "operator", null);
+    const started = (await server.call("/api/auth/two-factor/start", session, { password: PASSWORD })).body.data;
+    const names = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+    const bits = [...(started.secret as string)].map((letter) => names.indexOf(letter).toString(2).padStart(5, "0")).join("");
+    const secret = Buffer.from((bits.match(/.{8}/g) ?? []).map((byte) => Number.parseInt(byte, 2)));
+    assert.equal(base32(secret), started.secret);
+    const now = () => code(secret, Math.floor(server.clock.wall().getTime() / STEP_MS));
+    assert.equal((await server.call("/api/auth/two-factor/confirm", session, { code: now() })).status, 200);
+    server.advance(STEP_MS);
+    const again = (await server.call("/api/auth/login", "none", { user: "ana", password: PASSWORD, code: now() })).body.data.token;
+    assert.equal((await server.call("/api/auth/pin", again, { password: PASSWORD, pin: PIN })).status, 200);
+    assert.equal((await server.signIn("ana", PIN)).status, 200);
   } finally {
     server.close();
   }
