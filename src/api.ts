@@ -296,7 +296,7 @@ export class Api {
       { method: "GET", path: "/api/v1/dab/multiplex", permission: "read", run: () => system.multiplexView() },
       {
         method: "POST", path: "/api/v1/dab/multiplex", permission: "configure", action: "multiplex.apply", target: () => "multiplex",
-        run: (command, { identity }) => system.sendMultiplex(identity, "apply", command.parameters?.confirm, command.parameters?.multiplex),
+        run: (command, { identity }) => system.sendMultiplex(identity, "apply", command.parameters?.confirm, command.parameters?.multiplex, command.parameters?.network),
       },
       {
         method: "POST", path: "/api/v1/dab/multiplex/revert", permission: "configure", action: "multiplex.revert", target: () => "multiplex",

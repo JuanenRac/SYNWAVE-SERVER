@@ -20,6 +20,14 @@ const RECHECK_MS = 5_000;
 /** The channel modes a station may name; which of them a codec takes is for the station service to say. */
 const CHANNEL_MODES = ["stereo", "mono", "joint_stereo", "dual_mono", "parametric_stereo"];
 
+/** An order that only switches ZeroMQ and live changes off or takes every further destination away. */
+const turnsNetworkOff = (body: Record<string, unknown>) => {
+  const entries = Object.entries(body);
+  return entries.length > 0 && entries.every(([name, value]) => (name === "destinations"
+    ? Array.isArray(value) && value.length === 0
+    : (name === "zmq_enabled" || name === "watch_multiplex") && value === false));
+};
+
 export function stationRoutes(api: Api): Router {
   const router = express.Router();
   const small = express.json({ limit: "16kb" });
@@ -184,6 +192,9 @@ export function stationRoutes(api: Api): Router {
     return ["save", "load", "duplicate", "delete", "new"].includes(asked) ? `station.setup_${asked}` : "station.setup";
   };
   order("/ensemble", "station.ensemble", small, switched("ensemble", (request) => askStations(config(), "PUT", "/ensemble", fields(request))));
+  // ZeroMQ, live changes of the multiplex and further EDI destinations; the station service checks every value.
+  order("/network", "station.network", small,
+    offAlways("network", turnsNetworkOff, (request) => askStations(config(), "PUT", "/network", fields(request))));
   order("/output", "station.output", small, offAlways("output", (body) => body.running === false, post("/output")));
   order("/order", "station.order", small, switched("order", post("/order")));
   order("/setups", setupAction, small, switched("setups", post("/setups")));

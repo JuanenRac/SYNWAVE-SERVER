@@ -90,6 +90,15 @@ export interface DabChain {
   multiplex_updates: number | null;
   multiplex_refused: string | null;
   destinations: ChainDestination[];
+  /** The network settings in use, as the service writes them; null from a service that does not. */
+  network: ChainNetworkSettings | null;
+}
+
+export interface ChainNetworkSettings {
+  zmq_enabled: boolean;
+  watch_multiplex: boolean;
+  inputs: { subchannel: number; address: string; port: number }[];
+  destinations: { id: number; kind: (typeof DESTINATION_KINDS)[number]; address: string; port: number; pft: boolean; fec: number | null; enabled: boolean }[];
 }
 
 type Env = Record<string, string | undefined>;
@@ -112,7 +121,7 @@ export function dabChainConfigFrom(env: Env): DabChainConfig {
 const unknown = (link: ChainLink, age_ms: number | null = null, timestamp_utc: string | null = null): DabChain => ({
   link, origin: "SIMULATED", age_ms, timestamp_utc, state: null, uptime_s: null, ensemble: null,
   frames: null, alarms: null, restarts: null, stalls: null, processes: [], subchannels: [],
-  multiplex_updates: null, multiplex_refused: null, destinations: [],
+  multiplex_updates: null, multiplex_refused: null, destinations: [], network: null,
 });
 
 /** The text of a regular file of at most CHAIN_FILE_MAX bytes; null when it is larger. Throws when it cannot be read. */
@@ -196,6 +205,16 @@ const destination = (item: Document): ChainDestination => ({
   discarded: optional(item.discarded, count),
 });
 
+const network = (document: Document): ChainNetworkSettings => ({
+  zmq_enabled: flag(document.zmq_enabled),
+  watch_multiplex: flag(document.watch_multiplex),
+  inputs: list(document.inputs, SUBCHANNEL_MAX + 1).map((item) => ({ subchannel: ident(item.subchannel), address: text(item.address, 64), port: count(item.port) })),
+  destinations: list(document.destinations, DESTINATION_MAX).map((item) => ({
+    id: count(item.id), kind: oneOf(DESTINATION_KINDS, item.kind), address: text(item.address, 64), port: count(item.port),
+    pft: flag(item.pft), fec: optional(item.fec, count), enabled: flag(item.enabled),
+  })),
+});
+
 function figures(document: Document): Omit<DabChain, "link" | "origin" | "age_ms" | "timestamp_utc"> {
   const processes = list(document.processes, PROCESS_MAX).map((item): ChainProcess => ({
     name: text(item.name, 32),
@@ -254,6 +273,7 @@ function figures(document: Document): Omit<DabChain, "link" | "origin" | "age_ms
     multiplex_updates: mux === null ? null : optional(mux.multiplex_updates, count),
     multiplex_refused: mux === null ? null : optional(mux.multiplex_refused, reason),
     destinations: mux === null || mux.destinations === undefined ? [] : list(mux.destinations, DESTINATION_MAX).map(destination),
+    network: optional(document.network, (value) => network(object(value))),
   };
 }
 
@@ -308,6 +328,7 @@ export interface ChainApply {
   detail: string;
   revision: string | null;
   can_revert: boolean;
+  takes_network: boolean;
 }
 
 /** What the service says about configurations handed to it; null when it takes none or nothing can be known. */
@@ -323,6 +344,7 @@ export function readDabApply(config: DabChainConfig, clock: Clock): { link: Chai
       detail: text(given.detail, 200),
       revision: optional(given.revision, (value) => text(value, 64)),
       can_revert: given.can_revert === true,
+      takes_network: given.takes_network === true,
     };
     return { link: "ok", apply };
   } catch {

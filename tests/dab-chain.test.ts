@@ -137,3 +137,16 @@ test("the age that makes a file old can be set, within limits", () => {
   assert.equal(loadConfig({ SYNWAVE_DAB_CHAIN_STALE_MS: "20000" }).dabChain.staleMs, 20000);
   for (const bad of ["10", "200000", "5s"]) assert.throws(() => loadConfig({ SYNWAVE_DAB_CHAIN_STALE_MS: bad }), /SYNWAVE_DAB_CHAIN_STALE_MS/);
 });
+
+test("the network settings in use are shown as written, and null from a service without them", () => {
+  write(statistics());
+  assert.equal(chainOf(on())!.network, null);
+  const network = {
+    zmq_enabled: true, watch_multiplex: false, inputs: [{ subchannel: 1, address: "127.0.0.1", port: 9201 }],
+    destinations: [{ id: 2, kind: "tcp", address: "192.0.2.10", port: 12000, pft: false, fec: null, enabled: false }],
+  };
+  write(statistics({ network }));
+  assert.deepEqual(chainOf(on())!.network, network);
+  write(statistics({ network: { ...network, zmq_enabled: "on" } }));
+  assert.equal(chainOf(on())!.link, "invalid");
+});

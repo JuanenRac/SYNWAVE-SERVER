@@ -764,8 +764,8 @@ export class System {
   }
 
   /** An order of a person to change the multiplex of the DAB chain, or to take the last change back. */
-  sendMultiplex(who: { actor: string; role: AuditEntry["role"] }, action: MultiplexAction, confirm: unknown, text?: unknown) {
-    const view = this.dabMultiplex.send(action, confirm, text);
+  sendMultiplex(who: { actor: string; role: AuditEntry["role"] }, action: MultiplexAction, confirm: unknown, text?: unknown, network?: unknown) {
+    const view = this.dabMultiplex.send(action, confirm, text, network);
     this.multiplexOrder = { request_id: view.request_id as string, actor: who.actor, role: who.role, since: this.clock.mono() };
     this.emit("DAB_MULTIPLEX_ORDERED", "WARNING", { actor: who.actor, action });
     return view;

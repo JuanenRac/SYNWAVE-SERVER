@@ -140,3 +140,24 @@ test("what cannot be a configuration is refused before it is written", () => {
   assert.equal(existsSync(request), false);
   assert.equal(multiplexProblem(CONF.replaceAll("\n", "\r\n")), null);
 });
+
+const NETWORK = { zmq_enabled: true, watch_multiplex: false, inputs: [{ subchannel: 1, address: "127.0.0.1", port: 9201 }], destinations: [] };
+
+test("network settings are applied alone or with the multiplex, only where the service takes them", () => {
+  service(0);
+  const bench = on();
+  assert.equal(view(bench).takes_network, false);
+  assert.equal(reason(apply(bench, { network: NETWORK, confirm: true })), "network_not_taken");
+  service(0, { takes_network: true });
+  assert.equal(view(bench).takes_network, true);
+  for (const network of [null, "on", { other: 1 }, { zmq_enabled: "yes" }, { inputs: {} }, { destinations: new Array(17).fill({}) }]) {
+    assert.equal(apply(bench, { network, confirm: true }).status, 400, JSON.stringify(network));
+  }
+  assert.equal(apply(bench, { confirm: true }).status, 400);
+  assert.equal(reason(apply(bench, { network: NETWORK })), "confirmation_required");
+  assert.equal(apply(bench, { network: NETWORK, confirm: true }).status, 200);
+  assert.deepEqual([written().network, "multiplex" in written()], [NETWORK, false]);
+  rmSync(request, { force: true });
+  assert.equal(apply(bench, { multiplex: CONF, network: NETWORK, confirm: true }).status, 200);
+  assert.deepEqual([written().network, written().multiplex], [NETWORK, CONF]);
+});
