@@ -126,6 +126,8 @@ A backup is encrypted (AES-256-GCM, key by scrypt from the passphrase) and holds
 | `GET /api/v1/telemetry/fm` | `read` |
 | `GET /api/v1/telemetry/dab` | `read` |
 | `GET /api/v1/telemetry/catalog` | `read` |
+| `GET /api/v1/history` | `read` |
+| `GET /api/v1/history/export` | `read` |
 | `GET /api/v1/alarms` | `read` |
 | `GET /api/v1/events` | `read` |
 | `GET /api/v1/configs` | `read` |
@@ -366,6 +368,14 @@ A change of status of an enrolled node is the event `NODE_STATUS`; `NODE_ENROLLE
 `GET /api/v1/telemetry/fm` and `/dab` answer `{"channels": [...]}`: a snapshot for each channel switched on in the settings, or for channel 1 when none is (`fm-telemetry` and `dab-telemetry` schemas 1.0: audio levels, multiplex signal and spectrum, pilot, RDS; ensemble, sub-channels, services, FIC, MSC, ETI, EDI, TIST and errors).
 
 Everything says `"origin": "SIMULATED"`: there is no hardware and every figure is made up. A client shows it as simulated. The pretend equipment has no carrier, so power is 0 and the figures that need one are null; `SYNWAVE_SIM_CARRIER=1` shows the figures of a pretend carrier, which a request to mute takes away. Neither emits anything nor moves the transmitter.
+
+## History
+
+One line of all the readings is kept every `SYNWAVE_HISTORY_INTERVAL_MS` (10 s), in one file for each UTC day under `history/` of the data folder, for `SYNWAVE_HISTORY_DAYS` (30). Without a data folder only the latest 720 lines are kept, in memory. A figure that is not valid is kept as null. The history is not part of a backup.
+
+`GET /api/v1/history?metric_id=pa.forward_power&instance=1&from=...&to=...&limit=...` answers `{metric_id, instance, unit, origin, from, to, thinned, points: [{t, value, min, max}]}`. `to` is now and `from` one hour before it when not given; the range is at most 31 days; more lines than `limit` (1000, at most 5000) are gathered in equal spans of time, with their mean, minimum and maximum.
+
+`GET /api/v1/history/export?metric_id=pa.forward_power%231,thermal.board_temperature&from=...&to=...` answers `{filename, format, rows, truncated, csv}`, where `csv` is the file: `timestamp_utc,metric_id,instance,value,unit,origin`. Without `metric_id` every quantity is exported; `#instance` (written `%23` in the address) narrows one. At most 100000 rows.
 
 ## WebSocket `/ws`
 

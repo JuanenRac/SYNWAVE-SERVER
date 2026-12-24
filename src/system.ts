@@ -15,6 +15,7 @@ import {
   type AbiError, type CanonicalState, type ConfigState, type RuleResult, type Severity, type Transaction, type TransmitterState,
 } from "./contract.ts";
 import { ApiError } from "./errors.ts";
+import { History } from "./history.ts";
 import { InputsService, SimulatedInputs } from "./inputs.ts";
 import { parseState, type SavedState } from "./state.ts";
 import { JsonFile } from "./store.ts";
@@ -108,7 +109,7 @@ const CONDITIONS: Record<string, { severity: Severity; latched: boolean; holds: 
   // Notices have not been delivered for a long time: somebody is not being told (see notices.ts).
   NOTIFY_CHANNEL_FAILED: { severity: "WARNING", latched: false, holds: (s) => s.noticesFailing },
   // The disk does not take the state: a restart now would lose the last changes.
-  STATE_NOT_SAVED: { severity: "ERROR", latched: false, holds: (s) => s.saveFailed || s.programme.saveFailed || s.rds.saveFailed || s.nodes.saveFailed || s.inputs.saveFailed },
+  STATE_NOT_SAVED: { severity: "ERROR", latched: false, holds: (s) => s.saveFailed || s.history.saveFailed || s.programme.saveFailed || s.rds.saveFailed || s.nodes.saveFailed || s.inputs.saveFailed },
 };
 
 /** Objects with their keys sorted, so that the same settings always give the same digest. */
@@ -122,6 +123,8 @@ export class System {
   readonly config: Config;
   readonly clock: Clock;
   readonly simulator: Simulator;
+  /** The readings kept over time. */
+  readonly history: History;
   /** Labels, texts, audio source and announcements by the timetable; it has no way to the transmitter. */
   readonly programme: ProgrammeService;
   /** The RDS data of the FM signal; it has no way to the transmitter either. */
@@ -171,6 +174,7 @@ export class System {
     this.nodes = new NodeRegistry(clock, this.nodeSource, config.freshnessMs, config.dataDir, (type, severity, payload) => this.emit(type, severity, payload));
     this.inputs = new InputsService(clock, this.inputSource, config.dataDir, (type, payload) => this.emit(type, "INFO", payload),
       () => this.programme.view().programme.audio_source ?? null);
+    this.history = new History(clock, config.dataDir, config.historyIntervalMs, () => config.historyDays);
     this.tick();
     if (!restored || this.programme.loadFailed || this.rds.loadFailed || this.nodes.loadFailed || this.inputs.loadFailed) this.raise("STATE_NOT_RESTORED");
   }
@@ -320,6 +324,7 @@ export class System {
   tick(): void {
     this.simulator.sample();
     if (this.simulator.health() === "UNKNOWN") this.interrupt();
+    this.history.record(() => this.simulator.telemetry());
     this.watchMute();
     this.watchReference();
     this.programme.tick();

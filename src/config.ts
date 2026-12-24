@@ -38,6 +38,10 @@ export interface Config {
   simulatorCarrier: boolean;
   /** How often the simulator takes a reading. */
   samplePeriodMs: number;
+  /** How often a line of the history of the readings is kept. */
+  historyIntervalMs: number;
+  /** Days of history kept in the data folder. */
+  historyDays: number;
   /** A reading older than this is STALE. A simulator value, not an engineering limit. */
   freshnessMs: number;
   /** Time a configuration transaction has to be committed. */
@@ -222,6 +226,8 @@ export function loadConfig(env: Env = process.env): Config {
     simulatorControl: flag(env, "SYNWAVE_SIMULATOR_CONTROL"),
     simulatorCarrier: flag(env, "SYNWAVE_SIM_CARRIER"),
     samplePeriodMs,
+    historyIntervalMs: integer(env, "SYNWAVE_HISTORY_INTERVAL_MS", 10_000, 1000, 3_600_000),
+    historyDays: integer(env, "SYNWAVE_HISTORY_DAYS", 30, 1, 365),
     freshnessMs,
     muteConfirmMs: integer(env, "SYNWAVE_MUTE_CONFIRM_MS", Math.max(3000, 2 * samplePeriodMs), samplePeriodMs, 600_000),
     transactionTtlMs: integer(env, "SYNWAVE_TXN_TTL_MS", 60_000, 1000, 3_600_000),

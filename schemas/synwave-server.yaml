@@ -272,6 +272,114 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalFault"
+  /api/v1/history:
+    get:
+      operationId: getHistory
+      tags: [read]
+      summary: "History of one reading"
+      description: "The readings kept of one metric_id (and instance) between two times. When there are more than limit, they are gathered in equal spans of time with their mean, minimum and maximum. A point without a valid figure is null."
+      x-synwave-permission: read
+      parameters:
+        - name: metric_id
+          in: query
+          required: true
+          description: "The quantity of the catalog."
+          schema:
+            type: string
+        - name: instance
+          in: query
+          required: false
+          description: "Which one, when there are several."
+          schema:
+            type: string
+        - name: from
+          in: query
+          required: false
+          description: "Start, a UTC time such as 2030-01-31T08:00:00Z. Default: one hour before to."
+          schema:
+            type: string
+        - name: to
+          in: query
+          required: false
+          description: "End, a UTC time. Default: now. At most 31 days after from."
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          description: "Most points to answer, 1 to 5000 (default 1000)."
+          schema:
+            type: string
+      responses:
+        "200":
+          description: "The points."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/HistorySeries"
+        "400":
+          $ref: "#/components/responses/InvalidSchema"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+  /api/v1/history/export:
+    get:
+      operationId: exportHistory
+      tags: [read]
+      summary: "History as CSV"
+      description: "The readings kept between two times as CSV text (timestamp_utc, metric_id, instance, value, unit, origin). At most 100000 rows; truncated says when there were more."
+      x-synwave-permission: read
+      parameters:
+        - name: metric_id
+          in: query
+          required: false
+          description: "Quantities to export, comma separated, each optionally with #instance. Default: all."
+          schema:
+            type: string
+        - name: from
+          in: query
+          required: false
+          description: "Start, a UTC time such as 2030-01-31T08:00:00Z. Default: one hour before to."
+          schema:
+            type: string
+        - name: to
+          in: query
+          required: false
+          description: "End, a UTC time. Default: now. At most 31 days after from."
+          schema:
+            type: string
+      responses:
+        "200":
+          description: "The file."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/HistoryExport"
+        "400":
+          $ref: "#/components/responses/InvalidSchema"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalFault"
   /api/v1/alarms:
     get:
       operationId: listAlarms
@@ -2387,6 +2495,58 @@ components:
             $ref: "../schemas/dab-telemetry.schema.json"
     QuantityCatalog:
       $ref: "../schemas/quantity-catalog.schema.json"
+    HistorySeries:
+      type: object
+      required: [metric_id, unit, from, to, thinned, points]
+      properties:
+        metric_id:
+          type: string
+        instance:
+          type: string
+        unit:
+          type: string
+        origin:
+          type: [string, "null"]
+          enum: [HARDWARE, SIMULATED, null]
+        from:
+          type: string
+          format: date-time
+        to:
+          type: string
+          format: date-time
+        thinned:
+          type: boolean
+        points:
+          type: array
+          items:
+            type: object
+            required: [t, value, min, max]
+            properties:
+              t:
+                type: string
+                format: date-time
+              value:
+                type: [number, "null"]
+              min:
+                type: [number, "null"]
+              max:
+                type: [number, "null"]
+    HistoryExport:
+      type: object
+      required: [filename, format, rows, truncated, csv]
+      properties:
+        filename:
+          type: string
+        format:
+          type: string
+          const: csv
+        rows:
+          type: integer
+          minimum: 0
+        truncated:
+          type: boolean
+        csv:
+          type: string
     AlarmList:
       type: object
       required: [alarms]
