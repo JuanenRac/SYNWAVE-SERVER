@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.0.6] - Screen PIN, level ceiling and DAB multiplex apply
+
 - The orders for the streaming stations are limited per address, 60 a minute by default (`SYNWAVE_STATION_ORDERS_PER_MINUTE`).
 - A PIN session of the screen no longer has the permission `configure`, so it cannot apply or take back a DAB multiplex, nor replace programmes, streams, stations, RDS settings or the timetable. It still writes the settings of the equipment with the permissions of its person (`equipment_settings` in `GET /api/v1/me`). The copy of the server contract follows SYNWAVE-CORE.
 - The length of a body sent on to the station service is counted as bytes of that body.
