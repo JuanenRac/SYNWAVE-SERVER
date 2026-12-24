@@ -6,7 +6,7 @@ To report a vulnerability see [SECURITY.md](../SECURITY.md). Nothing here has ha
 - **Roles.** Each action has its own list of roles; none inherits from another ([API.md](API.md)). The server checks every request, whatever a client shows.
 - **Secrets.** Tokens are kept as SHA-256 digests, passwords as salted scrypt hashes, one-time code secrets encrypted, recovery codes as digests. Backups are encrypted with a passphrase and leave out the security file, the key file and sessions.
 - **Guessing.** Failed tokens, passwords and one-time codes are limited per minute, and failed sign-ins also per address over all names.
-- **Sessions.** An account has a limit of its own, so signing in over and over ends its sessions and not those of others. An open `/ws` channel ends with its session.
+- **Sessions.** An account has a limit of its own, so signing in over and over ends its sessions and not those of others. An open `/ws` channel ends with its session. A user sees and closes their own sessions, and an administrator can end those of another user.
 - **Answers.** Every answer carries headers against sniffing, framing, referrers and caching. Nothing but health and information is readable without a token, so the `Host` of a request is not checked.
 - **Transport.** The server speaks plain HTTP and listens on this computer only. From the network it goes behind a TLS proxy (SYNWAVE-OS has one for Studio).
 - **Radio.** No route arms or transmits. A request to mute is not reported as done until readings confirm it. Nothing is sent to a transmitter yet.

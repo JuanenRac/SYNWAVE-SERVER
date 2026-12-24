@@ -30,6 +30,25 @@ const CHECKS_MAX = 4;
 const SCRYPT = { N: 1 << 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
 const NAME = /^[a-z0-9][a-z0-9._-]{0,31}$/;
 
+/** A session as it is listed: its identifier closes it and cannot be used to sign in. */
+export interface SessionView {
+  id: string;
+  user: string;
+  address: string;
+  created_at: string;
+  expires_at: string;
+  current: boolean;
+}
+
+interface Session {
+  id: string;
+  name: string;
+  address: string;
+  createdAt: string;
+  expiresIso: string;
+  expiresAt: number;
+}
+
 export const refuse = (code: ApiErrorCode, reason: string): ApiError => new ApiError(code, undefined, { reason });
 
 interface Sealed {
@@ -82,7 +101,7 @@ export function parseUser(value: unknown): ExportedUser {
 
 export class Accounts {
   private readonly users = new Map<string, User>();
-  private readonly sessions = new Map<string, { name: string; expiresAt: number }>();
+  private readonly sessions = new Map<string, Session>();
   private readonly pending = new Map<string, Buffer>();
   private readonly lastStep = new Map<string, number>();
   private readonly failures = new Map<string, { count: number; since: number }>();
@@ -244,8 +263,12 @@ export class Accounts {
     }
     if (this.sessions.size >= SESSIONS_MAX) this.sessions.delete(this.sessions.keys().next().value as string);
     const token = `s.${randomBytes(32).toString("base64url")}`;
-    this.sessions.set(digest(token), { name, expiresAt: now + this.config.sessionTtlMs });
-    const expiresAt = new Date(this.clock.wall().getTime() + this.config.sessionTtlMs).toISOString();
+    const wall = this.clock.wall().getTime();
+    const expiresAt = new Date(wall + this.config.sessionTtlMs).toISOString();
+    this.sessions.set(digest(token), {
+      id: randomBytes(8).toString("hex"), name, address, createdAt: new Date(wall).toISOString(), expiresIso: expiresAt,
+      expiresAt: now + this.config.sessionTtlMs,
+    });
     return { token, identity: { actor: name, role: user.role }, expiresAt, ...(recoveryLeft === undefined ? {} : { recoveryLeft }) };
   }
 
@@ -259,6 +282,39 @@ export class Accounts {
 
   logout(token: string): void {
     this.sessions.delete(digest(token));
+  }
+
+  /** The open sessions, oldest first: those of one user, or all. `token` marks the one that is asking. */
+  openSessions(token: string, name?: string): SessionView[] {
+    const now = this.clock.mono();
+    const asking = digest(token);
+    return [...this.sessions]
+      .filter(([, session]) => session.expiresAt > now && (name === undefined || session.name === name))
+      .map(([key, session]) => ({
+        id: session.id, user: session.name, address: session.address, created_at: session.createdAt,
+        expires_at: session.expiresIso, current: key === asking,
+      }));
+  }
+
+  /** A user closes their own sessions: one by its identifier, or all but the one that asks. Answers how many. */
+  closeOwn(name: string, token: string, id: unknown, others: unknown): number {
+    if (others === true ? id !== undefined : typeof id !== "string") throw refuse("INVALID_SCHEMA", "bad_request");
+    const asking = digest(token);
+    let closed = 0;
+    for (const [key, session] of this.sessions) {
+      if (session.name !== name || (others === true ? key === asking : session.id !== id)) continue;
+      this.sessions.delete(key);
+      closed += 1;
+    }
+    if (others !== true && closed === 0) throw refuse("NOT_FOUND", "no_such_session");
+    return closed;
+  }
+
+  /** An administrator ends every session of another user; the account stays as it is. */
+  signOut(by: string, name: string): void {
+    if (by === name) throw refuse("INVALID_STATE", "own_account");
+    this.user(name);
+    this.revoke(name);
   }
 
   private revoke(name: string, keep?: string): void {
