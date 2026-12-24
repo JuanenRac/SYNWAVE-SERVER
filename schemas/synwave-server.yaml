@@ -1945,6 +1945,100 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/InternalFault"
+  /api/v1/dab/multiplex:
+    get:
+      operationId: getDabMultiplex
+      tags: [read]
+      summary: "The last multiplex configuration applied to the DAB chain"
+      description: "Whether a configuration can be applied to the DAB chain service of this computer (simulation), and what became of the last one."
+      x-synwave-permission: read
+      responses:
+        "200":
+          description: "The state."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/DabMultiplexView"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+    post:
+      operationId: applyDabMultiplex
+      tags: [commands]
+      summary: "Apply a multiplex configuration to the DAB chain"
+      description: "parameters carry multiplex, the whole text of multiplex.conf (at most 65536 bytes; this route takes a body of up to 160 kB), and confirm true. The server checks its shape and hands it to the chain service, which checks it with the multiplexer, starts it again and keeps the one before when the new one does not run. INVALID_SCHEMA with details.reason for a text that is not accepted; INVALID_STATE with details.reason confirmation_required, apply_not_enabled, chain_not_reporting or request_pending. Accepted and refused orders are written to the audit, and so is the result. Simulation: nothing is transmitted."
+      x-synwave-permission: configure
+      x-synwave-action: multiplex.apply
+      x-synwave-target: multiplex
+      x-synwave-parameters:
+        $ref: "#/components/schemas/ApplyMultiplexParameters"
+      requestBody:
+        $ref: "#/components/requestBodies/Command"
+      responses:
+        "200":
+          description: "Handed to the chain service; the resource says pending. The result is read with GET."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DabMultiplexAnswer"
+        "400":
+          $ref: "#/components/responses/InvalidSchema"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+  /api/v1/dab/multiplex/revert:
+    post:
+      operationId: revertDabMultiplex
+      tags: [commands]
+      summary: "Go back to the multiplex configuration that ran before"
+      description: "parameters carry confirm true. The chain service goes back to the configuration that ran before the last one kept, with the same check and trial. Refused as apply, and with details.reason nothing_to_revert."
+      x-synwave-permission: configure
+      x-synwave-action: multiplex.revert
+      x-synwave-target: multiplex
+      x-synwave-parameters:
+        $ref: "#/components/schemas/RevertMultiplexParameters"
+      requestBody:
+        $ref: "#/components/requestBodies/Command"
+      responses:
+        "200":
+          description: "Handed to the chain service; the resource says pending. The result is read with GET."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DabMultiplexAnswer"
+        "400":
+          $ref: "#/components/responses/InvalidSchema"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalFault"
   /api/v1/programs:
     get:
       operationId: listPrograms
@@ -2821,6 +2915,60 @@ components:
       properties:
         alarm_id:
           type: string
+    ApplyMultiplexParameters:
+      type: object
+      description: "The parameters of multiplex.apply."
+      required: [multiplex, confirm]
+      properties:
+        multiplex:
+          type: string
+          minLength: 1
+          maxLength: 65536
+          description: "The text of multiplex.conf of SYNWAVE-MUX."
+        confirm:
+          type: boolean
+          description: "true: the person confirmed it."
+    RevertMultiplexParameters:
+      type: object
+      description: "The parameters of multiplex.revert."
+      required: [confirm]
+      properties:
+        confirm:
+          type: boolean
+          description: "true: the person confirmed it."
+    DabMultiplexView:
+      type: object
+      description: "Applying a multiplex configuration to the DAB chain service of this computer. Unknown is null. Off unless the server and the service are both told to."
+      required: [enabled, origin, link, state, action, request_id, detail, revision, can_apply, can_revert]
+      properties:
+        enabled:
+          type: boolean
+          description: "The server is set up to hand configurations over."
+        origin:
+          const: SIMULATED
+        link:
+          type: [string, "null"]
+          enum: [ok, stale, unreadable, invalid, null]
+        state:
+          type: [string, "null"]
+          description: "pending: handed over and not taken yet. no_answer: not taken within its minute."
+          enum: [idle, pending, applying, applied, rejected, rolled_back, no_answer, null]
+        action:
+          type: [string, "null"]
+          enum: [apply, revert, null]
+        request_id:
+          type: [string, "null"]
+        detail:
+          type: [string, "null"]
+          maxLength: 200
+          description: "Why it was refused or undone, in the words of the service."
+        revision:
+          type: [string, "null"]
+          description: "SHA-256 of the text of the configuration in use."
+        can_apply:
+          type: boolean
+        can_revert:
+          type: boolean
     RenewHoldoverParameters:
       type: object
       description: "The parameters of holdover.renew."
@@ -3919,6 +4067,19 @@ components:
                   properties:
                     resource:
                       $ref: "../schemas/alarm.schema.json"
+    DabMultiplexAnswer:
+      description: "The answer to a command on the DAB multiplex."
+      allOf:
+        - $ref: "#/components/schemas/Envelope"
+        - type: object
+          properties:
+            data:
+              allOf:
+                - $ref: "#/components/schemas/CommandOutcome"
+                - type: object
+                  properties:
+                    resource:
+                      $ref: "#/components/schemas/DabMultiplexView"
     TransmitterAnswer:
       description: "The answer to a command on the transmitter."
       allOf:

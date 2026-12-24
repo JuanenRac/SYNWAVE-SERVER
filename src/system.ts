@@ -22,6 +22,7 @@ import {
   type AbiError, type CanonicalState, type TxCondition, type ConfigState, type RuleResult, type Severity, type Transaction, type TransmitterState,
 } from "./contract.ts";
 import { QUANTITIES } from "./catalog.ts";
+import { DabMultiplex, REQUEST_LIFE_MS, type MultiplexAction } from "./dabMultiplex.ts";
 import { ApiError } from "./errors.ts";
 import { History } from "./history.ts";
 import { InputsService, SimulatedInputs } from "./inputs.ts";
@@ -244,6 +245,10 @@ export class System {
   readonly inputs: InputsService;
   /** What each user likes to see. */
   readonly preferences: PreferencesStore;
+  /** Handing a multiplex to the DAB chain service; off unless both its files are named. */
+  private readonly dabMultiplex: DabMultiplex;
+  /** The order whose result has not reached the audit yet. */
+  private multiplexOrder: { request_id: string; actor: string; role: AuditEntry["role"]; since: number } | null = null;
   generation = 0;
   settings: Settings = {};
   /** The settings of the catalog that were written, and those before the last change. */
@@ -295,6 +300,7 @@ export class System {
     const loaded = this.load();
     const restored = this.openTrail() && loaded;
     this.programme = new ProgrammeService(clock, config.dataDir, (type, payload) => this.emit(type, "INFO", payload));
+    this.dabMultiplex = new DabMultiplex(config.dabChain, clock);
     this.rds = new RdsService(clock, config.dataDir, () => {
       const view = this.programme.view();
       return { programme: view.programme, time_zone: view.time_zone };
@@ -705,8 +711,35 @@ export class System {
   }
 
   /** One reading of the subsystem, and what follows from it: alarms, expiry and the loss of the link. */
+  multiplexView() {
+    return this.dabMultiplex.view();
+  }
+
+  /** An order of a person to change the multiplex of the DAB chain, or to take the last change back. */
+  sendMultiplex(who: { actor: string; role: AuditEntry["role"] }, action: MultiplexAction, confirm: unknown, text?: unknown) {
+    const view = this.dabMultiplex.send(action, confirm, text);
+    this.multiplexOrder = { request_id: view.request_id as string, actor: who.actor, role: who.role, since: this.clock.mono() };
+    this.emit("DAB_MULTIPLEX_ORDERED", "WARNING", { actor: who.actor, action });
+    return view;
+  }
+
+  private watchMultiplex(): void {
+    const order = this.multiplexOrder;
+    if (order === null) return;
+    const view = this.dabMultiplex.view();
+    const done = view.request_id === order.request_id && view.state !== "pending" && view.state !== "applying" ? view.state : null;
+    // Twice the life of a request: a service that stopped in the middle says nothing more.
+    const outcome = done ?? (this.clock.mono() - order.since > 2 * REQUEST_LIFE_MS ? "no_answer" : null);
+    if (outcome === null) return;
+    this.multiplexOrder = null;
+    this.record({ actor: order.actor, role: order.role, action: "multiplex.result", target: "multiplex", outcome: outcome.toUpperCase(),
+      ...(done === null ? {} : { reason: [view.revision === null ? "" : `sha256 ${view.revision}`, view.detail ?? ""].filter(Boolean).join(": ") }) });
+    this.emit("DAB_MULTIPLEX_RESULT", outcome === "applied" ? "INFO" : "WARNING", { outcome, ...(view.detail === null ? {} : { detail: view.detail }) });
+  }
+
   tick(): void {
     this.simulator.sample();
+    this.watchMultiplex();
     if (this.supervisor !== null) {
       // A mute that nothing has confirmed yet is sent again: taking the RF off twice does no harm.
       if (this.muteRequest !== null && this.muteRequest.status !== "CONFIRMED") this.supervisor.orderMute();

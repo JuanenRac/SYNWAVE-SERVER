@@ -83,6 +83,8 @@ export function createSynwaveServer(
   app.use("/api", adminRoutes(api));
   // A whole timetable is larger than any other command; the reader below then finds the body already read.
   app.use("/api/v1/programme/timetable", express.json({ limit: "256kb" }));
+  // So is a whole multiplex configuration.
+  app.use("/api/v1/dab/multiplex", express.json({ limit: "160kb" }));
   app.use(express.json({ limit: "16kb" }));
   app.use((request: Request, response: Response) => {
     const answer = api.handle({

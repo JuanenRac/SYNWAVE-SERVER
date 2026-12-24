@@ -4,7 +4,7 @@
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
 // The statistics file of the DAB chain service of SYNWAVE-MUX (synwave_chain.py),
-// read from this computer. Off until a file is named; the server only reads it.
+// read from this computer. Off until a file is named; this module only reads.
 // Old, missing or not understood is unknown: no figure is kept to stand in for it.
 import { closeSync, constants, fstatSync, openSync, readSync } from "node:fs";
 import { isObject } from "./schema.ts";
@@ -15,6 +15,8 @@ export interface DabChainConfig {
   file: string;
   /** Statistics older than this are not shown. */
   staleMs: number;
+  /** Where a multiplex configuration is handed to the service (dabMultiplex.ts). Empty: nothing is ever written. */
+  applyFile: string;
 }
 
 /** A larger file is not read: the service writes a few kilobytes. */
@@ -74,7 +76,12 @@ export function dabChainConfigFrom(env: Env): DabChainConfig {
   if (!(staleMs >= 1000 && staleMs <= 180_000)) {
     throw new Error("SYNWAVE_DAB_CHAIN_STALE_MS must be a whole number from 1000 to 180000");
   }
-  return { file: env.SYNWAVE_DAB_CHAIN_FILE ?? "", staleMs };
+  const file = env.SYNWAVE_DAB_CHAIN_FILE ?? "";
+  const applyFile = env.SYNWAVE_DAB_APPLY_FILE ?? "";
+  if (applyFile !== "" && (file === "" || applyFile === file)) {
+    throw new Error("SYNWAVE_DAB_APPLY_FILE needs SYNWAVE_DAB_CHAIN_FILE, which is another file");
+  }
+  return { file, staleMs, applyFile };
 }
 
 const unknown = (link: ChainLink, age_ms: number | null = null, timestamp_utc: string | null = null): DabChain => ({
@@ -83,7 +90,7 @@ const unknown = (link: ChainLink, age_ms: number | null = null, timestamp_utc: s
 });
 
 /** The text of a regular file of at most CHAIN_FILE_MAX bytes; null when it is larger. Throws when it cannot be read. */
-function readBounded(path: string): string | null {
+export function readBounded(path: string): string | null {
   // Without blocking, so that a pipe named by mistake does not stop the server.
   const handle = openSync(path, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0));
   try {
@@ -192,30 +199,75 @@ function figures(document: Document): Pick<DabChain, "state" | "uptime_s" | "ens
   };
 }
 
-/** Reads the file anew at every call, so what is shown is what the file says now. */
-export function readDabChain(config: DabChainConfig, clock: Clock): DabChain {
+type Loaded = { link: "ok"; document: Document; age_ms: number; timestamp_utc: string } | { link: Exclude<ChainLink, "ok">; age_ms: number | null; timestamp_utc: string | null };
+
+/** The statistics file as it is now, checked as far as who wrote it and when. */
+function load(config: DabChainConfig, clock: Clock): Loaded {
+  const not = (link: Exclude<ChainLink, "ok">, age_ms: number | null = null, timestamp_utc: string | null = null): Loaded => ({ link, age_ms, timestamp_utc });
   let raw: string | null;
   try {
     raw = readBounded(config.file);
   } catch {
-    return unknown("unreadable");
+    return not("unreadable");
   }
-  if (raw === null) return unknown("invalid");
+  if (raw === null) return not("invalid");
   try {
     const document = object(JSON.parse(raw));
-    if (document.service !== "synwave-chain" || document.origin !== "SIMULATED") return unknown("invalid");
-    if (typeof document.schema_version !== "string" || !/^1\.[0-9]{1,4}$/.test(document.schema_version)) return unknown("invalid");
+    if (document.service !== "synwave-chain" || document.origin !== "SIMULATED") return not("invalid");
+    if (typeof document.schema_version !== "string" || !/^1\.[0-9]{1,4}$/.test(document.schema_version)) return not("invalid");
     const written = text(document.timestamp, 40);
     const at = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|\+00:00)$/.test(written) ? Date.parse(written) : NaN;
-    if (Number.isNaN(at)) return unknown("invalid");
+    if (Number.isNaN(at)) return not("invalid");
     const age = clock.wall().getTime() - at;
     // A time well ahead of this clock says nothing about how old the file is.
-    if (age < -AHEAD_MS) return unknown("invalid");
+    if (age < -AHEAD_MS) return not("invalid");
     const age_ms = Math.max(0, Math.round(age));
     const timestamp_utc = new Date(at).toISOString();
-    if (age_ms > config.staleMs) return unknown("stale", age_ms, timestamp_utc);
-    return { link: "ok", origin: "SIMULATED", age_ms, timestamp_utc, ...figures(document) };
+    if (age_ms > config.staleMs) return not("stale", age_ms, timestamp_utc);
+    return { link: "ok", document, age_ms, timestamp_utc };
+  } catch {
+    return not("invalid");
+  }
+}
+
+/** Reads the file anew at every call, so what is shown is what the file says now. */
+export function readDabChain(config: DabChainConfig, clock: Clock): DabChain {
+  const found = load(config, clock);
+  if (found.link !== "ok") return unknown(found.link, found.age_ms, found.timestamp_utc);
+  try {
+    return { link: "ok", origin: "SIMULATED", age_ms: found.age_ms, timestamp_utc: found.timestamp_utc, ...figures(found.document) };
   } catch {
     return unknown("invalid");
+  }
+}
+
+const APPLY_STATES = ["idle", "applying", "applied", "rejected", "rolled_back"] as const;
+
+export interface ChainApply {
+  request_id: string | null;
+  action: "apply" | "revert" | null;
+  state: (typeof APPLY_STATES)[number];
+  detail: string;
+  revision: string | null;
+  can_revert: boolean;
+}
+
+/** What the service says about configurations handed to it; null when it takes none or nothing can be known. */
+export function readDabApply(config: DabChainConfig, clock: Clock): { link: ChainLink; apply: ChainApply | null } {
+  const found = load(config, clock);
+  if (found.link !== "ok") return { link: found.link, apply: null };
+  try {
+    const given = object(found.document.apply);
+    const apply: ChainApply = {
+      request_id: optional(given.request_id, (value) => text(value, 64)),
+      action: optional(given.action, (value) => oneOf(["apply", "revert"] as const, value)),
+      state: oneOf(APPLY_STATES, given.state),
+      detail: text(given.detail, 200),
+      revision: optional(given.revision, (value) => text(value, 64)),
+      can_revert: given.can_revert === true,
+    };
+    return { link: "ok", apply };
+  } catch {
+    return { link: "ok", apply: null };
   }
 }

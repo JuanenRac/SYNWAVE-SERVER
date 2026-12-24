@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- A multiplex configuration can be applied to the DAB chain service of the same computer and taken back (`GET` and `POST /api/v1/dab/multiplex`, `POST /api/v1/dab/multiplex/revert`), with the permission `configure`, a confirmation and the order and its result in the audit. Off unless `SYNWAVE_DAB_APPLY_FILE` is set. Simulation; not tried on hardware.
 - The ceiling of the output level is now changed, in either direction, only with the permission `level_ceiling` (administrator), and by default nothing is armed while no ceiling is in force: `INVALID_STATE` with reason `no_level_ceiling`. `SYNWAVE_REQUIRE_CEILING=0` switches that requirement off. Simulation only.
 - The copy of the server contract (`schemas/synwave-server.yaml`) follows SYNWAVE-CORE: which routes answer `ArmLocked` and `PlanConflict` and how the events of a boot are numbered.
 - `arm-request` and `activate-request` answer `CLOCK_NOT_READY` or `REFERENCE_REQUIRED` (423) when the supervisor reads the clocks or the time reference as not met, and nothing is sent. The events of a boot are numbered from 1, so `GET /api/v1/events?sequence=0` gives all of them; before, the first one could not be asked for. A test lists the codes of the answers that no part of the server gives.
