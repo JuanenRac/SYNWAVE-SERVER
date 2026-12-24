@@ -194,7 +194,7 @@ With `SYNWAVE_METRICS_TOKEN_SHA256`, `GET /metrics` answers figures in the text 
 | `POST /api/v1/transmitter/stop` | `inhibit` |
 | `POST /api/v1/clock/holdover/renew` | `arm` |
 | `GET /api/v1/transmitter/level-ceiling` | `read` |
-| `POST /api/v1/transmitter/level-ceiling` | `inhibit`; to raise it also `level_ceiling` |
+| `POST /api/v1/transmitter/level-ceiling` | `level_ceiling` |
 | `GET /api/v1/programs` | `read` |
 | `GET /api/v1/programs/{id}` | `read` |
 | `POST /api/v1/programs` | `configure` |
@@ -334,7 +334,7 @@ A client shows the RF as silenced only on `CONFIRMED`. `UNCONFIRMED` raises a la
 
 `reference` of `GET /api/v1/transmitter` shows since when the time reference is lost and what is left. `POST /api/v1/clock/holdover/renew` with `parameters.confirm` true starts a new period, by order of a person and for FM only. It is refused with `INVALID_STATE` (`details.reason`: `confirmation_required`, `reference_present`, `dab_needs_reference` while a DAB channel is enabled, or `period_not_configured`), `LOCAL_ONLY` or `BUSY`. It arms and starts nothing and closes no alarm.
 
-The ceiling of the output level (`/api/v1/transmitter/level-ceiling`) changes only with the RF off. Lowering it needs `inhibit`; raising it, or setting the first one, needs `level_ceiling` (administrator by default) and `confirm` true. It is written to the audit and kept across restarts; a backup does not change it. Simulation: no level is measured or limited.
+The ceiling of the output level (`/api/v1/transmitter/level-ceiling`) changes only with the RF off. Changing it needs `level_ceiling` (administrator by default), and raising it or setting the first one also `confirm` true. Unless `SYNWAVE_REQUIRE_CEILING=0`, `arm-request` and `activate-request` answer `INVALID_STATE` with reason `no_level_ceiling` while none is in force. It is written to the audit and kept across restarts; a backup does not change it. Simulation: no level is measured or limited.
 
 With `SYNWAVE_BACKEND=supervisor` there is one ceiling, the one the simulated supervisor holds. An accepted order is sent to it once; the answer still shows the ceiling in force, and a later `GET` shows the new one when the supervisor took it. A refused or unanswered one is written to the audit (`ceiling.value`, `REFUSED` or `UNCONFIRMED`) and raises the event `LEVEL_CEILING_REFUSED` or `LEVEL_CEILING_UNCONFIRMED`; nothing is sent again. `level_dbm` is null also when it cannot be read. The supervisor takes a raise only when started with `--socket-arm`.
 

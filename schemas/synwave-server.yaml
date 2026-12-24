@@ -195,8 +195,8 @@ paths:
       operationId: setLevelCeiling
       tags: [commands]
       summary: "Lower or raise the ceiling of the output level"
-      description: "Only with the RF read as off and disarmed (else INVALID_STATE with details.reason rf_not_off, or BUSY when it cannot be read). Lowering an existing ceiling needs no more than the permission of the route. Raising it, or setting the first one, also needs the permission level_ceiling (else PERMISSION_DENIED) and parameters.confirm true (else INVALID_STATE with details.reason confirmation_required). It never arms, starts or unmutes anything. The value is kept across restarts, a backup does not change it, and accepted and refused orders are written to the audit."
-      x-synwave-permission: inhibit
+      description: "Only with the RF read as off and disarmed (else INVALID_STATE with details.reason rf_not_off, or BUSY when it cannot be read). Changing it in either direction needs the permission of the route, level_ceiling (administrator by default; else PERMISSION_DENIED). Raising it, or setting the first one, also needs parameters.confirm true (else INVALID_STATE with details.reason confirmation_required). A server asked to require a ceiling (the default) refuses to arm while none is in force (INVALID_STATE with details.reason no_level_ceiling). It never arms, starts or unmutes anything. The value is kept across restarts, a backup does not change it, and accepted and refused orders are written to the audit."
+      x-synwave-permission: level_ceiling
       x-synwave-action: ceiling.set
       x-synwave-target: transmitter
       x-synwave-parameters:

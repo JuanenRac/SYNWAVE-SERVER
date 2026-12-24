@@ -320,10 +320,8 @@ export class Api {
       },
       { method: "GET", path: "/api/v1/transmitter/level-ceiling", permission: "read", run: () => system.levelCeilingView() },
       {
-        // Lowering needs only "inhibit"; raising is checked inside against "level_ceiling".
-        method: "POST", path: "/api/v1/transmitter/level-ceiling", permission: "inhibit", action: "ceiling.set", target: () => "transmitter",
-        run: (command, { identity }) => system.setLevelCeiling(identity, permissionsOf(this.security, identity), command.parameters?.level_dbm,
-          command.parameters?.confirm),
+        method: "POST", path: "/api/v1/transmitter/level-ceiling", permission: "level_ceiling", action: "ceiling.set", target: () => "transmitter",
+        run: (command, { identity }) => system.setLevelCeiling(identity, command.parameters?.level_dbm, command.parameters?.confirm),
       },
       { method: "GET", path: "/api/v1/preflight", permission: "read", run: () => preflight(system, this.backups) },
       { method: "GET", path: "/api/v1/reports/monthly", permission: "read", run: ({ query }) => monthlyReport(system, query.get("month")) },

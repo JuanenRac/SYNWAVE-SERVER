@@ -35,6 +35,7 @@ The server reads the environment; it does not load a file by itself (`.env.examp
 | `SYNWAVE_BACKEND` | `simulator` | `supervisor`: the RF state and the mute readings are those of the supervisor of SYNWAVE-CONTROL, and a request to mute is sent to it. The other figures stay simulated |
 | `SYNWAVE_SUPERVISOR_SOCKET` | empty | Local socket of the supervisor; needed with `supervisor`. The user of the server needs write access to it |
 | `SYNWAVE_ARM_ENABLED` | `0` | `1` accepts arm and activate, towards the simulated supervisor of SYNWAVE-CONTROL only (needs `SYNWAVE_BACKEND=supervisor`). Nothing is transmitted. Stop and mute work either way |
+| `SYNWAVE_REQUIRE_CEILING` | `1` | Arming is refused (`INVALID_STATE`, reason `no_level_ceiling`) while no ceiling of the output level is in force or it cannot be read. `0` switches this off; the supervisor of SYNWAVE-CONTROL has its own switch (`--no-require-ceiling`). |
 | `SYNWAVE_SIMULATOR_CONTROL` | 0 | Lets a permitted user inject faults |
 | `SYNWAVE_PANEL_PIN` | 0 | Lets users sign in on the screen of the equipment with a PIN ([API](API.md)) |
 | `SYNWAVE_PANEL_SESSION_S` | 300 | How long such a session lasts, 60 to 1800 s |

@@ -494,12 +494,12 @@ export class System {
   }
 
   /**
-   * The stored ceiling of the output level. Only with the RF off; lowering it takes nothing more than the route, raising
-   * it or setting the first one needs "level_ceiling" and a confirmation. It arms and starts nothing. With the
+   * The stored ceiling of the output level. Only with the RF off; the route asks for "level_ceiling" in both directions,
+   * and raising it or setting the first one also a confirmation. It arms and starts nothing. With the
    * supervisor link it is sent to the simulated supervisor once and counts only when it takes it. Simulation: no level
    * is measured or applied.
    */
-  setLevelCeiling(who: { actor: string; role: AuditEntry["role"] }, permissions: Permissions, level: unknown, confirm: unknown) {
+  setLevelCeiling(who: { actor: string; role: AuditEntry["role"] }, level: unknown, confirm: unknown) {
     if (typeof level !== "number" || !(level >= CEILING_MIN_DBM && level <= CEILING_MAX_DBM)) {
       throw new ApiError("INVALID_SCHEMA", `level_dbm is a number from ${CEILING_MIN_DBM} to ${CEILING_MAX_DBM}.`);
     }
@@ -517,10 +517,7 @@ export class System {
       previous = held;
     }
     const raise = previous === null || value > previous;
-    if (raise) {
-      if (!permissions.level_ceiling.includes(who.role as never)) throw new ApiError("PERMISSION_DENIED", "Raising the ceiling needs the permission level_ceiling.");
-      if (confirm !== true) throw new ApiError("INVALID_STATE", "Raising the ceiling needs a confirmation.", { reason: "confirmation_required" });
-    }
+    if (raise && confirm !== true) throw new ApiError("INVALID_STATE", "Raising the ceiling needs a confirmation.", { reason: "confirmation_required" });
     const ceiling = { level_dbm: value, set_by: who.actor, set_at: this.clock.wall().toISOString() };
     if (link === null) this.takeCeiling(who, ceiling, previous);
     else {
@@ -534,6 +531,11 @@ export class System {
       });
     }
     return this.levelCeilingView();
+  }
+
+  /** A ceiling is required to arm and none is in force, or none can be read. */
+  ceilingMissing(): boolean {
+    return this.config.requireCeiling && this.levelCeilingView().level_dbm === null;
   }
 
   private takeCeiling(who: { actor: string; role: AuditEntry["role"] }, ceiling: LevelCeiling, previous: number | null): void {
@@ -1020,6 +1022,9 @@ export class System {
     const unmet = link.blockers() ?? [];
     if (unmet.includes("CLOCKS_VALID")) throw new ApiError("CLOCK_NOT_READY");
     if (unmet.includes("REFERENCE_OK")) throw new ApiError("REFERENCE_REQUIRED");
+    if (this.ceilingMissing()) {
+      throw new ApiError("INVALID_STATE", "No ceiling of the output level is set.", { reason: "no_level_ceiling" });
+    }
     return link;
   }
 

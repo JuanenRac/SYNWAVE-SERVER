@@ -28,7 +28,7 @@ test("without a ceiling none is invented", () => {
   assert.equal(reading(bench)?.quality, "UNAVAILABLE");
 });
 
-test("the first ceiling and a raise need the permission and a confirmation; lowering does not", () => {
+test("any change needs the permission; the first ceiling and a raise also a confirmation", () => {
   const bench = build();
   assert.equal(error(set(bench, "operator", { level_dbm: 10, confirm: true })).code, "PERMISSION_DENIED");
   assert.equal(error(set(bench, "administrator", { level_dbm: 10 })).details.reason, "confirmation_required");
@@ -37,10 +37,10 @@ test("the first ceiling and a raise need the permission and a confirmation; lowe
   assert.equal(reading(bench)?.value, 10);
   assert.equal(error(set(bench, "operator", { level_dbm: 10.1, confirm: true })).code, "PERMISSION_DENIED");
   assert.equal(error(set(bench, "administrator", { level_dbm: 11 })).details.reason, "confirmation_required");
-  assert.equal(resource(set(bench, "operator", { level_dbm: -3.25 })).level_dbm, -3.2);
-  assert.equal(view(bench).set_by, "operator-1");
-  // Who may not stop may not lower it either.
-  assert.equal(error(set(bench, "viewer", { level_dbm: -20 })).code, "PERMISSION_DENIED");
+  // Stopping is not enough to lower it either.
+  assert.equal(error(set(bench, "operator", { level_dbm: -20 })).code, "PERMISSION_DENIED");
+  assert.equal(resource(set(bench, "administrator", { level_dbm: -3.25 })).level_dbm, -3.2);
+  assert.equal(view(bench).set_by, "administrator-1");
   const audit = bench.system.audit.filter((entry) => entry.action.startsWith("ceiling."));
   assert.ok(audit.some((entry) => entry.outcome === "PERMISSION_DENIED"));
   assert.deepEqual(audit.filter((entry) => entry.action === "ceiling.value").map((entry) => entry.reason), ["none -> 10 dBm", "10 -> -3.2 dBm"]);

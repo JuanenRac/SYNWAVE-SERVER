@@ -30,6 +30,7 @@ class Stand {
   state = "DISARMED_READY";
   simulated = true;
   blockers = "";
+  ceiling: number | null = 0;
   /** How it takes arm and activate: as asked, refusing, without answering, or answering and doing nothing. */
   mode: "obey" | "refuse" | "silent" | "idle" = "obey";
   private armId = 0;
@@ -66,6 +67,7 @@ class Stand {
     return `${JSON.stringify({
       v: 1, status: "completed", state: this.state, rf_requested: onAir || this.state === "ARMED_MUTED", fault: "",
       command_mute: !onAir, rf_permit: onAir || this.state === "ARMED_MUTED", rf_silent: !onAir, blockers: this.blockers, simulated: this.simulated,
+      level_ceiling_dbm: this.ceiling,
     })}\n`;
   }
 
@@ -304,6 +306,11 @@ test("end to end: arm, activate, stop and a lost supervisor, with synwave-superv
     assert.ok(existsSync(path));
     return child;
   };
+  /** Sets the ceiling at the console of the supervisor; without one nothing is armed. */
+  const setCeiling = async (child: Awaited<ReturnType<typeof start>>) => {
+    child.stdin.write("ceiling 0 raise\n");
+    await sleep(300);
+  };
   const end = async (child: Awaited<ReturnType<typeof start>>) => {
     const exit = new Promise((resolve) => child.once("exit", resolve));
     child.stdin.write("quit\n");
@@ -312,6 +319,7 @@ test("end to end: arm, activate, stop and a lost supervisor, with synwave-superv
   let child = await start([]);
   try {
     const bench = connect(path);
+    await setCeiling(child);
     await step(bench);
     armRequest(bench);
     await settle(bench);
@@ -342,4 +350,30 @@ test("end to end: arm, activate, stop and a lost supervisor, with synwave-superv
     child.kill();
     removeFolder(dir);
   }
+});
+
+test("nothing is armed while no ceiling of the output level is in force, unless that is switched off", async () => {
+  await bench_(async (bench, stand) => {
+    stand.ceiling = null;
+    await step(bench);
+    assert.equal(error(armRequest(bench)).details.reason, "no_level_ceiling");
+    await settle(bench);
+    assert.deepEqual(stand.orders, []);
+  });
+  const { dir, path } = socketPath();
+  const stand = new Stand();
+  stand.ceiling = null;
+  await stand.listen(path);
+  try {
+    const off = build({ SYNWAVE_BACKEND: "supervisor", SYNWAVE_SUPERVISOR_SOCKET: path, SYNWAVE_ARM_ENABLED: "1", SYNWAVE_REQUIRE_CEILING: "0" });
+    await step(off);
+    assert.equal(armRequest(off).status, 202);
+    await settle(off);
+    assert.deepEqual(stand.orders, ["arm"]);
+  } finally {
+    await stand.close();
+    removeFolder(dir);
+  }
+  assert.equal(loadConfig({}).requireCeiling, true);
+  assert.throws(() => loadConfig({ SYNWAVE_REQUIRE_CEILING: "no" }), /SYNWAVE_REQUIRE_CEILING/);
 });

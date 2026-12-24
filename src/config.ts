@@ -49,6 +49,8 @@ export interface Config {
   supervisorSocket: string;
   /** Accepts the orders to arm and to activate, towards the simulated supervisor only. Off unless asked for. */
   armEnabled: boolean;
+  /** Nothing is armed while no ceiling of the output level is in force. On unless switched off. */
+  requireCeiling: boolean;
   /** Lets an authorised user inject faults into the simulator. */
   simulatorControl: boolean;
   /** The simulated readings show a carrier (power, deviation on air). Nothing is emitted; off unless asked for. */
@@ -251,6 +253,7 @@ export function loadConfig(env: Env = process.env): Config {
     metricsTokenSha256: metricsDigest(env.SYNWAVE_METRICS_TOKEN_SHA256 ?? ""),
     ...backendFrom(env),
     armEnabled: armFrom(env),
+    requireCeiling: (env.SYNWAVE_REQUIRE_CEILING ?? "") === "" || flag(env, "SYNWAVE_REQUIRE_CEILING"),
     simulatorControl: flag(env, "SYNWAVE_SIMULATOR_CONTROL"),
     simulatorCarrier: flag(env, "SYNWAVE_SIM_CARRIER"),
     samplePeriodMs,
