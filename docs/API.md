@@ -106,6 +106,10 @@ Switching the one-time codes on answers ten recovery codes (`XXXX-XXXX-XXXX-XXXX
 
 An alarm is active until its cause is gone; a latched one stays active until `fault.clear`. Acknowledging records who saw it first and does not close it; a second acknowledgement changes nothing. Closed alarms stay in `GET /api/v1/alarms` as history (the latest 1000), with `updated_at` as the time they were closed, and can still be acknowledged. Delays and notices are set in [CONFIGURATION.md](CONFIGURATION.md).
 
+### Limits of the readings
+
+Every valid reading is watched against the `limits`, `hysteresis`, `raise_delay_ms` and `clear_delay_ms` of its quantity (`GET /api/v1/telemetry/catalog`), replaced by the `alarm.<quantity>.<field>` settings of the installation when written. The alarm has the `code`, severity and latching of the catalog of faults of SYNWAVE-CORE when the quantity has one there (`PA_VSWR_HIGH`, `PA_OVERTEMPERATURE`, `FAN_FAILED`...), and `LIMIT_LOW_WARNING`, `LIMIT_HIGH_ALARM` and the like otherwise; the quantity is in `source`, the instance in `instance_id` and the level and limit in `activation_condition`. A latched one stays until `fault.clear`. A `CRITICAL` one mutes; when none is left the transmitter goes back to `STOPPED`, never towards transmission. A reading that is old, faulty or missing changes nothing. The limits are provisional and protect nothing: the hardware protection is independent.
+
 ## Persistence and backups
 
 With a data folder, the configuration in force and its generation, the alarms (latched faults included), the audit, the last request to mute and the start of a holdover outlive a restart. A state that cannot be read is kept aside (`state.json.bad-...`) and raises the latched alarm `STATE_NOT_RESTORED`; a state that cannot be written raises `STATE_NOT_SAVED` and never stops an order.

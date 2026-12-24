@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- Alarms from the limits of the readings: the limits, hysteresis, delays and severity of the SYNWAVE-CORE catalog (checked against its shared cases); warnings and alarms per quantity and instance with the codes of its catalog of faults, persistent and acknowledgeable; a critical one mutes.
 - History of the readings, kept on disk by UTC day: `GET /api/v1/history` (one quantity, gathered with mean, minimum and maximum when long) and `GET /api/v1/history/export` (CSV). `SYNWAVE_HISTORY_INTERVAL_MS` and `SYNWAVE_HISTORY_DAYS`.
 - Live readings: `GET /api/v1/telemetry` now gives one reading for each quantity of the catalog of SYNWAVE-CORE (with `instance` and `origin`, always `SIMULATED` here), in place of the three `sim.*` ones; new `/api/v1/telemetry/fm`, `/dab` and `/catalog`; the WebSocket `telemetry` message also carries `fm` and `dab`. `SYNWAVE_SIM_CARRIER=1` shows the figures of a pretend carrier; nothing is emitted. Four more simulator faults (`over_temperature`, `fan_failure`, `psu_failure`, `high_vswr`).
 - Fixed: the built program carries its contracts inside, so a release package no longer depends on a `schemas` folder that it does not ship.
