@@ -61,6 +61,18 @@ export function stationRoutes(api: Api): Router {
     }
   });
 
+  // Only the levels and the stream under test, for a meter that asks many times each second.
+  router.get("/levels", async (request: Request, response: Response) => {
+    try {
+      reader(request);
+      const enabled = config().url !== "";
+      const report = enabled ? await askStations(config(), "GET", "/levels") : null;
+      response.status(200).set("Cache-Control", "no-store").json(api.reply({ enabled, report }).body);
+    } catch (thrown) {
+      refused(response, thrown);
+    }
+  });
+
   router.get("/:id/logo", async (request: Request, response: Response) => {
     try {
       reader(request);
@@ -102,7 +114,7 @@ export function stationRoutes(api: Api): Router {
 
   /** An order: who, what it names, its body read only once allowed, and its end in the audit. */
   const order = (
-    path: string, action: string, body: typeof small,
+    path: string, action: string | ((request: Request) => string), body: typeof small,
     run: (request: Request) => Promise<unknown>,
   ) => {
     router.post(path, orders, async (request: Request, response: Response) => {
@@ -115,7 +127,8 @@ export function stationRoutes(api: Api): Router {
       }
       const id = String(request.params.id ?? "");
       const audit = (outcome: string) => api.system.record({
-        actor: identity.actor, role: identity.role, action, target: /^[0-9]{1,2}$/.test(id) ? `station-${id}` : "stations", outcome,
+        actor: identity.actor, role: identity.role, action: typeof action === "string" ? action : action(request),
+        target: /^[0-9]{1,2}$/.test(id) ? `station-${id}` : "stations", outcome,
       });
       try {
         mayChange(identity);
@@ -142,6 +155,17 @@ export function stationRoutes(api: Api): Router {
 
   order("/", "station.add", small, (request) => askStations(config(), "POST", "/stations", fields(request)));
   order("/monitor", "station.monitor", small, (request) => askStations(config(), "POST", "/monitor", fields(request)));
+  // The multiplex as a whole. These paths come before "/:id", which would take them for a station.
+  const post = (path: string) => (request: Request) => askStations(config(), "POST", path, fields(request));
+  const setupAction = (request: Request): string => {
+    const asked = isObject(request.body) ? String(request.body.action ?? "") : "";
+    return ["save", "load", "duplicate", "delete", "new"].includes(asked) ? `station.setup_${asked}` : "station.setup";
+  };
+  order("/ensemble", "station.ensemble", small, (request) => askStations(config(), "PUT", "/ensemble", fields(request)));
+  order("/output", "station.output", small, post("/output"));
+  order("/order", "station.order", small, post("/order"));
+  order("/setups", setupAction, small, post("/setups"));
+  order("/preview", "station.preview", small, post("/preview"));
   order("/:id", "station.change", small, (request) => askStations(config(), "PUT", `/stations/${ident(request)}`, fields(request)));
   order("/:id/delete", "station.remove", small, (request) => askStations(config(), "DELETE", `/stations/${ident(request)}`));
   order("/:id/logo", "station.logo", picture, (request) => {

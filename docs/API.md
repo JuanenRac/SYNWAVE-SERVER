@@ -547,5 +547,11 @@ Not part of `/api/v1` nor of the OpenAPI contract yet. Answers have the usual en
 | `GET`, `POST /api/stations/{id}/logo`, `POST /api/stations/{id}/logo/delete` | `read` / `configure` | the logo (the body of the upload is the picture, at most 2 MB) |
 | `GET /api/stations/{id}/listen` | `read` | its audio while the session lasts: 16 bit PCM, 48 kHz, stereo |
 | `POST /api/stations/monitor` `{"station": n or null}` | `configure` or `administer` | play it on the audio output of the computer |
+| `GET /api/stations/levels` | `read` | only the measured levels of each station and of the stream under test, to be asked many times each second |
+| `POST /api/stations/ensemble` | `configure` or `administer` | `label`, `short_label`, `id` (EId), `ecc` of the multiplex |
+| `POST /api/stations/order` `{"ids": [...]}` | `configure` or `administer` | order of the services |
+| `POST /api/stations/output` `{"running": bool}` | `configure` or `administer` | start or stop the multiplexer and the encoders; nothing is transmitted |
+| `POST /api/stations/setups` | `configure` or `administer` | `action` `save`, `load`, `duplicate`, `delete` or `new` of whole saved multiplexes |
+| `POST /api/stations/preview` | `configure` or `administer` | measure (and listen to, as station 0) a stream that is not in the multiplex, or stop with `{}` |
 
 `sbr` (true or false) in the body of an add or a change asks for HE-AAC (SBR) on that station. It is off as shipped: the server never adds it, and refuses any other value. It is meant for about 32 to 80 kbit/s and has only been checked with software decoders. A station service that offers it says `"sbr_available": true` in its `report`; one that does not refuses the field.

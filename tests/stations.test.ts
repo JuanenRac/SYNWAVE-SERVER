@@ -128,3 +128,23 @@ test("orders are limited per address; reading is not", async (context) => {
   assert.equal(((await third.json()) as any).error.code, "RATE_LIMITED");
   assert.equal((await call("", "viewer")).status, 200);
 });
+
+test("the multiplex as a whole is changed by who configures, and levels are read by who reads", async (context) => {
+  const { call, seen, built } = await bench(context);
+  assert.equal((await call("/levels", null)).status, 401);
+  assert.equal((await call("/levels", "viewer")).status, 200);
+  const orders: [string, object, string][] = [
+    ["/ensemble", { label: "Mux" }, "PUT /ensemble"], ["/output", { running: false }, "POST /output"], ["/order", { ids: [2, 1] }, "POST /order"],
+    ["/setups", { action: "save", name: "A" }, "POST /setups"], ["/preview", { url: "http://radio.example/a" }, "POST /preview"],
+  ];
+  for (const [path, body, passed] of orders) {
+    assert.equal((await call(path, "viewer", body)).status, 403, path);
+    assert.equal((await call(path, "operator", body)).status, 403, path);
+    assert.equal((await call(path, "engineer", body)).status, 200, path);
+    assert.equal(`${seen.at(-1)?.method} ${seen.at(-1)?.url}`, passed);
+  }
+  const actions = built.system.audit.map((entry) => entry.action);
+  for (const action of ["station.ensemble", "station.output", "station.order", "station.setup_save", "station.preview"]) {
+    assert.ok(actions.includes(action), action);
+  }
+});

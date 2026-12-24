@@ -94,7 +94,11 @@ export async function askStations(
   if (status < 300) return value;
   if (status === 404) throw new ApiError("NOT_FOUND");
   if (status === 400) {
-    throw new ApiError("INVALID_SCHEMA", String(value.message ?? "The station was not accepted."), { reason: "station_not_accepted", field: String(value.field ?? "") });
+    // The code and its numbers let a client say the reason in its own language.
+    throw new ApiError("INVALID_SCHEMA", String(value.message ?? "The station was not accepted."), {
+      reason: "station_not_accepted", field: String(value.field ?? ""), code: String(value.code ?? "invalid"),
+      params: typeof value.params === "object" && value.params !== null ? value.params : {},
+    });
   }
   throw unreachable();
 }
