@@ -100,6 +100,18 @@ test("whoever reads looks and listens, whoever configures changes, and each orde
   assert.ok(actions.some((entry) => entry.action === "station.remove" && entry.outcome === "ACCEPTED" && entry.target === "station-1"));
 });
 
+test("the HE-AAC choice of a station is passed on as it is written and never added", async (context) => {
+  const { call, seen } = await bench(context);
+  assert.equal((await call("", "engineer", { name: "One" })).status, 200);
+  assert.equal((await call("", "engineer", { name: "Two", sbr: true })).status, 200);
+  assert.equal((await call("/1", "engineer", { sbr: false })).status, 200);
+  for (const sbr of ["on", 1, null]) {
+    const refused = (await (await call("/1", "engineer", { sbr })).json()) as any;
+    assert.deepEqual([refused.error.code, refused.error.details.field], ["INVALID_SCHEMA", "sbr"]);
+  }
+  assert.deepEqual(seen.map((entry) => JSON.parse(entry.body)), [{ name: "One" }, { name: "Two", sbr: true }, { sbr: false }]);
+});
+
 test("without the service set up the list says so and orders are refused", async (context) => {
   const { call } = await bench(context, false);
   const view = (await (await call("", "viewer")).json()) as any;

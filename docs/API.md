@@ -538,3 +538,5 @@ Not part of `/api/v1` nor of the OpenAPI contract yet. Answers have the usual en
 | `GET`, `POST /api/stations/{id}/logo`, `POST /api/stations/{id}/logo/delete` | `read` / `configure` | the logo (the body of the upload is the picture, at most 2 MB) |
 | `GET /api/stations/{id}/listen` | `read` | its audio while the session lasts: 16 bit PCM, 48 kHz, stereo |
 | `POST /api/stations/monitor` `{"station": n or null}` | `configure` or `administer` | play it on the audio output of the computer |
+
+`sbr` (true or false) in the body of an add or a change asks for HE-AAC (SBR) on that station. It is off as shipped: the server never adds it, and refuses any other value. It is meant for about 32 to 80 kbit/s and has only been checked with software decoders. A station service that offers it says `"sbr_available": true` in its `report`; one that does not refuses the field.

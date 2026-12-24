@@ -133,6 +133,10 @@ export function stationRoutes(api: Api): Router {
 
   const fields = (request: Request): Buffer => {
     if (!isObject(request.body)) throw new ApiError("INVALID_SCHEMA");
+    // HE-AAC is only ever on because a person said so: nothing but true or false is passed on.
+    if ("sbr" in request.body && typeof request.body.sbr !== "boolean") {
+      throw new ApiError("INVALID_SCHEMA", "sbr: true or false", { reason: "station_not_accepted", field: "sbr" });
+    }
     return Buffer.from(JSON.stringify(request.body), "utf8");
   };
 
