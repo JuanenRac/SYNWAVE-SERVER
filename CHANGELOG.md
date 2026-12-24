@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.0.5] - Live readings, history, alarms, settings and packaged contracts
+
 - RF analyzer: the server reads SYNWAVE-RF-ANALYZER (read only) and offers it under `/api/v1/analyzer`, `/spectrum`, `/waterfall`, `/fm` and `/dab` with its own sessions and roles. Off until `SYNWAVE_ANALYZER_URL` is set; while it does not answer nothing is shown in its place. A DAB spectrum mask exceeded in two measurements in a row raises the warning `DAB_MASK_EXCEEDED`. Tried against a stand-in and against synthetic signals only, never with a receiver.
 - Contracts of SYNWAVE-CORE copied, with the DAB multiplex protections.
 - Write of the settings of the SYNWAVE-CORE catalog (`/api/v1/settings`, its catalog and `/rollback`): permission per setting, all or nothing, confirmation for anything that is not a live change, RF-off settings refused unless RF is confirmed off, each change in the audit with the value before and after, kept in the data folder and in backups; alarm limits are written the same way.
