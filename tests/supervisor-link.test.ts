@@ -201,7 +201,7 @@ test("end to end with the simulated supervisor of SYNWAVE-CONTROL", { skip: sim 
   };
   try {
     await until(() => existsSync(path));
-    child.stdin.write("arm\nactivate\n");
+    child.stdin.write("ceiling 0 raise\narm\nactivate\n");
     await until(() => output.includes("state=TX_ACTIVE"));
     const bench = connect(path);
     await step(bench);
@@ -284,7 +284,7 @@ test("end to end: the simulated supervisor keeps the ceiling sent to it", { skip
     setCeiling(bench, "administrator", 7.5, true);
     await bench.system.supervisor!.settled();
     assert.equal(ceilingOf(bench).level_dbm, 7.5);
-    setCeiling(bench, "operator", -2);
+    setCeiling(bench, "administrator", -2);
     await bench.system.supervisor!.settled();
     assert.equal(ceilingOf(bench).level_dbm, -2);
     assert.deepEqual(ceilingAudit(bench), ["ACCEPTED", "ACCEPTED"]);
@@ -324,8 +324,9 @@ test("the ceiling goes to the supervisor and only what it holds is the ceiling",
     assert.deepEqual([ceilingOf(bench).level_dbm, ceilingOf(bench).set_by], [5, "administrator-1"]);
     assert.equal(readingsOf(bench, "frequency.level_ceiling")[0]!.value, 5);
 
-    // Lowering carries no permission to go up.
-    setCeiling(bench, "operator", -3.2);
+    // Lowering needs the same permission, and carries no permission to go up.
+    assert.equal(error(setCeiling(bench, "operator", -3.2)).code, "PERMISSION_DENIED");
+    setCeiling(bench, "administrator", -3.2);
     await bench.system.supervisor!.settled();
     assert.deepEqual(stand.requests.at(-1), { v: 1, action: "ceiling", level_dbm: -3.2 });
     assert.equal(ceilingOf(bench).level_dbm, -3.2);
@@ -334,7 +335,7 @@ test("the ceiling goes to the supervisor and only what it holds is the ceiling",
     stand.ceiling = -10;
     await step(bench);
     assert.deepEqual([ceilingOf(bench).level_dbm, ceilingOf(bench).set_by], [-10, null]);
-    assert.equal(error(setCeiling(bench, "operator", -5)).code, "PERMISSION_DENIED");
+    assert.equal(error(setCeiling(bench, "administrator", -5)).details.reason, "confirmation_required");
 
     for (const answer of ["refuse", "silent"] as const) {
       stand.ceilingAnswer = answer;

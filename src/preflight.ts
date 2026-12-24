@@ -46,7 +46,7 @@ export function preflight(system: System, backups: BackupSchedule) {
     checks,
     ready,
     // Only with arming switched on; the supervisor still decides.
-    can_arm: ready && reported && view.canonical_state === "DISARMED_READY",
+    can_arm: ready && reported && view.canonical_state === "DISARMED_READY" && !system.ceilingMissing(),
     simulated: true,
   };
 }
