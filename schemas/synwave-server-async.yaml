@@ -289,7 +289,7 @@ components:
           $ref: "../schemas/event.schema.json"
     WsTelemetryPayload:
       type: object
-      required: [type, readings]
+      required: [type, readings, fm, dab]
       properties:
         type:
           type: string
@@ -298,6 +298,16 @@ components:
           type: array
           items:
             $ref: "../schemas/telemetry.schema.json"
+        fm:
+          type: array
+          description: "One FM snapshot for each channel shown."
+          items:
+            $ref: "../schemas/fm-telemetry.schema.json"
+        dab:
+          type: array
+          description: "One DAB snapshot for each channel shown."
+          items:
+            $ref: "../schemas/dab-telemetry.schema.json"
     MqttAlarmsPayload:
       type: object
       required: [boot_id, timestamp_utc, alarms]

@@ -1,0 +1,1438 @@
+{
+ "settings_version": "1.0",
+ "status": "draft",
+ "note": "No setting turns RF on: applying a configuration never arms and never starts emission. Factory values leave every channel unused.",
+ "apply": {
+  "live": "while emitting",
+  "live_gap": "while emitting, with a short gap",
+  "rf_off": "only with RF off and confirmed"
+ },
+ "languages": [
+  "en",
+  "es",
+  "de",
+  "fr",
+  "it",
+  "ja",
+  "zh",
+  "pt"
+ ],
+ "groups": {
+  "fm": {
+   "en": "FM transmission",
+   "es": "Emisión FM",
+   "de": "UKW-Aussendung",
+   "fr": "Émission FM",
+   "it": "Trasmissione FM",
+   "ja": "FM送信",
+   "zh": "FM发射",
+   "pt": "Emissão FM"
+  },
+  "rds": {
+   "en": "RDS",
+   "es": "RDS",
+   "de": "RDS",
+   "fr": "RDS",
+   "it": "RDS",
+   "ja": "RDS",
+   "zh": "RDS",
+   "pt": "RDS"
+  },
+  "audio": {
+   "en": "Audio input",
+   "es": "Entrada de audio",
+   "de": "Audioeingang",
+   "fr": "Entrée audio",
+   "it": "Ingresso audio",
+   "ja": "音声入力",
+   "zh": "音频输入",
+   "pt": "Entrada de áudio"
+  },
+  "dab": {
+   "en": "DAB transmission",
+   "es": "Emisión DAB",
+   "de": "DAB-Aussendung",
+   "fr": "Émission DAB",
+   "it": "Trasmissione DAB",
+   "ja": "DAB送信",
+   "zh": "DAB发射",
+   "pt": "Emissão DAB"
+  },
+  "outputs": {
+   "en": "ETI and EDI outputs",
+   "es": "Salidas ETI y EDI",
+   "de": "ETI- und EDI-Ausgänge",
+   "fr": "Sorties ETI et EDI",
+   "it": "Uscite ETI ed EDI",
+   "ja": "ETIとEDI出力",
+   "zh": "ETI和EDI输出",
+   "pt": "Saídas ETI e EDI"
+  },
+  "reference": {
+   "en": "Reference",
+   "es": "Referencia",
+   "de": "Referenz",
+   "fr": "Référence",
+   "it": "Riferimento",
+   "ja": "基準信号",
+   "zh": "参考",
+   "pt": "Referência"
+  },
+  "system": {
+   "en": "System",
+   "es": "Sistema",
+   "de": "System",
+   "fr": "Système",
+   "it": "Sistema",
+   "ja": "システム",
+   "zh": "系统",
+   "pt": "Sistema"
+  }
+ },
+ "alarm_limits": {
+  "pattern": "alarm.<quantity>.<field>",
+  "fields": [
+   "low_alarm",
+   "low_warning",
+   "high_warning",
+   "high_alarm",
+   "hysteresis",
+   "raise_delay_ms",
+   "clear_delay_ms"
+  ],
+  "permission": "configure",
+  "apply": "live"
+ },
+ "settings": [
+  {
+   "id": "fm.{channel}.enabled",
+   "group": "fm",
+   "names": {
+    "en": "Channel in use",
+    "es": "Canal en uso",
+    "de": "Kanal in Benutzung",
+    "fr": "Canal utilisé",
+    "it": "Canale in uso",
+    "ja": "チャンネル使用",
+    "zh": "启用频道",
+    "pt": "Canal em uso"
+   },
+   "type": "boolean",
+   "unit": null,
+   "min": null,
+   "max": null,
+   "step": null,
+   "values": null,
+   "max_length": null,
+   "default": false,
+   "permission": "configure",
+   "apply": "rf_off",
+   "instance": {
+    "dimension": "channel",
+    "max": 8
+   }
+  },
+  {
+   "id": "fm.{channel}.frequency_hz",
+   "group": "fm",
+   "names": {
+    "en": "Frequency",
+    "es": "Frecuencia",
+    "de": "Frequenz",
+    "fr": "Fréquence",
+    "it": "Frequenza",
+    "ja": "周波数",
+    "zh": "频率",
+    "pt": "Frequência"
+   },
+   "type": "integer",
+   "unit": "Hz",
+   "min": 87500000,
+   "max": 108000000,
+   "step": 10000,
+   "values": null,
+   "max_length": null,
+   "default": 87500000,
+   "permission": "configure",
+   "apply": "rf_off",
+   "instance": {
+    "dimension": "channel",
+    "max": 8
+   }
+  },
+  {
+   "id": "fm.{channel}.level_db",
+   "group": "fm",
+   "names": {
+    "en": "Output level",
+    "es": "Nivel de salida",
+    "de": "Ausgangspegel",
+    "fr": "Niveau de sortie",
+    "it": "Livello di uscita",
+    "ja": "出力レベル",
+    "zh": "输出电平",
+    "pt": "Nível de saída"
+   },
+   "type": "number",
+   "unit": "dB",
+   "min": -60,
+   "max": 0,
+   "step": 0.1,
+   "values": null,
+   "max_length": null,
+   "default": -60,
+   "permission": "configure",
+   "apply": "rf_off",
+   "instance": {
+    "dimension": "channel",
+    "max": 8
+   }
+  },
+  {
+   "id": "fm.{channel}.max_deviation_hz",
+   "group": "fm",
+   "names": {
+    "en": "Maximum deviation",
+    "es": "Desviación máxima",
+    "de": "Maximaler Hub",
+    "fr": "Excursion maximale",
+    "it": "Deviazione massima",
+    "ja": "最大周波数偏移",
+    "zh": "最大频偏",
+    "pt": "Desvio máximo"
+   },
+   "type": "integer",
+   "unit": "Hz",
+   "min": 10000,
+   "max": 75000,
+   "step": 100,
+   "values": null,
+   "max_length": null,
+   "default": 75000,
+   "permission": "configure",
+   "apply": "rf_off",
+   "instance": {
+    "dimension": "channel",
+    "max": 8
+   }
+  },
+  {
+   "id": "fm.{channel}.preemphasis_us",
+   "group": "fm",
+   "names": {
+    "en": "Pre-emphasis",
+    "es": "Preénfasis",
+    "de": "Preemphase",
+    "fr": "Préaccentuation",
+    "it": "Preenfasi",
+    "ja": "プリエンファシス",
+    "zh": "预加重",
+    "pt": "Pré-ênfase"
+   },
+   "type": "enum",
+   "unit": "us",
+   "min": null,
+   "max": null,
+   "step": null,
+   "values": [
+    0,
+    50,
+    75
+   ],
+   "max_length": null,
+   "default": 50,
+   "permission": "configure",
+   "apply": "live_gap",
+   "instance": {
+    "dimension": "channel",
+    "max": 8
+   }
+  },
+  {
+   "id": "fm.{channel}.stereo",
+   "group": "fm",
+   "names": {
+    "en": "Stereo",
+    "es": "Estéreo",
+    "de": "Stereo",
+    "fr": "Stéréo",
+    "it": "Stereo",
+    "ja": "ステレオ",
+    "zh": "立体声",
+    "pt": "Estéreo"
+   },
+   "type": "boolean",
+   "unit": null,
+   "min": null,
+   "max": null,
+   "step": null,
+   "values": null,
+   "max_length": null,
+   "default": true,
+   "permission": "configure",
+   "apply": "live_gap",
+   "instance": {
+    "dimension": "channel",
+    "max": 8
+   }
+  },
+  {
+   "id": "fm.{channel}.pilot_deviation_hz",
+   "group": "fm",
+   "names": {
+    "en": "Pilot deviation",
+    "es": "Desviación del piloto",
+    "de": "Pilottonhub",
+    "fr": "Excursion du pilote",
+    "it": "Deviazione del pilota",
+    "ja": "パイロット偏移",
+    "zh": "导频频偏",
+    "pt": "Desvio do piloto"
+   },
+   "type": "integer",
+   "unit": "Hz",
+   "min": 6000,
+   "max": 7500,
+   "step": 10,
+   "values": null,
+   "max_length": null,
+   "default": 6750,
+   "permission": "configure",
+   "apply": "live_gap",
+   "instance": {
+    "dimension": "channel",
+    "max": 8
+   }
+  },
+  {
+   "id": "fm.{channel}.limiter",
+   "group": "fm",
+   "names": {
+    "en": "Peak limiter",
+    "es": "Limitador de picos",
+    "de": "Spitzenbegrenzer",
+    "fr": "Limiteur de crête",
+    "it": "Limitatore di picco",
+    "ja": "ピークリミッター",
+    "zh": "峰值限制器",
+    "pt": "Limitador de picos"
+   },
+   "type": "boolean",
+   "unit": null,
+   "min": null,
+   "max": null,
+   "step": null,
+   "values": null,
+   "max_length": null,
+   "default": false,
+   "permission": "configure",
+   "apply": "live",
+   "instance": {
+    "dimension": "channel",
+    "max": 8
+   }
+  },
+  {
+   "id": "fm.{channel}.mpx_power_control",
+   "group": "fm",
+   "names": {
+    "en": "Multiplex power control",
+    "es": "Control de potencia MPX",
+    "de": "MPX-Leistungsregelung",
+    "fr": "Régulation de puissance MPX",
+    "it": "Controllo della potenza MPX",
+    "ja": "MPX電力制御",
+    "zh": "MPX功率控制",
+    "pt": "Controlo de potência MPX"
+   },
+   "type": "boolean",
+   "unit": null,
+   "min": null,
+   "max": null,
+   "step": null,
+   "values": null,
+   "max_length": null,
+   "default": false,
+   "permission": "configure",
+   "apply": "live",
+   "instance": {
+    "dimension": "channel",
+    "max": 8
+   }
+  },
+  {
+   "id": "fm.{channel}.mpx_power_limit_dbr",
+   "group": "fm",
+   "names": {
+    "en": "Multiplex power limit",
+    "es": "Límite de potencia MPX",
+    "de": "MPX-Leistungsgrenze",
+    "fr": "Limite de puissance MPX",
+    "it": "Limite di potenza MPX",
+    "ja": "MPX電力上限",
+    "zh": "MPX功率上限",
+    "pt": "Limite de potência MPX"
+   },
+   "type": "number",
+   "unit": "dBr",
+   "min": -6,
+   "max": 12,
+   "step": 0.1,
+   "values": null,
+   "max_length": null,
+   "default": 0,
+   "permission": "configure",
+   "apply": "live",
+   "instance": {
+    "dimension": "channel",
+    "max": 8
+   }
+  },
+  {
+   "id": "fm.{channel}.source",
+   "group": "audio",
+   "names": {
+    "en": "Audio source",
+    "es": "Fuente de audio",
+    "de": "Audioquelle",
+    "fr": "Source audio",
+    "it": "Sorgente audio",
+    "ja": "音声ソース",
+    "zh": "音频源",
+    "pt": "Fonte de áudio"
+   },
+   "type": "string",
+   "unit": null,
+   "min": null,
+   "max": null,
+   "step": null,
+   "values": null,
+   "max_length": 200,
+   "default": "",
+   "permission": "configure",
+   "apply": "live",
+   "instance": {
+    "dimension": "channel",
+    "max": 8
+   }
+  },
+  {
+   "id": "fm.{channel}.backup_source",
+   "group": "audio",
+   "names": {
+    "en": "Backup source",
+    "es": "Fuente de reserva",
+    "de": "Reservequelle",
+    "fr": "Source de secours",
+    "it": "Sorgente di riserva",
+    "ja": "予備ソース",
+    "zh": "备用源",
+    "pt": "Fonte de reserva"
+   },
+   "type": "string",
+   "unit": null,
+   "min": null,
+   "max": null,
+   "step": null,
+   "values": null,
+   "max_length": 200,
+   "default": "",
+   "permission": "configure",
+   "apply": "live",
+   "instance": {
+    "dimension": "channel",
+    "max": 8
+   }
+  },
+  {
+   "id": "fm.{channel}.input_gain_db",
+   "group": "audio",
+   "names": {
+    "en": "Input gain",
+    "es": "Ganancia de entrada",
+    "de": "Eingangsverstärkung",
+    "fr": "Gain d'entrée",
+    "it": "Guadagno di ingresso",
+    "ja": "入力ゲイン",
+    "zh": "输入增益",
+    "pt": "Ganho de entrada"
+   },
+   "type": "number",
+   "unit": "dB",
+   "min": -24,
+   "max": 24,
+   "step": 0.1,
+   "values": null,
+   "max_length": null,
+   "default": 0,
+   "permission": "configure",
+   "apply": "live",
+   "instance": {
+    "dimension": "channel",
+    "max": 8
+   }
+  },
+  {
+   "id": "fm.{channel}.silence_threshold_dbfs",
+   "group": "audio",
+   "names": {
+    "en": "Silence threshold",
+    "es": "Umbral de silencio",
+    "de": "Stilleschwelle",
+    "fr": "Seuil de silence",
+    "it": "Soglia di silenzio",
+    "ja": "無音しきい値",
+    "zh": "静音阈值",
+    "pt": "Limiar de silêncio"
+   },
+   "type": "number",
+   "unit": "dBFS",
+   "min": -90,
+   "max": -20,
+   "step": 1,
+   "values": null,
+   "max_length": null,
+   "default": -60,
+   "permission": "configure",
+   "apply": "live",
+   "instance": {
+    "dimension": "channel",
+    "max": 8
+   }
+  },
+  {
+   "id": "fm.{channel}.silence_time_s",
+   "group": "audio",
+   "names": {
+    "en": "Time before silence is declared",
+    "es": "Tiempo para declarar silencio",
+    "de": "Zeit bis zur Stillemeldung",
+    "fr": "Délai avant de déclarer le silence",
+    "it": "Tempo prima di dichiarare il silenzio",
+    "ja": "無音判定までの時間",
+    "zh": "判定静音的时间",
+    "pt": "Tempo até declarar silêncio"
+   },
+   "type": "integer",
+   "unit": "s",
+   "min": 1,
+   "max": 600,
+   "step": 1,
+   "values": null,
+   "max_length": null,
+   "default": 10,
+   "permission": "configure",
+   "apply": "live",
+   "instance": {
+    "dimension": "channel",
+    "max": 8
+   }
+  },
+  {
+   "id": "fm.{channel}.rds_enabled",
+   "group": "rds",
+   "names": {
+    "en": "RDS",
+    "es": "RDS",
+    "de": "RDS",
+    "fr": "RDS",
+    "it": "RDS",
+    "ja": "RDS",
+    "zh": "RDS",
+    "pt": "RDS"
+   },
+   "type": "boolean",
+   "unit": null,
+   "min": null,
+   "max": null,
+   "step": null,
+   "values": null,
+   "max_length": null,
+   "default": false,
+   "permission": "configure",
+   "apply": "live_gap",
+   "instance": {
+    "dimension": "channel",
+    "max": 8
+   }
+  },
+  {
+   "id": "fm.{channel}.rds_deviation_hz",
+   "group": "rds",
+   "names": {
+    "en": "RDS deviation",
+    "es": "Desviación del RDS",
+    "de": "RDS-Hub",
+    "fr": "Excursion du RDS",
+    "it": "Deviazione RDS",
+    "ja": "RDS偏移",
+    "zh": "RDS频偏",
+    "pt": "Desvio do RDS"
+   },
+   "type": "integer",
+   "unit": "Hz",
+   "min": 1000,
+   "max": 7500,
+   "step": 10,
+   "values": null,
+   "max_length": null,
+   "default": 2000,
+   "permission": "configure",
+   "apply": "live_gap",
+   "instance": {
+    "dimension": "channel",
+    "max": 8
+   }
+  },
+  {
+   "id": "fm.{channel}.rds_pi",
+   "group": "rds",
+   "names": {
+    "en": "Programme identification (PI)",
+    "es": "Identificación de programa (PI)",
+    "de": "Programmkennung (PI)",
+    "fr": "Identification de programme (PI)",
+    "it": "Identificazione del programma (PI)",
+    "ja": "番組識別コード (PI)",
+    "zh": "节目识别码 (PI)",
+    "pt": "Identificação do programa (PI)"
+   },
+   "type": "string",
+   "unit": null,
+   "min": null,
+   "max": null,
+   "step": null,
+   "values": null,
+   "max_length": 4,
+   "default": "0000",
+   "permission": "configure",
+   "apply": "live_gap",
+   "instance": {
+    "dimension": "channel",
+    "max": 8
+   }
+  },
+  {
+   "id": "fm.{channel}.rds_ps",
+   "group": "rds",
+   "names": {
+    "en": "Station name (PS)",
+    "es": "Nombre de emisora (PS)",
+    "de": "Sendername (PS)",
+    "fr": "Nom de la station (PS)",
+    "it": "Nome dell'emittente (PS)",
+    "ja": "局名 (PS)",
+    "zh": "电台名称 (PS)",
+    "pt": "Nome da estação (PS)"
+   },
+   "type": "string",
+   "unit": null,
+   "min": null,
+   "max": null,
+   "step": null,
+   "values": null,
+   "max_length": 8,
+   "default": "",
+   "permission": "programme",
+   "apply": "live",
+   "instance": {
+    "dimension": "channel",
+    "max": 8
+   }
+  },
+  {
+   "id": "fm.{channel}.rds_rt",
+   "group": "rds",
+   "names": {
+    "en": "Radio text (RT)",
+    "es": "Texto de radio (RT)",
+    "de": "Radiotext (RT)",
+    "fr": "Texte radio (RT)",
+    "it": "Testo radio (RT)",
+    "ja": "ラジオテキスト (RT)",
+    "zh": "广播文本 (RT)",
+    "pt": "Texto de rádio (RT)"
+   },
+   "type": "string",
+   "unit": null,
+   "min": null,
+   "max": null,
+   "step": null,
+   "values": null,
+   "max_length": 64,
+   "default": "",
+   "permission": "programme",
+   "apply": "live",
+   "instance": {
+    "dimension": "channel",
+    "max": 8
+   }
+  },
+  {
+   "id": "fm.{channel}.rds_pty",
+   "group": "rds",
+   "names": {
+    "en": "Programme type (PTY)",
+    "es": "Tipo de programa (PTY)",
+    "de": "Programmart (PTY)",
+    "fr": "Type de programme (PTY)",
+    "it": "Tipo di programma (PTY)",
+    "ja": "番組タイプ (PTY)",
+    "zh": "节目类型 (PTY)",
+    "pt": "Tipo de programa (PTY)"
+   },
+   "type": "integer",
+   "unit": null,
+   "min": 0,
+   "max": 31,
+   "step": 1,
+   "values": null,
+   "max_length": null,
+   "default": 0,
+   "permission": "programme",
+   "apply": "live",
+   "instance": {
+    "dimension": "channel",
+    "max": 8
+   }
+  },
+  {
+   "id": "fm.{channel}.rds_tp",
+   "group": "rds",
+   "names": {
+    "en": "Traffic programme (TP)",
+    "es": "Programa de tráfico (TP)",
+    "de": "Verkehrsfunksender (TP)",
+    "fr": "Programme d'information routière (TP)",
+    "it": "Programma sul traffico (TP)",
+    "ja": "交通番組 (TP)",
+    "zh": "交通节目 (TP)",
+    "pt": "Programa de trânsito (TP)"
+   },
+   "type": "boolean",
+   "unit": null,
+   "min": null,
+   "max": null,
+   "step": null,
+   "values": null,
+   "max_length": null,
+   "default": false,
+   "permission": "programme",
+   "apply": "live",
+   "instance": {
+    "dimension": "channel",
+    "max": 8
+   }
+  },
+  {
+   "id": "fm.{channel}.rds_ta",
+   "group": "rds",
+   "names": {
+    "en": "Traffic announcement (TA)",
+    "es": "Anuncio de tráfico (TA)",
+    "de": "Verkehrsdurchsage (TA)",
+    "fr": "Annonce routière (TA)",
+    "it": "Annuncio sul traffico (TA)",
+    "ja": "交通情報放送中 (TA)",
+    "zh": "交通公告 (TA)",
+    "pt": "Anúncio de trânsito (TA)"
+   },
+   "type": "boolean",
+   "unit": null,
+   "min": null,
+   "max": null,
+   "step": null,
+   "values": null,
+   "max_length": null,
+   "default": false,
+   "permission": "programme",
+   "apply": "live",
+   "instance": {
+    "dimension": "channel",
+    "max": 8
+   }
+  },
+  {
+   "id": "fm.{channel}.rds_ms",
+   "group": "rds",
+   "names": {
+    "en": "Music (not speech)",
+    "es": "Música (no voz)",
+    "de": "Musik (nicht Sprache)",
+    "fr": "Musique (pas de parole)",
+    "it": "Musica (non parlato)",
+    "ja": "音楽（会話ではない）",
+    "zh": "音乐（非语音）",
+    "pt": "Música (não fala)"
+   },
+   "type": "boolean",
+   "unit": null,
+   "min": null,
+   "max": null,
+   "step": null,
+   "values": null,
+   "max_length": null,
+   "default": true,
+   "permission": "programme",
+   "apply": "live",
+   "instance": {
+    "dimension": "channel",
+    "max": 8
+   }
+  },
+  {
+   "id": "fm.{channel}.rds_af_mhz",
+   "group": "rds",
+   "names": {
+    "en": "Alternative frequencies (MHz)",
+    "es": "Frecuencias alternativas (MHz)",
+    "de": "Alternativfrequenzen (MHz)",
+    "fr": "Fréquences alternatives (MHz)",
+    "it": "Frequenze alternative (MHz)",
+    "ja": "代替周波数 (MHz)",
+    "zh": "备用频率 (MHz)",
+    "pt": "Frequências alternativas (MHz)"
+   },
+   "type": "string",
+   "unit": null,
+   "min": null,
+   "max": null,
+   "step": null,
+   "values": null,
+   "max_length": 200,
+   "default": "",
+   "permission": "configure",
+   "apply": "live",
+   "instance": {
+    "dimension": "channel",
+    "max": 8
+   }
+  },
+  {
+   "id": "dab.{channel}.enabled",
+   "group": "dab",
+   "names": {
+    "en": "Ensemble in use",
+    "es": "Conjunto en uso",
+    "de": "Ensemble in Benutzung",
+    "fr": "Ensemble utilisé",
+    "it": "Ensemble in uso",
+    "ja": "アンサンブル使用",
+    "zh": "启用复用组",
+    "pt": "Ensemble em uso"
+   },
+   "type": "boolean",
+   "unit": null,
+   "min": null,
+   "max": null,
+   "step": null,
+   "values": null,
+   "max_length": null,
+   "default": false,
+   "permission": "configure",
+   "apply": "rf_off",
+   "instance": {
+    "dimension": "channel",
+    "max": 8
+   }
+  },
+  {
+   "id": "dab.{channel}.block",
+   "group": "dab",
+   "names": {
+    "en": "Frequency block",
+    "es": "Bloque de frecuencia",
+    "de": "Frequenzblock",
+    "fr": "Bloc de fréquence",
+    "it": "Blocco di frequenza",
+    "ja": "周波数ブロック",
+    "zh": "频率块",
+    "pt": "Bloco de frequência"
+   },
+   "type": "enum",
+   "unit": null,
+   "min": null,
+   "max": null,
+   "step": null,
+   "values": [
+    "5A",
+    "5B",
+    "5C",
+    "5D",
+    "6A",
+    "6B",
+    "6C",
+    "6D",
+    "7A",
+    "7B",
+    "7C",
+    "7D",
+    "8A",
+    "8B",
+    "8C",
+    "8D",
+    "9A",
+    "9B",
+    "9C",
+    "9D",
+    "10A",
+    "10B",
+    "10C",
+    "10D",
+    "11A",
+    "11B",
+    "11C",
+    "11D",
+    "12A",
+    "12B",
+    "12C",
+    "12D",
+    "13A",
+    "13B",
+    "13C",
+    "13D",
+    "13E",
+    "13F"
+   ],
+   "max_length": null,
+   "default": "5A",
+   "permission": "configure",
+   "apply": "rf_off",
+   "instance": {
+    "dimension": "channel",
+    "max": 8
+   }
+  },
+  {
+   "id": "dab.{channel}.level_db",
+   "group": "dab",
+   "names": {
+    "en": "Output level",
+    "es": "Nivel de salida",
+    "de": "Ausgangspegel",
+    "fr": "Niveau de sortie",
+    "it": "Livello di uscita",
+    "ja": "出力レベル",
+    "zh": "输出电平",
+    "pt": "Nível de saída"
+   },
+   "type": "number",
+   "unit": "dB",
+   "min": -60,
+   "max": 0,
+   "step": 0.1,
+   "values": null,
+   "max_length": null,
+   "default": -60,
+   "permission": "configure",
+   "apply": "rf_off",
+   "instance": {
+    "dimension": "channel",
+    "max": 8
+   }
+  },
+  {
+   "id": "dab.{channel}.input_buffer_frames",
+   "group": "dab",
+   "names": {
+    "en": "Input buffer",
+    "es": "Búfer de entrada",
+    "de": "Eingangspuffer",
+    "fr": "Tampon d'entrée",
+    "it": "Buffer di ingresso",
+    "ja": "入力バッファー",
+    "zh": "输入缓冲区",
+    "pt": "Memória de entrada"
+   },
+   "type": "integer",
+   "unit": "frames",
+   "min": 8,
+   "max": 400,
+   "step": 1,
+   "values": null,
+   "max_length": null,
+   "default": 20,
+   "permission": "configure",
+   "apply": "rf_off",
+   "instance": {
+    "dimension": "channel",
+    "max": 8
+   }
+  },
+  {
+   "id": "dab.{channel}.sfn_enabled",
+   "group": "dab",
+   "names": {
+    "en": "Single frequency network",
+    "es": "Red de frecuencia única",
+    "de": "Gleichwellennetz",
+    "fr": "Réseau à fréquence unique",
+    "it": "Rete a frequenza singola",
+    "ja": "単一周波数ネットワーク",
+    "zh": "单频网",
+    "pt": "Rede de frequência única"
+   },
+   "type": "boolean",
+   "unit": null,
+   "min": null,
+   "max": null,
+   "step": null,
+   "values": null,
+   "max_length": null,
+   "default": false,
+   "permission": "configure",
+   "apply": "rf_off",
+   "instance": {
+    "dimension": "channel",
+    "max": 8
+   }
+  },
+  {
+   "id": "dab.{channel}.sfn_delay_ms",
+   "group": "dab",
+   "names": {
+    "en": "Network delay",
+    "es": "Retardo de red",
+    "de": "Netzverzögerung",
+    "fr": "Retard réseau",
+    "it": "Ritardo di rete",
+    "ja": "ネットワーク遅延",
+    "zh": "网络时延",
+    "pt": "Atraso de rede"
+   },
+   "type": "integer",
+   "unit": "ms",
+   "min": 0,
+   "max": 10000,
+   "step": 1,
+   "values": null,
+   "max_length": null,
+   "default": 0,
+   "permission": "configure",
+   "apply": "rf_off",
+   "instance": {
+    "dimension": "channel",
+    "max": 8
+   }
+  },
+  {
+   "id": "dab.{channel}.eti_output",
+   "group": "outputs",
+   "names": {
+    "en": "ETI output",
+    "es": "Salida ETI",
+    "de": "ETI-Ausgang",
+    "fr": "Sortie ETI",
+    "it": "Uscita ETI",
+    "ja": "ETI出力",
+    "zh": "ETI输出",
+    "pt": "Saída ETI"
+   },
+   "type": "boolean",
+   "unit": null,
+   "min": null,
+   "max": null,
+   "step": null,
+   "values": null,
+   "max_length": null,
+   "default": false,
+   "permission": "configure",
+   "apply": "live",
+   "instance": {
+    "dimension": "channel",
+    "max": 8
+   }
+  },
+  {
+   "id": "dab.{channel}.edi_enabled",
+   "group": "outputs",
+   "names": {
+    "en": "EDI output",
+    "es": "Salida EDI",
+    "de": "EDI-Ausgang",
+    "fr": "Sortie EDI",
+    "it": "Uscita EDI",
+    "ja": "EDI出力",
+    "zh": "EDI输出",
+    "pt": "Saída EDI"
+   },
+   "type": "boolean",
+   "unit": null,
+   "min": null,
+   "max": null,
+   "step": null,
+   "values": null,
+   "max_length": null,
+   "default": false,
+   "permission": "configure",
+   "apply": "live",
+   "instance": {
+    "dimension": "channel",
+    "max": 8
+   }
+  },
+  {
+   "id": "dab.{channel}.edi_transport",
+   "group": "outputs",
+   "names": {
+    "en": "EDI transport",
+    "es": "Transporte EDI",
+    "de": "EDI-Transport",
+    "fr": "Transport EDI",
+    "it": "Trasporto EDI",
+    "ja": "EDIトランスポート",
+    "zh": "EDI传输方式",
+    "pt": "Transporte EDI"
+   },
+   "type": "enum",
+   "unit": null,
+   "min": null,
+   "max": null,
+   "step": null,
+   "values": [
+    "UDP",
+    "TCP"
+   ],
+   "max_length": null,
+   "default": "UDP",
+   "permission": "configure",
+   "apply": "live",
+   "instance": {
+    "dimension": "channel",
+    "max": 8
+   }
+  },
+  {
+   "id": "dab.{channel}.edi_destination",
+   "group": "outputs",
+   "names": {
+    "en": "EDI destination",
+    "es": "Destino EDI",
+    "de": "EDI-Ziel",
+    "fr": "Destination EDI",
+    "it": "Destinazione EDI",
+    "ja": "EDI送信先",
+    "zh": "EDI目标地址",
+    "pt": "Destino EDI"
+   },
+   "type": "string",
+   "unit": null,
+   "min": null,
+   "max": null,
+   "step": null,
+   "values": null,
+   "max_length": 253,
+   "default": "127.0.0.1",
+   "permission": "configure",
+   "apply": "live",
+   "instance": {
+    "dimension": "channel",
+    "max": 8
+   }
+  },
+  {
+   "id": "dab.{channel}.edi_port",
+   "group": "outputs",
+   "names": {
+    "en": "EDI port",
+    "es": "Puerto EDI",
+    "de": "EDI-Port",
+    "fr": "Port EDI",
+    "it": "Porta EDI",
+    "ja": "EDIポート",
+    "zh": "EDI端口",
+    "pt": "Porta EDI"
+   },
+   "type": "integer",
+   "unit": null,
+   "min": 1,
+   "max": 65535,
+   "step": 1,
+   "values": null,
+   "max_length": null,
+   "default": 12000,
+   "permission": "configure",
+   "apply": "live",
+   "instance": {
+    "dimension": "channel",
+    "max": 8
+   }
+  },
+  {
+   "id": "dab.{channel}.edi_pft",
+   "group": "outputs",
+   "names": {
+    "en": "EDI fragmentation (PFT)",
+    "es": "Fragmentación EDI (PFT)",
+    "de": "EDI-Fragmentierung (PFT)",
+    "fr": "Fragmentation EDI (PFT)",
+    "it": "Frammentazione EDI (PFT)",
+    "ja": "EDIフラグメント化 (PFT)",
+    "zh": "EDI分片 (PFT)",
+    "pt": "Fragmentação EDI (PFT)"
+   },
+   "type": "boolean",
+   "unit": null,
+   "min": null,
+   "max": null,
+   "step": null,
+   "values": null,
+   "max_length": null,
+   "default": false,
+   "permission": "configure",
+   "apply": "live",
+   "instance": {
+    "dimension": "channel",
+    "max": 8
+   }
+  },
+  {
+   "id": "dab.{channel}.edi_fec",
+   "group": "outputs",
+   "names": {
+    "en": "EDI error correction (lost fragments recovered)",
+    "es": "Corrección de errores EDI (fragmentos recuperables)",
+    "de": "EDI-Fehlerkorrektur (wiederherstellbare Fragmente)",
+    "fr": "Correction d'erreurs EDI (fragments récupérables)",
+    "it": "Correzione d'errore EDI (frammenti recuperabili)",
+    "ja": "EDI誤り訂正（復元可能な欠落数）",
+    "zh": "EDI纠错（可恢复分片数）",
+    "pt": "Correção de erros EDI (fragmentos recuperáveis)"
+   },
+   "type": "integer",
+   "unit": null,
+   "min": 0,
+   "max": 5,
+   "step": 1,
+   "values": null,
+   "max_length": null,
+   "default": 0,
+   "permission": "configure",
+   "apply": "live",
+   "instance": {
+    "dimension": "channel",
+    "max": 8
+   }
+  },
+  {
+   "id": "dab.{channel}.tist_enabled",
+   "group": "outputs",
+   "names": {
+    "en": "Time stamps (TIST)",
+    "es": "Marcas de tiempo (TIST)",
+    "de": "Zeitstempel (TIST)",
+    "fr": "Horodatage (TIST)",
+    "it": "Marcature temporali (TIST)",
+    "ja": "タイムスタンプ (TIST)",
+    "zh": "时间戳 (TIST)",
+    "pt": "Marcas temporais (TIST)"
+   },
+   "type": "boolean",
+   "unit": null,
+   "min": null,
+   "max": null,
+   "step": null,
+   "values": null,
+   "max_length": null,
+   "default": false,
+   "permission": "configure",
+   "apply": "live",
+   "instance": {
+    "dimension": "channel",
+    "max": 8
+   }
+  },
+  {
+   "id": "dab.{channel}.tist_offset_ms",
+   "group": "outputs",
+   "names": {
+    "en": "Time stamp offset",
+    "es": "Desfase de las marcas de tiempo",
+    "de": "Zeitstempelversatz",
+    "fr": "Décalage de l'horodatage",
+    "it": "Scostamento delle marcature temporali",
+    "ja": "タイムスタンプのオフセット",
+    "zh": "时间戳偏移",
+    "pt": "Desfasamento das marcas temporais"
+   },
+   "type": "integer",
+   "unit": "ms",
+   "min": 0,
+   "max": 10000,
+   "step": 1,
+   "values": null,
+   "max_length": null,
+   "default": 0,
+   "permission": "configure",
+   "apply": "live",
+   "instance": {
+    "dimension": "channel",
+    "max": 8
+   }
+  },
+  {
+   "id": "reference.source",
+   "group": "reference",
+   "names": {
+    "en": "Preferred reference",
+    "es": "Referencia preferida",
+    "de": "Bevorzugte Referenz",
+    "fr": "Référence préférée",
+    "it": "Riferimento preferito",
+    "ja": "優先する基準信号",
+    "zh": "首选参考源",
+    "pt": "Referência preferida"
+   },
+   "type": "enum",
+   "unit": null,
+   "min": null,
+   "max": null,
+   "step": null,
+   "values": [
+    "GNSS",
+    "EXTERNAL_10MHZ",
+    "EXTERNAL_1PPS",
+    "NONE"
+   ],
+   "max_length": null,
+   "default": "GNSS",
+   "permission": "configure",
+   "apply": "rf_off",
+   "instance": null
+  },
+  {
+   "id": "system.name",
+   "group": "system",
+   "names": {
+    "en": "Unit name",
+    "es": "Nombre del equipo",
+    "de": "Gerätename",
+    "fr": "Nom de l'équipement",
+    "it": "Nome dell'apparato",
+    "ja": "装置名",
+    "zh": "设备名称",
+    "pt": "Nome do equipamento"
+   },
+   "type": "string",
+   "unit": null,
+   "min": null,
+   "max": null,
+   "step": null,
+   "values": null,
+   "max_length": 40,
+   "default": "SYNWAVE",
+   "permission": "configure",
+   "apply": "live",
+   "instance": null
+  },
+  {
+   "id": "system.language",
+   "group": "system",
+   "names": {
+    "en": "Language of the display",
+    "es": "Idioma de la pantalla",
+    "de": "Sprache der Anzeige",
+    "fr": "Langue de l'écran",
+    "it": "Lingua del display",
+    "ja": "画面の言語",
+    "zh": "屏幕语言",
+    "pt": "Idioma do ecrã"
+   },
+   "type": "enum",
+   "unit": null,
+   "min": null,
+   "max": null,
+   "step": null,
+   "values": [
+    "en",
+    "es",
+    "de",
+    "fr",
+    "it",
+    "ja",
+    "zh",
+    "pt"
+   ],
+   "max_length": null,
+   "default": "en",
+   "permission": "configure",
+   "apply": "live",
+   "instance": null
+  },
+  {
+   "id": "system.telemetry_rate_hz",
+   "group": "system",
+   "names": {
+    "en": "Readings per second",
+    "es": "Lecturas por segundo",
+    "de": "Messwerte pro Sekunde",
+    "fr": "Mesures par seconde",
+    "it": "Letture al secondo",
+    "ja": "1秒あたりの測定回数",
+    "zh": "每秒读数次数",
+    "pt": "Leituras por segundo"
+   },
+   "type": "integer",
+   "unit": "Hz",
+   "min": 1,
+   "max": 10,
+   "step": 1,
+   "values": null,
+   "max_length": null,
+   "default": 1,
+   "permission": "configure",
+   "apply": "live",
+   "instance": null
+  },
+  {
+   "id": "system.history_days",
+   "group": "system",
+   "names": {
+    "en": "Days of history kept",
+    "es": "Días de histórico guardados",
+    "de": "Aufbewahrte Verlaufstage",
+    "fr": "Jours d'historique conservés",
+    "it": "Giorni di storico conservati",
+    "ja": "履歴の保存日数",
+    "zh": "历史数据保存天数",
+    "pt": "Dias de histórico guardados"
+   },
+   "type": "integer",
+   "unit": "d",
+   "min": 1,
+   "max": 365,
+   "step": 1,
+   "values": null,
+   "max_length": null,
+   "default": 30,
+   "permission": "configure",
+   "apply": "live",
+   "instance": null
+  },
+  {
+   "id": "system.display_timeout_s",
+   "group": "system",
+   "names": {
+    "en": "Display session timeout",
+    "es": "Cierre de sesión de la pantalla por inactividad",
+    "de": "Abmeldung am Display bei Inaktivität",
+    "fr": "Expiration de session de l'écran",
+    "it": "Scadenza della sessione del display",
+    "ja": "画面セッションの自動終了",
+    "zh": "屏幕会话超时",
+    "pt": "Fim de sessão do ecrã por inatividade"
+   },
+   "type": "integer",
+   "unit": "s",
+   "min": 60,
+   "max": 1800,
+   "step": 10,
+   "values": null,
+   "max_length": null,
+   "default": 300,
+   "permission": "configure",
+   "apply": "live",
+   "instance": null
+  }
+ ]
+}

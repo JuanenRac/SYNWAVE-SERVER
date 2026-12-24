@@ -1,0 +1,464 @@
+{
+  "schema": "fm-telemetry.schema.json",
+  "valid": [
+    {
+      "schema_version": "1.0",
+      "origin": "SIMULATED",
+      "source_id": "simulator",
+      "timestamp": "2000-01-01T00:00:00+00:00",
+      "sequence": 1,
+      "quality": "VALID",
+      "channel": 1,
+      "frequency_hz": 100000000,
+      "on_air": false,
+      "input": {
+        "source": "test-tone",
+        "level_left_dbfs": -12.0,
+        "level_right_dbfs": -12.5,
+        "peak_left_dbfs": -6.0,
+        "peak_right_dbfs": -6.2,
+        "silence": false
+      },
+      "processing": {
+        "preemphasis_us": 50,
+        "stereo": true,
+        "limiter": false
+      },
+      "mpx": {
+        "deviation_peak_hz": 68000,
+        "power_dbr": -1.5,
+        "pilot_deviation_hz": 6750,
+        "pilot_frequency_hz": 19000,
+        "rds_deviation_hz": 2000,
+        "spectrum": {
+          "start_hz": 0,
+          "step_hz": 1000,
+          "level_db": [
+            -10.0,
+            -20.5
+          ]
+        }
+      },
+      "rds": {
+        "enabled": true,
+        "pi": "E123",
+        "ps": "EXAMPLE",
+        "rt": "An example text",
+        "pty": 10,
+        "tp": false,
+        "ta": false,
+        "ms": true,
+        "ct": null,
+        "af_hz": [
+          101000000
+        ],
+        "groups_per_second": 11.4,
+        "block_error_rate": null
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "origin": "SIMULATED",
+      "source_id": "simulator",
+      "timestamp": "2000-01-01T00:00:00+00:00",
+      "sequence": 2,
+      "quality": "UNAVAILABLE",
+      "channel": 1,
+      "frequency_hz": null,
+      "on_air": null,
+      "input": {
+        "source": "test-tone",
+        "level_left_dbfs": -12.0,
+        "level_right_dbfs": -12.5,
+        "peak_left_dbfs": -6.0,
+        "peak_right_dbfs": -6.2,
+        "silence": false
+      },
+      "processing": {
+        "preemphasis_us": 50,
+        "stereo": true,
+        "limiter": false
+      },
+      "mpx": {
+        "deviation_peak_hz": 68000,
+        "power_dbr": -1.5,
+        "pilot_deviation_hz": 6750,
+        "pilot_frequency_hz": 19000,
+        "rds_deviation_hz": 2000,
+        "spectrum": {
+          "start_hz": 0,
+          "step_hz": 1000,
+          "level_db": [
+            -10.0,
+            -20.5
+          ]
+        }
+      },
+      "rds": {
+        "enabled": true,
+        "pi": "E123",
+        "ps": "EXAMPLE",
+        "rt": "An example text",
+        "pty": 10,
+        "tp": false,
+        "ta": false,
+        "ms": true,
+        "ct": null,
+        "af_hz": [
+          101000000
+        ],
+        "groups_per_second": 11.4,
+        "block_error_rate": null
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "why": "no origin",
+      "document": {
+        "schema_version": "1.0",
+        "source_id": "simulator",
+        "timestamp": "2000-01-01T00:00:00+00:00",
+        "sequence": 1,
+        "quality": "VALID",
+        "channel": 1,
+        "frequency_hz": 100000000,
+        "on_air": false,
+        "input": {
+          "source": "test-tone",
+          "level_left_dbfs": -12.0,
+          "level_right_dbfs": -12.5,
+          "peak_left_dbfs": -6.0,
+          "peak_right_dbfs": -6.2,
+          "silence": false
+        },
+        "processing": {
+          "preemphasis_us": 50,
+          "stereo": true,
+          "limiter": false
+        },
+        "mpx": {
+          "deviation_peak_hz": 68000,
+          "power_dbr": -1.5,
+          "pilot_deviation_hz": 6750,
+          "pilot_frequency_hz": 19000,
+          "rds_deviation_hz": 2000,
+          "spectrum": {
+            "start_hz": 0,
+            "step_hz": 1000,
+            "level_db": [
+              -10.0,
+              -20.5
+            ]
+          }
+        },
+        "rds": {
+          "enabled": true,
+          "pi": "E123",
+          "ps": "EXAMPLE",
+          "rt": "An example text",
+          "pty": 10,
+          "tp": false,
+          "ta": false,
+          "ms": true,
+          "ct": null,
+          "af_hz": [
+            101000000
+          ],
+          "groups_per_second": 11.4,
+          "block_error_rate": null
+        }
+      }
+    },
+    {
+      "why": "an unknown origin",
+      "document": {
+        "schema_version": "1.0",
+        "origin": "REAL",
+        "source_id": "simulator",
+        "timestamp": "2000-01-01T00:00:00+00:00",
+        "sequence": 1,
+        "quality": "VALID",
+        "channel": 1,
+        "frequency_hz": 100000000,
+        "on_air": false,
+        "input": {
+          "source": "test-tone",
+          "level_left_dbfs": -12.0,
+          "level_right_dbfs": -12.5,
+          "peak_left_dbfs": -6.0,
+          "peak_right_dbfs": -6.2,
+          "silence": false
+        },
+        "processing": {
+          "preemphasis_us": 50,
+          "stereo": true,
+          "limiter": false
+        },
+        "mpx": {
+          "deviation_peak_hz": 68000,
+          "power_dbr": -1.5,
+          "pilot_deviation_hz": 6750,
+          "pilot_frequency_hz": 19000,
+          "rds_deviation_hz": 2000,
+          "spectrum": {
+            "start_hz": 0,
+            "step_hz": 1000,
+            "level_db": [
+              -10.0,
+              -20.5
+            ]
+          }
+        },
+        "rds": {
+          "enabled": true,
+          "pi": "E123",
+          "ps": "EXAMPLE",
+          "rt": "An example text",
+          "pty": 10,
+          "tp": false,
+          "ta": false,
+          "ms": true,
+          "ct": null,
+          "af_hz": [
+            101000000
+          ],
+          "groups_per_second": 11.4,
+          "block_error_rate": null
+        }
+      }
+    },
+    {
+      "why": "outside the FM band",
+      "document": {
+        "schema_version": "1.0",
+        "origin": "SIMULATED",
+        "source_id": "simulator",
+        "timestamp": "2000-01-01T00:00:00+00:00",
+        "sequence": 1,
+        "quality": "VALID",
+        "channel": 1,
+        "frequency_hz": 200000000,
+        "on_air": false,
+        "input": {
+          "source": "test-tone",
+          "level_left_dbfs": -12.0,
+          "level_right_dbfs": -12.5,
+          "peak_left_dbfs": -6.0,
+          "peak_right_dbfs": -6.2,
+          "silence": false
+        },
+        "processing": {
+          "preemphasis_us": 50,
+          "stereo": true,
+          "limiter": false
+        },
+        "mpx": {
+          "deviation_peak_hz": 68000,
+          "power_dbr": -1.5,
+          "pilot_deviation_hz": 6750,
+          "pilot_frequency_hz": 19000,
+          "rds_deviation_hz": 2000,
+          "spectrum": {
+            "start_hz": 0,
+            "step_hz": 1000,
+            "level_db": [
+              -10.0,
+              -20.5
+            ]
+          }
+        },
+        "rds": {
+          "enabled": true,
+          "pi": "E123",
+          "ps": "EXAMPLE",
+          "rt": "An example text",
+          "pty": 10,
+          "tp": false,
+          "ta": false,
+          "ms": true,
+          "ct": null,
+          "af_hz": [
+            101000000
+          ],
+          "groups_per_second": 11.4,
+          "block_error_rate": null
+        }
+      }
+    },
+    {
+      "why": "an unknown pre-emphasis",
+      "document": {
+        "schema_version": "1.0",
+        "origin": "SIMULATED",
+        "source_id": "simulator",
+        "timestamp": "2000-01-01T00:00:00+00:00",
+        "sequence": 1,
+        "quality": "VALID",
+        "channel": 1,
+        "frequency_hz": 100000000,
+        "on_air": false,
+        "input": {
+          "source": "test-tone",
+          "level_left_dbfs": -12.0,
+          "level_right_dbfs": -12.5,
+          "peak_left_dbfs": -6.0,
+          "peak_right_dbfs": -6.2,
+          "silence": false
+        },
+        "processing": {
+          "preemphasis_us": 25,
+          "stereo": true,
+          "limiter": false
+        },
+        "mpx": {
+          "deviation_peak_hz": 68000,
+          "power_dbr": -1.5,
+          "pilot_deviation_hz": 6750,
+          "pilot_frequency_hz": 19000,
+          "rds_deviation_hz": 2000,
+          "spectrum": {
+            "start_hz": 0,
+            "step_hz": 1000,
+            "level_db": [
+              -10.0,
+              -20.5
+            ]
+          }
+        },
+        "rds": {
+          "enabled": true,
+          "pi": "E123",
+          "ps": "EXAMPLE",
+          "rt": "An example text",
+          "pty": 10,
+          "tp": false,
+          "ta": false,
+          "ms": true,
+          "ct": null,
+          "af_hz": [
+            101000000
+          ],
+          "groups_per_second": 11.4,
+          "block_error_rate": null
+        }
+      }
+    },
+    {
+      "why": "a text in the spectrum",
+      "document": {
+        "schema_version": "1.0",
+        "origin": "SIMULATED",
+        "source_id": "simulator",
+        "timestamp": "2000-01-01T00:00:00+00:00",
+        "sequence": 1,
+        "quality": "VALID",
+        "channel": 1,
+        "frequency_hz": 100000000,
+        "on_air": false,
+        "input": {
+          "source": "test-tone",
+          "level_left_dbfs": -12.0,
+          "level_right_dbfs": -12.5,
+          "peak_left_dbfs": -6.0,
+          "peak_right_dbfs": -6.2,
+          "silence": false
+        },
+        "processing": {
+          "preemphasis_us": 50,
+          "stereo": true,
+          "limiter": false
+        },
+        "mpx": {
+          "deviation_peak_hz": 68000,
+          "power_dbr": -1.5,
+          "pilot_deviation_hz": 6750,
+          "pilot_frequency_hz": 19000,
+          "rds_deviation_hz": 2000,
+          "spectrum": {
+            "start_hz": 0,
+            "step_hz": 1000,
+            "level_db": [
+              "high"
+            ]
+          }
+        },
+        "rds": {
+          "enabled": true,
+          "pi": "E123",
+          "ps": "EXAMPLE",
+          "rt": "An example text",
+          "pty": 10,
+          "tp": false,
+          "ta": false,
+          "ms": true,
+          "ct": null,
+          "af_hz": [
+            101000000
+          ],
+          "groups_per_second": 11.4,
+          "block_error_rate": null
+        }
+      }
+    },
+    {
+      "why": "an unknown field",
+      "document": {
+        "schema_version": "1.0",
+        "origin": "SIMULATED",
+        "source_id": "simulator",
+        "timestamp": "2000-01-01T00:00:00+00:00",
+        "sequence": 1,
+        "quality": "VALID",
+        "channel": 1,
+        "frequency_hz": 100000000,
+        "on_air": false,
+        "input": {
+          "source": "test-tone",
+          "level_left_dbfs": -12.0,
+          "level_right_dbfs": -12.5,
+          "peak_left_dbfs": -6.0,
+          "peak_right_dbfs": -6.2,
+          "silence": false
+        },
+        "processing": {
+          "preemphasis_us": 50,
+          "stereo": true,
+          "limiter": false
+        },
+        "mpx": {
+          "deviation_peak_hz": 68000,
+          "power_dbr": -1.5,
+          "pilot_deviation_hz": 6750,
+          "pilot_frequency_hz": 19000,
+          "rds_deviation_hz": 2000,
+          "spectrum": {
+            "start_hz": 0,
+            "step_hz": 1000,
+            "level_db": [
+              -10.0,
+              -20.5
+            ]
+          }
+        },
+        "rds": {
+          "enabled": true,
+          "pi": "E123",
+          "ps": "EXAMPLE",
+          "rt": "An example text",
+          "pty": 10,
+          "tp": false,
+          "ta": false,
+          "ms": true,
+          "ct": null,
+          "af_hz": [
+            101000000
+          ],
+          "groups_per_second": 11.4,
+          "block_error_rate": null,
+          "colour": "red"
+        }
+      }
+    }
+  ]
+}

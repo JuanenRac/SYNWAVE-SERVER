@@ -1,0 +1,240 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Canonical states of the transmitter, their reasons and transitions",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "states_version",
+  "status",
+  "note",
+  "languages",
+  "states",
+  "reasons",
+  "transitions"
+ ],
+ "properties": {
+  "states_version": {
+   "type": "string",
+   "minLength": 1
+  },
+  "status": {
+   "type": "string",
+   "minLength": 1
+  },
+  "note": {
+   "type": "string",
+   "minLength": 1
+  },
+  "languages": {
+   "type": "array",
+   "items": {
+    "type": "string",
+    "minLength": 1
+   }
+  },
+  "states": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "number",
+     "id",
+     "names",
+     "rf_allowed"
+    ],
+    "properties": {
+     "number": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "id": {
+      "enum": [
+       "BOOT_SAFE",
+       "DISCOVERY",
+       "SELF_TEST",
+       "DISARMED_READY",
+       "CONFIG_STAGING",
+       "CONFIG_VALIDATING",
+       "CONFIG_PREPARING",
+       "CONFIG_COMMITTING",
+       "ARM_PENDING",
+       "ARMED_MUTED",
+       "TX_ACTIVE",
+       "FAULT_LATCHED",
+       "RECOVERY_CHECK"
+      ]
+     },
+     "names": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "en",
+       "es",
+       "de",
+       "fr",
+       "it",
+       "ja",
+       "zh",
+       "pt"
+      ],
+      "properties": {
+       "en": {
+        "type": "string",
+        "minLength": 1
+       },
+       "es": {
+        "type": "string",
+        "minLength": 1
+       },
+       "de": {
+        "type": "string",
+        "minLength": 1
+       },
+       "fr": {
+        "type": "string",
+        "minLength": 1
+       },
+       "it": {
+        "type": "string",
+        "minLength": 1
+       },
+       "ja": {
+        "type": "string",
+        "minLength": 1
+       },
+       "zh": {
+        "type": "string",
+        "minLength": 1
+       },
+       "pt": {
+        "type": "string",
+        "minLength": 1
+       }
+      }
+     },
+     "rf_allowed": {
+      "type": "boolean"
+     }
+    }
+   }
+  },
+  "reasons": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "names"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "minLength": 1
+     },
+     "names": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "en",
+       "es",
+       "de",
+       "fr",
+       "it",
+       "ja",
+       "zh",
+       "pt"
+      ],
+      "properties": {
+       "en": {
+        "type": "string",
+        "minLength": 1
+       },
+       "es": {
+        "type": "string",
+        "minLength": 1
+       },
+       "de": {
+        "type": "string",
+        "minLength": 1
+       },
+       "fr": {
+        "type": "string",
+        "minLength": 1
+       },
+       "it": {
+        "type": "string",
+        "minLength": 1
+       },
+       "ja": {
+        "type": "string",
+        "minLength": 1
+       },
+       "zh": {
+        "type": "string",
+        "minLength": 1
+       },
+       "pt": {
+        "type": "string",
+        "minLength": 1
+       }
+      }
+     }
+    }
+   }
+  },
+  "transitions": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "from",
+     "to",
+     "event"
+    ],
+    "properties": {
+     "from": {
+      "enum": [
+       "BOOT_SAFE",
+       "DISCOVERY",
+       "SELF_TEST",
+       "DISARMED_READY",
+       "CONFIG_STAGING",
+       "CONFIG_VALIDATING",
+       "CONFIG_PREPARING",
+       "CONFIG_COMMITTING",
+       "ARM_PENDING",
+       "ARMED_MUTED",
+       "TX_ACTIVE",
+       "FAULT_LATCHED",
+       "RECOVERY_CHECK"
+      ]
+     },
+     "to": {
+      "enum": [
+       "BOOT_SAFE",
+       "DISCOVERY",
+       "SELF_TEST",
+       "DISARMED_READY",
+       "CONFIG_STAGING",
+       "CONFIG_VALIDATING",
+       "CONFIG_PREPARING",
+       "CONFIG_COMMITTING",
+       "ARM_PENDING",
+       "ARMED_MUTED",
+       "TX_ACTIVE",
+       "FAULT_LATCHED",
+       "RECOVERY_CHECK"
+      ]
+     },
+     "event": {
+      "type": "string",
+      "minLength": 1
+     }
+    }
+   }
+  }
+ }
+}

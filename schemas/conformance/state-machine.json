@@ -1,0 +1,164 @@
+{
+ "schema": "state-machine.schema.json",
+ "valid": [
+  {
+   "states_version": "1.0",
+   "status": "draft",
+   "note": "Design of the states of the transmitter, not validated on hardware. Only TX_ACTIVE may radiate and the hardware interlock has the last word. A fault or a restart is not a transition of this list: see faults.json and the rule of a restart.",
+   "languages": [
+    "en",
+    "es",
+    "de",
+    "fr",
+    "it",
+    "ja",
+    "zh",
+    "pt"
+   ],
+   "states": [
+    {
+     "number": 10,
+     "id": "TX_ACTIVE",
+     "names": {
+      "en": "On air",
+      "es": "Emitiendo",
+      "de": "Auf Sendung",
+      "fr": "À l'antenne",
+      "it": "In onda",
+      "ja": "送信中",
+      "zh": "正在发射",
+      "pt": "No ar"
+     },
+     "rf_allowed": true
+    }
+   ],
+   "reasons": [
+    {
+     "id": "STOPPING",
+     "names": {
+      "en": "Stopping",
+      "es": "Parando",
+      "de": "Wird gestoppt",
+      "fr": "Arrêt en cours",
+      "it": "Arresto in corso",
+      "ja": "停止処理中",
+      "zh": "正在停止",
+      "pt": "A parar"
+     }
+    }
+   ],
+   "transitions": [
+    {
+     "from": "BOOT_SAFE",
+     "to": "DISCOVERY",
+     "event": "safe_reset"
+    }
+   ]
+  }
+ ],
+ "invalid": [
+  {
+   "why": "a state without names",
+   "document": {
+    "states_version": "1.0",
+    "status": "draft",
+    "note": "Design of the states of the transmitter, not validated on hardware. Only TX_ACTIVE may radiate and the hardware interlock has the last word. A fault or a restart is not a transition of this list: see faults.json and the rule of a restart.",
+    "languages": [
+     "en",
+     "es",
+     "de",
+     "fr",
+     "it",
+     "ja",
+     "zh",
+     "pt"
+    ],
+    "states": [
+     {
+      "number": 0,
+      "id": "BOOT_SAFE",
+      "rf_allowed": false
+     }
+    ],
+    "reasons": [
+     {
+      "id": "STOPPING",
+      "names": {
+       "en": "Stopping",
+       "es": "Parando",
+       "de": "Wird gestoppt",
+       "fr": "Arrêt en cours",
+       "it": "Arresto in corso",
+       "ja": "停止処理中",
+       "zh": "正在停止",
+       "pt": "A parar"
+      }
+     }
+    ],
+    "transitions": [
+     {
+      "from": "BOOT_SAFE",
+      "to": "DISCOVERY",
+      "event": "safe_reset"
+     }
+    ]
+   }
+  },
+  {
+   "why": "a transition without its event",
+   "document": {
+    "states_version": "1.0",
+    "status": "draft",
+    "note": "Design of the states of the transmitter, not validated on hardware. Only TX_ACTIVE may radiate and the hardware interlock has the last word. A fault or a restart is not a transition of this list: see faults.json and the rule of a restart.",
+    "languages": [
+     "en",
+     "es",
+     "de",
+     "fr",
+     "it",
+     "ja",
+     "zh",
+     "pt"
+    ],
+    "states": [
+     {
+      "number": 10,
+      "id": "TX_ACTIVE",
+      "names": {
+       "en": "On air",
+       "es": "Emitiendo",
+       "de": "Auf Sendung",
+       "fr": "À l'antenne",
+       "it": "In onda",
+       "ja": "送信中",
+       "zh": "正在发射",
+       "pt": "No ar"
+      },
+      "rf_allowed": true
+     }
+    ],
+    "reasons": [
+     {
+      "id": "STOPPING",
+      "names": {
+       "en": "Stopping",
+       "es": "Parando",
+       "de": "Wird gestoppt",
+       "fr": "Arrêt en cours",
+       "it": "Arresto in corso",
+       "ja": "停止処理中",
+       "zh": "正在停止",
+       "pt": "A parar"
+      }
+     }
+    ],
+    "transitions": [
+     {
+      "from": "BOOT_SAFE",
+      "to": "DISCOVERY"
+     }
+    ]
+   }
+  }
+ ]
+}

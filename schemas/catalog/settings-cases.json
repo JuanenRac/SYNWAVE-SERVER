@@ -1,0 +1,279 @@
+{
+ "note": "current holds only what differs from the factory values.",
+ "cases": [
+  {
+   "name": "an engineer tunes with RF off",
+   "roles": [
+    "engineer"
+   ],
+   "rf_off": true,
+   "current": {},
+   "changes": {
+    "fm.1.frequency_hz": 100500000
+   },
+   "errors": []
+  },
+  {
+   "name": "the frequency needs RF off",
+   "roles": [
+    "engineer"
+   ],
+   "rf_off": false,
+   "current": {},
+   "changes": {
+    "fm.1.frequency_hz": 100500000
+   },
+   "errors": [
+    {
+     "setting": "fm.1.frequency_hz",
+     "code": "INVALID_STATE"
+    }
+   ]
+  },
+  {
+   "name": "an unknown RF state is not off",
+   "roles": [
+    "engineer"
+   ],
+   "rf_off": null,
+   "current": {},
+   "changes": {
+    "fm.1.frequency_hz": 100500000
+   },
+   "errors": [
+    {
+     "setting": "fm.1.frequency_hz",
+     "code": "INVALID_STATE"
+    }
+   ]
+  },
+  {
+   "name": "a live setting while emitting",
+   "roles": [
+    "engineer"
+   ],
+   "rf_off": false,
+   "current": {},
+   "changes": {
+    "fm.1.input_gain_db": 3.5
+   },
+   "errors": []
+  },
+  {
+   "name": "an operator writes the radio text",
+   "roles": [
+    "operator"
+   ],
+   "rf_off": false,
+   "current": {},
+   "changes": {
+    "fm.1.rds_rt": "Hello"
+   },
+   "errors": []
+  },
+  {
+   "name": "an operator does not tune",
+   "roles": [
+    "operator"
+   ],
+   "rf_off": true,
+   "current": {},
+   "changes": {
+    "fm.1.frequency_hz": 100500000
+   },
+   "errors": [
+    {
+     "setting": "fm.1.frequency_hz",
+     "code": "PERMISSION_DENIED"
+    }
+   ]
+  },
+  {
+   "name": "outside the band",
+   "roles": [
+    "engineer"
+   ],
+   "rf_off": true,
+   "current": {},
+   "changes": {
+    "fm.1.frequency_hz": 200000000
+   },
+   "errors": [
+    {
+     "setting": "fm.1.frequency_hz",
+     "code": "INVALID_SCHEMA"
+    }
+   ]
+  },
+  {
+   "name": "off the step",
+   "roles": [
+    "engineer"
+   ],
+   "rf_off": true,
+   "current": {},
+   "changes": {
+    "fm.1.frequency_hz": 100000001
+   },
+   "errors": [
+    {
+     "setting": "fm.1.frequency_hz",
+     "code": "INVALID_SCHEMA"
+    }
+   ]
+  },
+  {
+   "name": "a wrong type",
+   "roles": [
+    "engineer"
+   ],
+   "rf_off": true,
+   "current": {},
+   "changes": {
+    "fm.1.stereo": 1
+   },
+   "errors": [
+    {
+     "setting": "fm.1.stereo",
+     "code": "INVALID_SCHEMA"
+    }
+   ]
+  },
+  {
+   "name": "too long",
+   "roles": [
+    "engineer"
+   ],
+   "rf_off": true,
+   "current": {},
+   "changes": {
+    "fm.1.rds_ps": "123456789"
+   },
+   "errors": [
+    {
+     "setting": "fm.1.rds_ps",
+     "code": "INVALID_SCHEMA"
+    }
+   ]
+  },
+  {
+   "name": "no such channel",
+   "roles": [
+    "engineer"
+   ],
+   "rf_off": true,
+   "current": {},
+   "changes": {
+    "fm.9.enabled": true
+   },
+   "errors": [
+    {
+     "setting": "fm.9.enabled",
+     "code": "INVALID_SCHEMA"
+    }
+   ]
+  },
+  {
+   "name": "no such setting",
+   "roles": [
+    "engineer"
+   ],
+   "rf_off": true,
+   "current": {},
+   "changes": {
+    "fm.1.rf_on": true
+   },
+   "errors": [
+    {
+     "setting": "fm.1.rf_on",
+     "code": "INVALID_SCHEMA"
+    }
+   ]
+  },
+  {
+   "name": "two channels in use on one frequency",
+   "roles": [
+    "engineer"
+   ],
+   "rf_off": true,
+   "current": {
+    "fm.1.enabled": true
+   },
+   "changes": {
+    "fm.2.enabled": true,
+    "fm.2.frequency_hz": 87500000
+   },
+   "errors": [
+    {
+     "setting": "fm.2.frequency_hz",
+     "code": "RF_PLAN_CONFLICT"
+    }
+   ]
+  },
+  {
+   "name": "two ensembles in use on one block",
+   "roles": [
+    "engineer"
+   ],
+   "rf_off": true,
+   "current": {
+    "dab.1.enabled": true
+   },
+   "changes": {
+    "dab.2.enabled": true
+   },
+   "errors": [
+    {
+     "setting": "dab.2.block",
+     "code": "RF_PLAN_CONFLICT"
+    }
+   ]
+  },
+  {
+   "name": "an alarm limit",
+   "roles": [
+    "engineer"
+   ],
+   "rf_off": false,
+   "current": {},
+   "changes": {
+    "alarm.pa.vswr.high_warning": 1.3
+   },
+   "errors": []
+  },
+  {
+   "name": "alarm limits out of order",
+   "roles": [
+    "engineer"
+   ],
+   "rf_off": true,
+   "current": {},
+   "changes": {
+    "alarm.pa.vswr.high_warning": 3
+   },
+   "errors": [
+    {
+     "setting": "alarm.pa.vswr.high_warning",
+     "code": "INVALID_SCHEMA"
+    }
+   ]
+  },
+  {
+   "name": "a limit of a quantity that does not exist",
+   "roles": [
+    "engineer"
+   ],
+   "rf_off": true,
+   "current": {},
+   "changes": {
+    "alarm.pa.nothing.high_warning": 1
+   },
+   "errors": [
+    {
+     "setting": "alarm.pa.nothing.high_warning",
+     "code": "INVALID_SCHEMA"
+    }
+   ]
+  }
+ ]
+}

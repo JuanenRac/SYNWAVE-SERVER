@@ -158,7 +158,8 @@ export class System {
   constructor(config: Config, clock: Clock = systemClock, faults: Fault[] = []) {
     this.config = config;
     this.clock = clock;
-    this.simulator = new Simulator(clock, config.freshnessMs, config.samplePeriodMs);
+    this.simulator = new Simulator(clock, config.freshnessMs, config.samplePeriodMs, config.simulatorCarrier);
+    this.simulator.carrierAllowed = () => this.muteRequest === null;
     for (const fault of faults) this.simulator.faults.add(fault);
     this.file = config.dataDir === "" ? null : new JsonFile(config.dataDir, "state.json");
     const restored = this.load();

@@ -61,7 +61,7 @@ test("every conformance document is accepted or refused as SYNWAVE-CORE says", (
 });
 
 test("an unknown schema keyword is refused instead of skipped", () => {
-  assert.throws(() => schemaErrors(1, { maximum: 0 }));
+  assert.throws(() => schemaErrors(1, { pattern: "x" }));
 });
 
 test("the values and transitions are the ones of the shared model", () => {

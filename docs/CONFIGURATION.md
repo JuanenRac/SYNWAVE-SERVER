@@ -32,6 +32,7 @@ The server reads the environment; it does not load a file by itself (`.env.examp
 | `SYNWAVE_FRESHNESS_MS` | 3000 | Older readings are STALE; not shorter than the sample period. A simulator value |
 | `SYNWAVE_MUTE_CONFIRM_MS` | 3000 or twice the sample period | Time to confirm a mute before the alarm. A simulator value |
 | `SYNWAVE_SIMULATOR_CONTROL` | 0 | Lets a permitted user inject faults |
+| `SYNWAVE_SIM_CARRIER` | 0 | Shows the figures of a pretend carrier in the simulated readings; nothing is emitted |
 | `SYNWAVE_TXN_ENABLED` | 1 | Configuration transactions |
 | `SYNWAVE_TXN_TTL_MS` | 60000 | Time to commit, 1000 to 3600000 |
 | `SYNWAVE_TXN_MAX_SETTINGS` | 64 | 1 to 64 |

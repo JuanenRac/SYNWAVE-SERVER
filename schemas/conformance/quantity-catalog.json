@@ -1,0 +1,921 @@
+{
+ "schema": "quantity-catalog.schema.json",
+ "valid": [
+  {
+   "catalog_version": "1.0",
+   "status": "draft",
+   "limits_note": "Provisional monitoring defaults, not validated on hardware; an installation may replace them. They are not protections: hardware protection is independent.",
+   "origins": [
+    "HARDWARE",
+    "SIMULATED"
+   ],
+   "languages": [
+    "en",
+    "es",
+    "de",
+    "fr",
+    "it",
+    "ja",
+    "zh",
+    "pt"
+   ],
+   "groups": {
+    "pa": {
+     "en": "Power amplifier",
+     "es": "Amplificador de potencia",
+     "de": "Leistungsverstärker",
+     "fr": "Amplificateur de puissance",
+     "it": "Amplificatore di potenza",
+     "ja": "パワーアンプ",
+     "zh": "功率放大器",
+     "pt": "Amplificador de potência"
+    },
+    "psu": {
+     "en": "Power supplies",
+     "es": "Fuentes de alimentación",
+     "de": "Netzteile",
+     "fr": "Alimentations",
+     "it": "Alimentatori",
+     "ja": "電源ユニット",
+     "zh": "电源",
+     "pt": "Fontes de alimentação"
+    },
+    "supply": {
+     "en": "Equipment supply and consumption",
+     "es": "Alimentación y consumo del equipo",
+     "de": "Geräteversorgung und Verbrauch",
+     "fr": "Alimentation et consommation de l'équipement",
+     "it": "Alimentazione e consumi dell'apparato",
+     "ja": "装置の電源と消費電力",
+     "zh": "设备供电与功耗",
+     "pt": "Alimentação e consumo do equipamento"
+    },
+    "thermal": {
+     "en": "Temperatures",
+     "es": "Temperaturas",
+     "de": "Temperaturen",
+     "fr": "Températures",
+     "it": "Temperature",
+     "ja": "温度",
+     "zh": "温度",
+     "pt": "Temperaturas"
+    },
+    "fans": {
+     "en": "Fans",
+     "es": "Ventiladores",
+     "de": "Lüfter",
+     "fr": "Ventilateurs",
+     "it": "Ventole",
+     "ja": "ファン",
+     "zh": "风扇",
+     "pt": "Ventoinhas"
+    },
+    "frequency": {
+     "en": "Frequency and reference",
+     "es": "Frecuencia y referencia",
+     "de": "Frequenz und Referenz",
+     "fr": "Fréquence et référence",
+     "it": "Frequenza e riferimento",
+     "ja": "周波数と基準信号",
+     "zh": "频率与参考",
+     "pt": "Frequência e referência"
+    },
+    "system": {
+     "en": "System",
+     "es": "Sistema",
+     "de": "System",
+     "fr": "Système",
+     "it": "Sistema",
+     "ja": "システム",
+     "zh": "系统",
+     "pt": "Sistema"
+    }
+   },
+   "quantities": [
+    {
+     "id": "pa.vswr",
+     "group": "pa",
+     "names": {
+      "en": "Standing wave ratio (VSWR)",
+      "es": "ROE (relación de onda estacionaria)",
+      "de": "Stehwellenverhältnis (VSWR)",
+      "fr": "Rapport d'onde stationnaire (ROS)",
+      "it": "Rapporto d'onda stazionaria (ROS)",
+      "ja": "定在波比 (VSWR)",
+      "zh": "驻波比 (VSWR)",
+      "pt": "ROE (relação de onda estacionária)"
+     },
+     "unit": "ratio",
+     "type": "number",
+     "decimals": 2,
+     "range": {
+      "min": 1,
+      "max": 100
+     },
+     "instance": {
+      "dimension": "module",
+      "max": 8
+     },
+     "source": "computed",
+     "inputs": [
+      "pa.forward_power",
+      "pa.reflected_power"
+     ],
+     "limits": {
+      "low_alarm": null,
+      "low_warning": null,
+      "high_warning": 1.5,
+      "high_alarm": 2.0
+     },
+     "hysteresis": 0.1,
+     "raise_delay_ms": 500,
+     "clear_delay_ms": 5000,
+     "alarm_severity": "CRITICAL",
+     "sample_period_ms": 200,
+     "stale_after_ms": 1000
+    }
+   ]
+  },
+  {
+   "catalog_version": "1.0",
+   "status": "draft",
+   "limits_note": "Provisional monitoring defaults, not validated on hardware; an installation may replace them. They are not protections: hardware protection is independent.",
+   "origins": [
+    "HARDWARE",
+    "SIMULATED"
+   ],
+   "languages": [
+    "en",
+    "es",
+    "de",
+    "fr",
+    "it",
+    "ja",
+    "zh",
+    "pt"
+   ],
+   "groups": {
+    "pa": {
+     "en": "Power amplifier",
+     "es": "Amplificador de potencia",
+     "de": "Leistungsverstärker",
+     "fr": "Amplificateur de puissance",
+     "it": "Amplificatore di potenza",
+     "ja": "パワーアンプ",
+     "zh": "功率放大器",
+     "pt": "Amplificador de potência"
+    },
+    "psu": {
+     "en": "Power supplies",
+     "es": "Fuentes de alimentación",
+     "de": "Netzteile",
+     "fr": "Alimentations",
+     "it": "Alimentatori",
+     "ja": "電源ユニット",
+     "zh": "电源",
+     "pt": "Fontes de alimentação"
+    },
+    "supply": {
+     "en": "Equipment supply and consumption",
+     "es": "Alimentación y consumo del equipo",
+     "de": "Geräteversorgung und Verbrauch",
+     "fr": "Alimentation et consommation de l'équipement",
+     "it": "Alimentazione e consumi dell'apparato",
+     "ja": "装置の電源と消費電力",
+     "zh": "设备供电与功耗",
+     "pt": "Alimentação e consumo do equipamento"
+    },
+    "thermal": {
+     "en": "Temperatures",
+     "es": "Temperaturas",
+     "de": "Temperaturen",
+     "fr": "Températures",
+     "it": "Temperature",
+     "ja": "温度",
+     "zh": "温度",
+     "pt": "Temperaturas"
+    },
+    "fans": {
+     "en": "Fans",
+     "es": "Ventiladores",
+     "de": "Lüfter",
+     "fr": "Ventilateurs",
+     "it": "Ventole",
+     "ja": "ファン",
+     "zh": "风扇",
+     "pt": "Ventoinhas"
+    },
+    "frequency": {
+     "en": "Frequency and reference",
+     "es": "Frecuencia y referencia",
+     "de": "Frequenz und Referenz",
+     "fr": "Fréquence et référence",
+     "it": "Frequenza e riferimento",
+     "ja": "周波数と基準信号",
+     "zh": "频率与参考",
+     "pt": "Frequência e referência"
+    },
+    "system": {
+     "en": "System",
+     "es": "Sistema",
+     "de": "System",
+     "fr": "Système",
+     "it": "Sistema",
+     "ja": "システム",
+     "zh": "系统",
+     "pt": "Sistema"
+    }
+   },
+   "quantities": []
+  }
+ ],
+ "invalid": [
+  {
+   "why": "a name lacks a language",
+   "document": {
+    "catalog_version": "1.0",
+    "status": "draft",
+    "limits_note": "Provisional monitoring defaults, not validated on hardware; an installation may replace them. They are not protections: hardware protection is independent.",
+    "origins": [
+     "HARDWARE",
+     "SIMULATED"
+    ],
+    "languages": [
+     "en",
+     "es",
+     "de",
+     "fr",
+     "it",
+     "ja",
+     "zh",
+     "pt"
+    ],
+    "groups": {
+     "pa": {
+      "en": "Power amplifier",
+      "es": "Amplificador de potencia",
+      "de": "Leistungsverstärker",
+      "fr": "Amplificateur de puissance",
+      "it": "Amplificatore di potenza",
+      "ja": "パワーアンプ",
+      "zh": "功率放大器",
+      "pt": "Amplificador de potência"
+     },
+     "psu": {
+      "en": "Power supplies",
+      "es": "Fuentes de alimentación",
+      "de": "Netzteile",
+      "fr": "Alimentations",
+      "it": "Alimentatori",
+      "ja": "電源ユニット",
+      "zh": "电源",
+      "pt": "Fontes de alimentação"
+     },
+     "supply": {
+      "en": "Equipment supply and consumption",
+      "es": "Alimentación y consumo del equipo",
+      "de": "Geräteversorgung und Verbrauch",
+      "fr": "Alimentation et consommation de l'équipement",
+      "it": "Alimentazione e consumi dell'apparato",
+      "ja": "装置の電源と消費電力",
+      "zh": "设备供电与功耗",
+      "pt": "Alimentação e consumo do equipamento"
+     },
+     "thermal": {
+      "en": "Temperatures",
+      "es": "Temperaturas",
+      "de": "Temperaturen",
+      "fr": "Températures",
+      "it": "Temperature",
+      "ja": "温度",
+      "zh": "温度",
+      "pt": "Temperaturas"
+     },
+     "fans": {
+      "en": "Fans",
+      "es": "Ventiladores",
+      "de": "Lüfter",
+      "fr": "Ventilateurs",
+      "it": "Ventole",
+      "ja": "ファン",
+      "zh": "风扇",
+      "pt": "Ventoinhas"
+     },
+     "frequency": {
+      "en": "Frequency and reference",
+      "es": "Frecuencia y referencia",
+      "de": "Frequenz und Referenz",
+      "fr": "Fréquence et référence",
+      "it": "Frequenza e riferimento",
+      "ja": "周波数と基準信号",
+      "zh": "频率与参考",
+      "pt": "Frequência e referência"
+     },
+     "system": {
+      "en": "System",
+      "es": "Sistema",
+      "de": "System",
+      "fr": "Système",
+      "it": "Sistema",
+      "ja": "システム",
+      "zh": "系统",
+      "pt": "Sistema"
+     }
+    },
+    "quantities": [
+     {
+      "id": "pa.vswr",
+      "group": "pa",
+      "names": {
+       "en": "Standing wave ratio (VSWR)",
+       "es": "ROE (relación de onda estacionaria)",
+       "de": "Stehwellenverhältnis (VSWR)",
+       "fr": "Rapport d'onde stationnaire (ROS)",
+       "it": "Rapporto d'onda stazionaria (ROS)",
+       "zh": "驻波比 (VSWR)",
+       "pt": "ROE (relação de onda estacionária)"
+      },
+      "unit": "ratio",
+      "type": "number",
+      "decimals": 2,
+      "range": {
+       "min": 1,
+       "max": 100
+      },
+      "instance": {
+       "dimension": "module",
+       "max": 8
+      },
+      "source": "computed",
+      "inputs": [
+       "pa.forward_power",
+       "pa.reflected_power"
+      ],
+      "limits": {
+       "low_alarm": null,
+       "low_warning": null,
+       "high_warning": 1.5,
+       "high_alarm": 2.0
+      },
+      "hysteresis": 0.1,
+      "raise_delay_ms": 500,
+      "clear_delay_ms": 5000,
+      "alarm_severity": "CRITICAL",
+      "sample_period_ms": 200,
+      "stale_after_ms": 1000
+     }
+    ]
+   }
+  },
+  {
+   "why": "a quantity without unit",
+   "document": {
+    "catalog_version": "1.0",
+    "status": "draft",
+    "limits_note": "Provisional monitoring defaults, not validated on hardware; an installation may replace them. They are not protections: hardware protection is independent.",
+    "origins": [
+     "HARDWARE",
+     "SIMULATED"
+    ],
+    "languages": [
+     "en",
+     "es",
+     "de",
+     "fr",
+     "it",
+     "ja",
+     "zh",
+     "pt"
+    ],
+    "groups": {
+     "pa": {
+      "en": "Power amplifier",
+      "es": "Amplificador de potencia",
+      "de": "Leistungsverstärker",
+      "fr": "Amplificateur de puissance",
+      "it": "Amplificatore di potenza",
+      "ja": "パワーアンプ",
+      "zh": "功率放大器",
+      "pt": "Amplificador de potência"
+     },
+     "psu": {
+      "en": "Power supplies",
+      "es": "Fuentes de alimentación",
+      "de": "Netzteile",
+      "fr": "Alimentations",
+      "it": "Alimentatori",
+      "ja": "電源ユニット",
+      "zh": "电源",
+      "pt": "Fontes de alimentação"
+     },
+     "supply": {
+      "en": "Equipment supply and consumption",
+      "es": "Alimentación y consumo del equipo",
+      "de": "Geräteversorgung und Verbrauch",
+      "fr": "Alimentation et consommation de l'équipement",
+      "it": "Alimentazione e consumi dell'apparato",
+      "ja": "装置の電源と消費電力",
+      "zh": "设备供电与功耗",
+      "pt": "Alimentação e consumo do equipamento"
+     },
+     "thermal": {
+      "en": "Temperatures",
+      "es": "Temperaturas",
+      "de": "Temperaturen",
+      "fr": "Températures",
+      "it": "Temperature",
+      "ja": "温度",
+      "zh": "温度",
+      "pt": "Temperaturas"
+     },
+     "fans": {
+      "en": "Fans",
+      "es": "Ventiladores",
+      "de": "Lüfter",
+      "fr": "Ventilateurs",
+      "it": "Ventole",
+      "ja": "ファン",
+      "zh": "风扇",
+      "pt": "Ventoinhas"
+     },
+     "frequency": {
+      "en": "Frequency and reference",
+      "es": "Frecuencia y referencia",
+      "de": "Frequenz und Referenz",
+      "fr": "Fréquence et référence",
+      "it": "Frequenza e riferimento",
+      "ja": "周波数と基準信号",
+      "zh": "频率与参考",
+      "pt": "Frequência e referência"
+     },
+     "system": {
+      "en": "System",
+      "es": "Sistema",
+      "de": "System",
+      "fr": "Système",
+      "it": "Sistema",
+      "ja": "システム",
+      "zh": "系统",
+      "pt": "Sistema"
+     }
+    },
+    "quantities": [
+     {
+      "id": "pa.vswr",
+      "group": "pa",
+      "names": {
+       "en": "Standing wave ratio (VSWR)",
+       "es": "ROE (relación de onda estacionaria)",
+       "de": "Stehwellenverhältnis (VSWR)",
+       "fr": "Rapport d'onde stationnaire (ROS)",
+       "it": "Rapporto d'onda stazionaria (ROS)",
+       "ja": "定在波比 (VSWR)",
+       "zh": "驻波比 (VSWR)",
+       "pt": "ROE (relação de onda estacionária)"
+      },
+      "type": "number",
+      "decimals": 2,
+      "range": {
+       "min": 1,
+       "max": 100
+      },
+      "instance": {
+       "dimension": "module",
+       "max": 8
+      },
+      "source": "computed",
+      "inputs": [
+       "pa.forward_power",
+       "pa.reflected_power"
+      ],
+      "limits": {
+       "low_alarm": null,
+       "low_warning": null,
+       "high_warning": 1.5,
+       "high_alarm": 2.0
+      },
+      "hysteresis": 0.1,
+      "raise_delay_ms": 500,
+      "clear_delay_ms": 5000,
+      "alarm_severity": "CRITICAL",
+      "sample_period_ms": 200,
+      "stale_after_ms": 1000
+     }
+    ]
+   }
+  },
+  {
+   "why": "an unknown kind",
+   "document": {
+    "catalog_version": "1.0",
+    "status": "draft",
+    "limits_note": "Provisional monitoring defaults, not validated on hardware; an installation may replace them. They are not protections: hardware protection is independent.",
+    "origins": [
+     "HARDWARE",
+     "SIMULATED"
+    ],
+    "languages": [
+     "en",
+     "es",
+     "de",
+     "fr",
+     "it",
+     "ja",
+     "zh",
+     "pt"
+    ],
+    "groups": {
+     "pa": {
+      "en": "Power amplifier",
+      "es": "Amplificador de potencia",
+      "de": "Leistungsverstärker",
+      "fr": "Amplificateur de puissance",
+      "it": "Amplificatore di potenza",
+      "ja": "パワーアンプ",
+      "zh": "功率放大器",
+      "pt": "Amplificador de potência"
+     },
+     "psu": {
+      "en": "Power supplies",
+      "es": "Fuentes de alimentación",
+      "de": "Netzteile",
+      "fr": "Alimentations",
+      "it": "Alimentatori",
+      "ja": "電源ユニット",
+      "zh": "电源",
+      "pt": "Fontes de alimentação"
+     },
+     "supply": {
+      "en": "Equipment supply and consumption",
+      "es": "Alimentación y consumo del equipo",
+      "de": "Geräteversorgung und Verbrauch",
+      "fr": "Alimentation et consommation de l'équipement",
+      "it": "Alimentazione e consumi dell'apparato",
+      "ja": "装置の電源と消費電力",
+      "zh": "设备供电与功耗",
+      "pt": "Alimentação e consumo do equipamento"
+     },
+     "thermal": {
+      "en": "Temperatures",
+      "es": "Temperaturas",
+      "de": "Temperaturen",
+      "fr": "Températures",
+      "it": "Temperature",
+      "ja": "温度",
+      "zh": "温度",
+      "pt": "Temperaturas"
+     },
+     "fans": {
+      "en": "Fans",
+      "es": "Ventiladores",
+      "de": "Lüfter",
+      "fr": "Ventilateurs",
+      "it": "Ventole",
+      "ja": "ファン",
+      "zh": "风扇",
+      "pt": "Ventoinhas"
+     },
+     "frequency": {
+      "en": "Frequency and reference",
+      "es": "Frecuencia y referencia",
+      "de": "Frequenz und Referenz",
+      "fr": "Fréquence et référence",
+      "it": "Frequenza e riferimento",
+      "ja": "周波数と基準信号",
+      "zh": "频率与参考",
+      "pt": "Frequência e referência"
+     },
+     "system": {
+      "en": "System",
+      "es": "Sistema",
+      "de": "System",
+      "fr": "Système",
+      "it": "Sistema",
+      "ja": "システム",
+      "zh": "系统",
+      "pt": "Sistema"
+     }
+    },
+    "quantities": [
+     {
+      "id": "pa.vswr",
+      "group": "pa",
+      "names": {
+       "en": "Standing wave ratio (VSWR)",
+       "es": "ROE (relación de onda estacionaria)",
+       "de": "Stehwellenverhältnis (VSWR)",
+       "fr": "Rapport d'onde stationnaire (ROS)",
+       "it": "Rapporto d'onda stazionaria (ROS)",
+       "ja": "定在波比 (VSWR)",
+       "zh": "驻波比 (VSWR)",
+       "pt": "ROE (relação de onda estacionária)"
+      },
+      "unit": "ratio",
+      "type": "text",
+      "decimals": 2,
+      "range": {
+       "min": 1,
+       "max": 100
+      },
+      "instance": {
+       "dimension": "module",
+       "max": 8
+      },
+      "source": "computed",
+      "inputs": [
+       "pa.forward_power",
+       "pa.reflected_power"
+      ],
+      "limits": {
+       "low_alarm": null,
+       "low_warning": null,
+       "high_warning": 1.5,
+       "high_alarm": 2.0
+      },
+      "hysteresis": 0.1,
+      "raise_delay_ms": 500,
+      "clear_delay_ms": 5000,
+      "alarm_severity": "CRITICAL",
+      "sample_period_ms": 200,
+      "stale_after_ms": 1000
+     }
+    ]
+   }
+  },
+  {
+   "why": "a negative delay",
+   "document": {
+    "catalog_version": "1.0",
+    "status": "draft",
+    "limits_note": "Provisional monitoring defaults, not validated on hardware; an installation may replace them. They are not protections: hardware protection is independent.",
+    "origins": [
+     "HARDWARE",
+     "SIMULATED"
+    ],
+    "languages": [
+     "en",
+     "es",
+     "de",
+     "fr",
+     "it",
+     "ja",
+     "zh",
+     "pt"
+    ],
+    "groups": {
+     "pa": {
+      "en": "Power amplifier",
+      "es": "Amplificador de potencia",
+      "de": "Leistungsverstärker",
+      "fr": "Amplificateur de puissance",
+      "it": "Amplificatore di potenza",
+      "ja": "パワーアンプ",
+      "zh": "功率放大器",
+      "pt": "Amplificador de potência"
+     },
+     "psu": {
+      "en": "Power supplies",
+      "es": "Fuentes de alimentación",
+      "de": "Netzteile",
+      "fr": "Alimentations",
+      "it": "Alimentatori",
+      "ja": "電源ユニット",
+      "zh": "电源",
+      "pt": "Fontes de alimentação"
+     },
+     "supply": {
+      "en": "Equipment supply and consumption",
+      "es": "Alimentación y consumo del equipo",
+      "de": "Geräteversorgung und Verbrauch",
+      "fr": "Alimentation et consommation de l'équipement",
+      "it": "Alimentazione e consumi dell'apparato",
+      "ja": "装置の電源と消費電力",
+      "zh": "设备供电与功耗",
+      "pt": "Alimentação e consumo do equipamento"
+     },
+     "thermal": {
+      "en": "Temperatures",
+      "es": "Temperaturas",
+      "de": "Temperaturen",
+      "fr": "Températures",
+      "it": "Temperature",
+      "ja": "温度",
+      "zh": "温度",
+      "pt": "Temperaturas"
+     },
+     "fans": {
+      "en": "Fans",
+      "es": "Ventiladores",
+      "de": "Lüfter",
+      "fr": "Ventilateurs",
+      "it": "Ventole",
+      "ja": "ファン",
+      "zh": "风扇",
+      "pt": "Ventoinhas"
+     },
+     "frequency": {
+      "en": "Frequency and reference",
+      "es": "Frecuencia y referencia",
+      "de": "Frequenz und Referenz",
+      "fr": "Fréquence et référence",
+      "it": "Frequenza e riferimento",
+      "ja": "周波数と基準信号",
+      "zh": "频率与参考",
+      "pt": "Frequência e referência"
+     },
+     "system": {
+      "en": "System",
+      "es": "Sistema",
+      "de": "System",
+      "fr": "Système",
+      "it": "Sistema",
+      "ja": "システム",
+      "zh": "系统",
+      "pt": "Sistema"
+     }
+    },
+    "quantities": [
+     {
+      "id": "pa.vswr",
+      "group": "pa",
+      "names": {
+       "en": "Standing wave ratio (VSWR)",
+       "es": "ROE (relación de onda estacionaria)",
+       "de": "Stehwellenverhältnis (VSWR)",
+       "fr": "Rapport d'onde stationnaire (ROS)",
+       "it": "Rapporto d'onda stazionaria (ROS)",
+       "ja": "定在波比 (VSWR)",
+       "zh": "驻波比 (VSWR)",
+       "pt": "ROE (relação de onda estacionária)"
+      },
+      "unit": "ratio",
+      "type": "number",
+      "decimals": 2,
+      "range": {
+       "min": 1,
+       "max": 100
+      },
+      "instance": {
+       "dimension": "module",
+       "max": 8
+      },
+      "source": "computed",
+      "inputs": [
+       "pa.forward_power",
+       "pa.reflected_power"
+      ],
+      "limits": {
+       "low_alarm": null,
+       "low_warning": null,
+       "high_warning": 1.5,
+       "high_alarm": 2.0
+      },
+      "hysteresis": 0.1,
+      "raise_delay_ms": -1,
+      "clear_delay_ms": 5000,
+      "alarm_severity": "CRITICAL",
+      "sample_period_ms": 200,
+      "stale_after_ms": 1000
+     }
+    ]
+   }
+  },
+  {
+   "why": "an unknown origin",
+   "document": {
+    "catalog_version": "1.0",
+    "status": "draft",
+    "limits_note": "Provisional monitoring defaults, not validated on hardware; an installation may replace them. They are not protections: hardware protection is independent.",
+    "origins": [
+     "REAL"
+    ],
+    "languages": [
+     "en",
+     "es",
+     "de",
+     "fr",
+     "it",
+     "ja",
+     "zh",
+     "pt"
+    ],
+    "groups": {
+     "pa": {
+      "en": "Power amplifier",
+      "es": "Amplificador de potencia",
+      "de": "Leistungsverstärker",
+      "fr": "Amplificateur de puissance",
+      "it": "Amplificatore di potenza",
+      "ja": "パワーアンプ",
+      "zh": "功率放大器",
+      "pt": "Amplificador de potência"
+     },
+     "psu": {
+      "en": "Power supplies",
+      "es": "Fuentes de alimentación",
+      "de": "Netzteile",
+      "fr": "Alimentations",
+      "it": "Alimentatori",
+      "ja": "電源ユニット",
+      "zh": "电源",
+      "pt": "Fontes de alimentação"
+     },
+     "supply": {
+      "en": "Equipment supply and consumption",
+      "es": "Alimentación y consumo del equipo",
+      "de": "Geräteversorgung und Verbrauch",
+      "fr": "Alimentation et consommation de l'équipement",
+      "it": "Alimentazione e consumi dell'apparato",
+      "ja": "装置の電源と消費電力",
+      "zh": "设备供电与功耗",
+      "pt": "Alimentação e consumo do equipamento"
+     },
+     "thermal": {
+      "en": "Temperatures",
+      "es": "Temperaturas",
+      "de": "Temperaturen",
+      "fr": "Températures",
+      "it": "Temperature",
+      "ja": "温度",
+      "zh": "温度",
+      "pt": "Temperaturas"
+     },
+     "fans": {
+      "en": "Fans",
+      "es": "Ventiladores",
+      "de": "Lüfter",
+      "fr": "Ventilateurs",
+      "it": "Ventole",
+      "ja": "ファン",
+      "zh": "风扇",
+      "pt": "Ventoinhas"
+     },
+     "frequency": {
+      "en": "Frequency and reference",
+      "es": "Frecuencia y referencia",
+      "de": "Frequenz und Referenz",
+      "fr": "Fréquence et référence",
+      "it": "Frequenza e riferimento",
+      "ja": "周波数と基準信号",
+      "zh": "频率与参考",
+      "pt": "Frequência e referência"
+     },
+     "system": {
+      "en": "System",
+      "es": "Sistema",
+      "de": "System",
+      "fr": "Système",
+      "it": "Sistema",
+      "ja": "システム",
+      "zh": "系统",
+      "pt": "Sistema"
+     }
+    },
+    "quantities": [
+     {
+      "id": "pa.vswr",
+      "group": "pa",
+      "names": {
+       "en": "Standing wave ratio (VSWR)",
+       "es": "ROE (relación de onda estacionaria)",
+       "de": "Stehwellenverhältnis (VSWR)",
+       "fr": "Rapport d'onde stationnaire (ROS)",
+       "it": "Rapporto d'onda stazionaria (ROS)",
+       "ja": "定在波比 (VSWR)",
+       "zh": "驻波比 (VSWR)",
+       "pt": "ROE (relação de onda estacionária)"
+      },
+      "unit": "ratio",
+      "type": "number",
+      "decimals": 2,
+      "range": {
+       "min": 1,
+       "max": 100
+      },
+      "instance": {
+       "dimension": "module",
+       "max": 8
+      },
+      "source": "computed",
+      "inputs": [
+       "pa.forward_power",
+       "pa.reflected_power"
+      ],
+      "limits": {
+       "low_alarm": null,
+       "low_warning": null,
+       "high_warning": 1.5,
+       "high_alarm": 2.0
+      },
+      "hysteresis": 0.1,
+      "raise_delay_ms": 500,
+      "clear_delay_ms": 5000,
+      "alarm_severity": "CRITICAL",
+      "sample_period_ms": 200,
+      "stale_after_ms": 1000
+     }
+    ]
+   }
+  }
+ ]
+}

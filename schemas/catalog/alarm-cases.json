@@ -1,0 +1,219 @@
+{
+ "note": "Invented figures. Each step gives a reading (null: not valid) and the level that holds after it.",
+ "cases": [
+  {
+   "name": "a short peak does not raise",
+   "limits": {
+    "low_alarm": null,
+    "low_warning": null,
+    "high_warning": 10,
+    "high_alarm": null
+   },
+   "hysteresis": 1,
+   "raise_delay_ms": 1000,
+   "clear_delay_ms": 1000,
+   "steps": [
+    {
+     "at_ms": 0,
+     "value": 5,
+     "level": null
+    },
+    {
+     "at_ms": 500,
+     "value": 11,
+     "level": null
+    },
+    {
+     "at_ms": 900,
+     "value": 5,
+     "level": null
+    },
+    {
+     "at_ms": 1500,
+     "value": 11,
+     "level": null
+    },
+    {
+     "at_ms": 2500,
+     "value": 11,
+     "level": "high_warning"
+    }
+   ]
+  },
+  {
+   "name": "hysteresis holds the level",
+   "limits": {
+    "low_alarm": null,
+    "low_warning": null,
+    "high_warning": 10,
+    "high_alarm": null
+   },
+   "hysteresis": 1,
+   "raise_delay_ms": 0,
+   "clear_delay_ms": 0,
+   "steps": [
+    {
+     "at_ms": 0,
+     "value": 10,
+     "level": null
+    },
+    {
+     "at_ms": 100,
+     "value": 10.5,
+     "level": "high_warning"
+    },
+    {
+     "at_ms": 200,
+     "value": 9.5,
+     "level": "high_warning"
+    },
+    {
+     "at_ms": 300,
+     "value": 9,
+     "level": null
+    }
+   ]
+  },
+  {
+   "name": "warning then alarm, and back through warning",
+   "limits": {
+    "low_alarm": null,
+    "low_warning": null,
+    "high_warning": 10,
+    "high_alarm": 20
+   },
+   "hysteresis": 1,
+   "raise_delay_ms": 0,
+   "clear_delay_ms": 0,
+   "steps": [
+    {
+     "at_ms": 0,
+     "value": 15,
+     "level": "high_warning"
+    },
+    {
+     "at_ms": 100,
+     "value": 25,
+     "level": "high_alarm"
+    },
+    {
+     "at_ms": 200,
+     "value": 19.5,
+     "level": "high_alarm"
+    },
+    {
+     "at_ms": 300,
+     "value": 18,
+     "level": "high_warning"
+    },
+    {
+     "at_ms": 400,
+     "value": 1,
+     "level": null
+    }
+   ]
+  },
+  {
+   "name": "a value that is not valid clears nothing",
+   "limits": {
+    "low_alarm": 1,
+    "low_warning": null,
+    "high_warning": null,
+    "high_alarm": null
+   },
+   "hysteresis": 0,
+   "raise_delay_ms": 0,
+   "clear_delay_ms": 1000,
+   "steps": [
+    {
+     "at_ms": 0,
+     "value": 0,
+     "level": "low_alarm"
+    },
+    {
+     "at_ms": 100,
+     "value": null,
+     "level": "low_alarm"
+    },
+    {
+     "at_ms": 5000,
+     "value": null,
+     "level": "low_alarm"
+    },
+    {
+     "at_ms": 5100,
+     "value": 1,
+     "level": "low_alarm"
+    },
+    {
+     "at_ms": 6100,
+     "value": 1,
+     "level": null
+    }
+   ]
+  },
+  {
+   "name": "clearing waits",
+   "limits": {
+    "low_alarm": null,
+    "low_warning": null,
+    "high_warning": null,
+    "high_alarm": 10
+   },
+   "hysteresis": 0,
+   "raise_delay_ms": 0,
+   "clear_delay_ms": 1000,
+   "steps": [
+    {
+     "at_ms": 0,
+     "value": 11,
+     "level": "high_alarm"
+    },
+    {
+     "at_ms": 100,
+     "value": 5,
+     "level": "high_alarm"
+    },
+    {
+     "at_ms": 600,
+     "value": 11,
+     "level": "high_alarm"
+    },
+    {
+     "at_ms": 700,
+     "value": 5,
+     "level": "high_alarm"
+    },
+    {
+     "at_ms": 1699,
+     "value": 5,
+     "level": "high_alarm"
+    },
+    {
+     "at_ms": 1700,
+     "value": 5,
+     "level": null
+    }
+   ]
+  },
+  {
+   "name": "no limits, no alarm",
+   "limits": {
+    "low_alarm": null,
+    "low_warning": null,
+    "high_warning": null,
+    "high_alarm": null
+   },
+   "hysteresis": 0,
+   "raise_delay_ms": 0,
+   "clear_delay_ms": 0,
+   "steps": [
+    {
+     "at_ms": 0,
+     "value": 1000000,
+     "level": null
+    }
+   ]
+  }
+ ]
+}

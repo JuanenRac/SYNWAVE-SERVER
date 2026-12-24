@@ -10,6 +10,7 @@ import type { IncomingMessage } from "node:http";
 import { isIP } from "node:net";
 import { Accounts } from "./accounts.ts";
 import { exportTrail, verifyChain } from "./auditChain.ts";
+import { quantityCatalog } from "./catalog.ts";
 import { API_ERRORS, ApiError, type ApiErrorCode } from "./errors.ts";
 import { PREVIEW_DAYS_MAX } from "./programme/service.ts";
 import { ACTIONS, authorise, identify, type Action, type Identity, type Security } from "./security.ts";
@@ -243,6 +244,9 @@ export class Api {
       },
       { method: "GET", path: "/api/v1/transmitter", permission: "read", run: () => system.transmitterView() },
       { method: "GET", path: "/api/v1/telemetry", permission: "read", run: () => ({ readings: system.simulator.telemetry() }) },
+      { method: "GET", path: "/api/v1/telemetry/fm", permission: "read", run: () => ({ channels: system.simulator.fm() }) },
+      { method: "GET", path: "/api/v1/telemetry/dab", permission: "read", run: () => ({ channels: system.simulator.dab() }) },
+      { method: "GET", path: "/api/v1/telemetry/catalog", permission: "read", run: () => ({ ...quantityCatalog }) },
       { method: "GET", path: "/api/v1/alarms", permission: "read", run: () => ({ alarms: [...system.alarms.values()] }) },
       {
         method: "GET", path: "/api/v1/events", permission: "read",

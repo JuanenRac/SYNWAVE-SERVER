@@ -1,0 +1,582 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DAB telemetry snapshot",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "origin",
+    "source_id",
+    "timestamp",
+    "sequence",
+    "quality",
+    "channel",
+    "block",
+    "frequency_hz",
+    "on_air",
+    "ensemble",
+    "capacity",
+    "subchannels",
+    "services",
+    "fic",
+    "msc",
+    "eti",
+    "edi",
+    "tist",
+    "errors"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "origin": {
+      "enum": [
+        "HARDWARE",
+        "SIMULATED"
+      ],
+      "description": "Only HARDWARE is a real reading."
+    },
+    "source_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "sequence": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "quality": {
+      "enum": [
+        "VALID",
+        "STALE",
+        "INVALID",
+        "UNAVAILABLE",
+        "SENSOR_FAULT",
+        "OUT_OF_RANGE",
+        "SATURATED"
+      ]
+    },
+    "channel": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 8
+    },
+    "block": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "frequency_hz": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 174000000,
+      "maximum": 240000000
+    },
+    "on_air": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "ensemble": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "eid",
+        "ecc",
+        "label",
+        "short_label",
+        "mode"
+      ],
+      "properties": {
+        "eid": {
+          "type": "string",
+          "minLength": 1
+        },
+        "ecc": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "short_label": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "mode": {
+          "const": 1
+        }
+      }
+    },
+    "capacity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "total_cu",
+        "used_cu"
+      ],
+      "properties": {
+        "total_cu": {
+          "const": 864
+        },
+        "used_cu": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 864
+        }
+      }
+    },
+    "subchannels": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "start_cu",
+          "size_cu",
+          "bitrate_kbps",
+          "protection"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 63
+          },
+          "start_cu": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 863
+          },
+          "size_cu": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 864
+          },
+          "bitrate_kbps": {
+            "type": "integer",
+            "minimum": 8,
+            "maximum": 1728
+          },
+          "protection": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "profile",
+              "level"
+            ],
+            "properties": {
+              "profile": {
+                "enum": [
+                  "EEP_A",
+                  "EEP_B",
+                  "UEP"
+                ]
+              },
+              "level": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5
+              }
+            }
+          }
+        }
+      }
+    },
+    "services": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "sid",
+          "label",
+          "short_label",
+          "kind",
+          "codec",
+          "subchannel_ids",
+          "programme_type",
+          "language",
+          "audio",
+          "dls",
+          "slideshow"
+        ],
+        "properties": {
+          "sid": {
+            "type": "string",
+            "minLength": 1
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "short_label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "enum": [
+              "AUDIO",
+              "DATA"
+            ]
+          },
+          "codec": {
+            "enum": [
+              "DAB_PLUS",
+              "DAB_MP2",
+              null
+            ]
+          },
+          "subchannel_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 63
+            }
+          },
+          "programme_type": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 31
+          },
+          "language": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 255
+          },
+          "audio": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "level_left_dbfs",
+              "level_right_dbfs",
+              "silence"
+            ],
+            "properties": {
+              "level_left_dbfs": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": -200,
+                "maximum": 20
+              },
+              "level_right_dbfs": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": -200,
+                "maximum": 20
+              },
+              "silence": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              }
+            }
+          },
+          "dls": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "slideshow": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "fic": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fibs",
+        "crc_errors"
+      ],
+      "properties": {
+        "fibs": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "crc_errors": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        }
+      }
+    },
+    "msc": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "frames",
+        "rs_corrected",
+        "rs_uncorrected",
+        "au_crc_errors"
+      ],
+      "properties": {
+        "frames": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "rs_corrected": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "rs_uncorrected": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "au_crc_errors": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        }
+      }
+    },
+    "eti": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "active",
+        "frames",
+        "frame_bytes",
+        "fct",
+        "fp",
+        "crc_errors",
+        "lost_frames"
+      ],
+      "properties": {
+        "active": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "frames": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "frame_bytes": {
+          "enum": [
+            6144,
+            null
+          ]
+        },
+        "fct": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 249
+        },
+        "fp": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 7
+        },
+        "crc_errors": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "lost_frames": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        }
+      }
+    },
+    "edi": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "active",
+        "transport",
+        "destination",
+        "pft",
+        "fec",
+        "packets",
+        "lost_packets",
+        "bits_per_second"
+      ],
+      "properties": {
+        "active": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "transport": {
+          "enum": [
+            "UDP",
+            "TCP",
+            null
+          ]
+        },
+        "destination": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "pft": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "fec": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 5
+        },
+        "packets": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "lost_packets": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "bits_per_second": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        }
+      }
+    },
+    "tist": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "present",
+        "ticks",
+        "offset_ms"
+      ],
+      "properties": {
+        "present": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "ticks": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 16777214
+        },
+        "offset_ms": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      }
+    },
+    "errors": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "input_underruns",
+        "input_losses",
+        "late_frames"
+      ],
+      "properties": {
+        "input_underruns": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "input_losses": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "late_frames": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,418 @@
+{
+ "schema": "fault-catalog.schema.json",
+ "valid": [
+  {
+   "faults_version": "1.0",
+   "status": "draft",
+   "note": "Proposed severity and effect, not validated on hardware. Hardware protection is independent and does not wait for this list. A number is never reused.",
+   "languages": [
+    "en",
+    "es",
+    "de",
+    "fr",
+    "it",
+    "ja",
+    "zh",
+    "pt"
+   ],
+   "effects": {
+    "trip": "to FAULT_LATCHED; a person acknowledges and asks for the recovery",
+    "disarm": "mute and back to DISARMED_READY; a person has to arm again",
+    "refuse_arm": "it cannot be armed while it lasts",
+    "reduce_power": "it goes on with less power",
+    "alarm_only": "nothing changes, it is told"
+   },
+   "groups": {
+    "pa": {
+     "en": "Power amplifier",
+     "es": "Amplificador de potencia",
+     "de": "Leistungsverstärker",
+     "fr": "Amplificateur de puissance",
+     "it": "Amplificatore di potenza",
+     "ja": "パワーアンプ",
+     "zh": "功率放大器",
+     "pt": "Amplificador de potência"
+    },
+    "power": {
+     "en": "Power supply",
+     "es": "Alimentación",
+     "de": "Stromversorgung",
+     "fr": "Alimentation",
+     "it": "Alimentazione",
+     "ja": "電源",
+     "zh": "电源",
+     "pt": "Alimentação"
+    },
+    "cooling": {
+     "en": "Cooling and temperature",
+     "es": "Refrigeración y temperatura",
+     "de": "Kühlung und Temperatur",
+     "fr": "Refroidissement et température",
+     "it": "Raffreddamento e temperatura",
+     "ja": "冷却と温度",
+     "zh": "散热与温度",
+     "pt": "Refrigeração e temperatura"
+    },
+    "reference": {
+     "en": "Clock and reference",
+     "es": "Reloj y referencia",
+     "de": "Takt und Referenz",
+     "fr": "Horloge et référence",
+     "it": "Clock e riferimento",
+     "ja": "クロックと基準信号",
+     "zh": "时钟与参考",
+     "pt": "Relógio e referência"
+    },
+    "safety": {
+     "en": "RF safety",
+     "es": "Seguridad de RF",
+     "de": "HF-Sicherheit",
+     "fr": "Sécurité RF",
+     "it": "Sicurezza RF",
+     "ja": "RF安全",
+     "zh": "射频安全",
+     "pt": "Segurança de RF"
+    },
+    "hardware": {
+     "en": "Hardware",
+     "es": "Hardware",
+     "de": "Hardware",
+     "fr": "Matériel",
+     "it": "Hardware",
+     "ja": "ハードウェア",
+     "zh": "硬件",
+     "pt": "Hardware"
+    },
+    "config": {
+     "en": "Configuration",
+     "es": "Configuración",
+     "de": "Konfiguration",
+     "fr": "Configuration",
+     "it": "Configurazione",
+     "ja": "設定",
+     "zh": "配置",
+     "pt": "Configuração"
+    },
+    "signal": {
+     "en": "Signal and outputs",
+     "es": "Señal y salidas",
+     "de": "Signal und Ausgänge",
+     "fr": "Signal et sorties",
+     "it": "Segnale e uscite",
+     "ja": "信号と出力",
+     "zh": "信号与输出",
+     "pt": "Sinal e saídas"
+    },
+    "system": {
+     "en": "System",
+     "es": "Sistema",
+     "de": "System",
+     "fr": "Système",
+     "it": "Sistema",
+     "ja": "システム",
+     "zh": "系统",
+     "pt": "Sistema"
+    }
+   },
+   "faults": [
+    {
+     "number": 101,
+     "code": "PA_REFLECTED_POWER_HIGH",
+     "group": "pa",
+     "severity": "CRITICAL",
+     "effect": "trip",
+     "latched": true,
+     "quantity": "pa.reflected_power",
+     "names": {
+      "en": "Reflected power too high",
+      "es": "Potencia reflejada excesiva",
+      "de": "Rücklaufleistung zu hoch",
+      "fr": "Puissance réfléchie excessive",
+      "it": "Potenza riflessa eccessiva",
+      "ja": "反射波電力が過大",
+      "zh": "反射功率过高",
+      "pt": "Potência refletida excessiva"
+     }
+    }
+   ]
+  }
+ ],
+ "invalid": [
+  {
+   "why": "an effect that is not one of the list",
+   "document": {
+    "faults_version": "1.0",
+    "status": "draft",
+    "note": "Proposed severity and effect, not validated on hardware. Hardware protection is independent and does not wait for this list. A number is never reused.",
+    "languages": [
+     "en",
+     "es",
+     "de",
+     "fr",
+     "it",
+     "ja",
+     "zh",
+     "pt"
+    ],
+    "effects": {
+     "trip": "to FAULT_LATCHED; a person acknowledges and asks for the recovery",
+     "disarm": "mute and back to DISARMED_READY; a person has to arm again",
+     "refuse_arm": "it cannot be armed while it lasts",
+     "reduce_power": "it goes on with less power",
+     "alarm_only": "nothing changes, it is told"
+    },
+    "groups": {
+     "pa": {
+      "en": "Power amplifier",
+      "es": "Amplificador de potencia",
+      "de": "Leistungsverstärker",
+      "fr": "Amplificateur de puissance",
+      "it": "Amplificatore di potenza",
+      "ja": "パワーアンプ",
+      "zh": "功率放大器",
+      "pt": "Amplificador de potência"
+     },
+     "power": {
+      "en": "Power supply",
+      "es": "Alimentación",
+      "de": "Stromversorgung",
+      "fr": "Alimentation",
+      "it": "Alimentazione",
+      "ja": "電源",
+      "zh": "电源",
+      "pt": "Alimentação"
+     },
+     "cooling": {
+      "en": "Cooling and temperature",
+      "es": "Refrigeración y temperatura",
+      "de": "Kühlung und Temperatur",
+      "fr": "Refroidissement et température",
+      "it": "Raffreddamento e temperatura",
+      "ja": "冷却と温度",
+      "zh": "散热与温度",
+      "pt": "Refrigeração e temperatura"
+     },
+     "reference": {
+      "en": "Clock and reference",
+      "es": "Reloj y referencia",
+      "de": "Takt und Referenz",
+      "fr": "Horloge et référence",
+      "it": "Clock e riferimento",
+      "ja": "クロックと基準信号",
+      "zh": "时钟与参考",
+      "pt": "Relógio e referência"
+     },
+     "safety": {
+      "en": "RF safety",
+      "es": "Seguridad de RF",
+      "de": "HF-Sicherheit",
+      "fr": "Sécurité RF",
+      "it": "Sicurezza RF",
+      "ja": "RF安全",
+      "zh": "射频安全",
+      "pt": "Segurança de RF"
+     },
+     "hardware": {
+      "en": "Hardware",
+      "es": "Hardware",
+      "de": "Hardware",
+      "fr": "Matériel",
+      "it": "Hardware",
+      "ja": "ハードウェア",
+      "zh": "硬件",
+      "pt": "Hardware"
+     },
+     "config": {
+      "en": "Configuration",
+      "es": "Configuración",
+      "de": "Konfiguration",
+      "fr": "Configuration",
+      "it": "Configurazione",
+      "ja": "設定",
+      "zh": "配置",
+      "pt": "Configuração"
+     },
+     "signal": {
+      "en": "Signal and outputs",
+      "es": "Señal y salidas",
+      "de": "Signal und Ausgänge",
+      "fr": "Signal et sorties",
+      "it": "Segnale e uscite",
+      "ja": "信号と出力",
+      "zh": "信号与输出",
+      "pt": "Sinal e saídas"
+     },
+     "system": {
+      "en": "System",
+      "es": "Sistema",
+      "de": "System",
+      "fr": "Système",
+      "it": "Sistema",
+      "ja": "システム",
+      "zh": "系统",
+      "pt": "Sistema"
+     }
+    },
+    "faults": [
+     {
+      "number": 101,
+      "code": "PA_REFLECTED_POWER_HIGH",
+      "group": "pa",
+      "severity": "CRITICAL",
+      "effect": "arm",
+      "latched": true,
+      "quantity": "pa.reflected_power",
+      "names": {
+       "en": "Reflected power too high",
+       "es": "Potencia reflejada excesiva",
+       "de": "Rücklaufleistung zu hoch",
+       "fr": "Puissance réfléchie excessive",
+       "it": "Potenza riflessa eccessiva",
+       "ja": "反射波電力が過大",
+       "zh": "反射功率过高",
+       "pt": "Potência refletida excessiva"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "why": "a number below the first block",
+   "document": {
+    "faults_version": "1.0",
+    "status": "draft",
+    "note": "Proposed severity and effect, not validated on hardware. Hardware protection is independent and does not wait for this list. A number is never reused.",
+    "languages": [
+     "en",
+     "es",
+     "de",
+     "fr",
+     "it",
+     "ja",
+     "zh",
+     "pt"
+    ],
+    "effects": {
+     "trip": "to FAULT_LATCHED; a person acknowledges and asks for the recovery",
+     "disarm": "mute and back to DISARMED_READY; a person has to arm again",
+     "refuse_arm": "it cannot be armed while it lasts",
+     "reduce_power": "it goes on with less power",
+     "alarm_only": "nothing changes, it is told"
+    },
+    "groups": {
+     "pa": {
+      "en": "Power amplifier",
+      "es": "Amplificador de potencia",
+      "de": "Leistungsverstärker",
+      "fr": "Amplificateur de puissance",
+      "it": "Amplificatore di potenza",
+      "ja": "パワーアンプ",
+      "zh": "功率放大器",
+      "pt": "Amplificador de potência"
+     },
+     "power": {
+      "en": "Power supply",
+      "es": "Alimentación",
+      "de": "Stromversorgung",
+      "fr": "Alimentation",
+      "it": "Alimentazione",
+      "ja": "電源",
+      "zh": "电源",
+      "pt": "Alimentação"
+     },
+     "cooling": {
+      "en": "Cooling and temperature",
+      "es": "Refrigeración y temperatura",
+      "de": "Kühlung und Temperatur",
+      "fr": "Refroidissement et température",
+      "it": "Raffreddamento e temperatura",
+      "ja": "冷却と温度",
+      "zh": "散热与温度",
+      "pt": "Refrigeração e temperatura"
+     },
+     "reference": {
+      "en": "Clock and reference",
+      "es": "Reloj y referencia",
+      "de": "Takt und Referenz",
+      "fr": "Horloge et référence",
+      "it": "Clock e riferimento",
+      "ja": "クロックと基準信号",
+      "zh": "时钟与参考",
+      "pt": "Relógio e referência"
+     },
+     "safety": {
+      "en": "RF safety",
+      "es": "Seguridad de RF",
+      "de": "HF-Sicherheit",
+      "fr": "Sécurité RF",
+      "it": "Sicurezza RF",
+      "ja": "RF安全",
+      "zh": "射频安全",
+      "pt": "Segurança de RF"
+     },
+     "hardware": {
+      "en": "Hardware",
+      "es": "Hardware",
+      "de": "Hardware",
+      "fr": "Matériel",
+      "it": "Hardware",
+      "ja": "ハードウェア",
+      "zh": "硬件",
+      "pt": "Hardware"
+     },
+     "config": {
+      "en": "Configuration",
+      "es": "Configuración",
+      "de": "Konfiguration",
+      "fr": "Configuration",
+      "it": "Configurazione",
+      "ja": "設定",
+      "zh": "配置",
+      "pt": "Configuração"
+     },
+     "signal": {
+      "en": "Signal and outputs",
+      "es": "Señal y salidas",
+      "de": "Signal und Ausgänge",
+      "fr": "Signal et sorties",
+      "it": "Segnale e uscite",
+      "ja": "信号と出力",
+      "zh": "信号与输出",
+      "pt": "Sinal e saídas"
+     },
+     "system": {
+      "en": "System",
+      "es": "Sistema",
+      "de": "System",
+      "fr": "Système",
+      "it": "Sistema",
+      "ja": "システム",
+      "zh": "系统",
+      "pt": "Sistema"
+     }
+    },
+    "faults": [
+     {
+      "number": 7,
+      "code": "PA_REFLECTED_POWER_HIGH",
+      "group": "pa",
+      "severity": "CRITICAL",
+      "effect": "trip",
+      "latched": true,
+      "quantity": "pa.reflected_power",
+      "names": {
+       "en": "Reflected power too high",
+       "es": "Potencia reflejada excesiva",
+       "de": "Rücklaufleistung zu hoch",
+       "fr": "Puissance réfléchie excessive",
+       "it": "Potenza riflessa eccessiva",
+       "ja": "反射波電力が過大",
+       "zh": "反射功率过高",
+       "pt": "Potência refletida excessiva"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

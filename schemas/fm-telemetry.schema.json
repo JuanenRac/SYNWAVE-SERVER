@@ -1,0 +1,348 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FM telemetry snapshot",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "origin",
+    "source_id",
+    "timestamp",
+    "sequence",
+    "quality",
+    "channel",
+    "frequency_hz",
+    "on_air",
+    "input",
+    "processing",
+    "mpx",
+    "rds"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "origin": {
+      "enum": [
+        "HARDWARE",
+        "SIMULATED"
+      ],
+      "description": "Only HARDWARE is a real reading."
+    },
+    "source_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "sequence": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "quality": {
+      "enum": [
+        "VALID",
+        "STALE",
+        "INVALID",
+        "UNAVAILABLE",
+        "SENSOR_FAULT",
+        "OUT_OF_RANGE",
+        "SATURATED"
+      ]
+    },
+    "channel": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 8
+    },
+    "frequency_hz": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 87500000,
+      "maximum": 108000000
+    },
+    "on_air": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "input": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "level_left_dbfs",
+        "level_right_dbfs",
+        "peak_left_dbfs",
+        "peak_right_dbfs",
+        "silence"
+      ],
+      "properties": {
+        "source": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "level_left_dbfs": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": -200,
+          "maximum": 20
+        },
+        "level_right_dbfs": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": -200,
+          "maximum": 20
+        },
+        "peak_left_dbfs": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": -200,
+          "maximum": 20
+        },
+        "peak_right_dbfs": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": -200,
+          "maximum": 20
+        },
+        "silence": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      }
+    },
+    "processing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "preemphasis_us",
+        "stereo",
+        "limiter"
+      ],
+      "properties": {
+        "preemphasis_us": {
+          "enum": [
+            0,
+            50,
+            75,
+            null
+          ]
+        },
+        "stereo": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "limiter": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      }
+    },
+    "mpx": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "deviation_peak_hz",
+        "power_dbr",
+        "pilot_deviation_hz",
+        "pilot_frequency_hz",
+        "rds_deviation_hz",
+        "spectrum"
+      ],
+      "properties": {
+        "deviation_peak_hz": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 200000
+        },
+        "power_dbr": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": -60,
+          "maximum": 30
+        },
+        "pilot_deviation_hz": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 20000
+        },
+        "pilot_frequency_hz": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 18000,
+          "maximum": 20000
+        },
+        "rds_deviation_hz": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 20000
+        },
+        "spectrum": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "required": [
+            "start_hz",
+            "step_hz",
+            "level_db"
+          ],
+          "properties": {
+            "start_hz": {
+              "type": "number",
+              "minimum": 0
+            },
+            "step_hz": {
+              "type": "number",
+              "minimum": 1
+            },
+            "level_db": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": -200,
+                "maximum": 40
+              }
+            }
+          }
+        }
+      }
+    },
+    "rds": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "enabled",
+        "pi",
+        "ps",
+        "rt",
+        "pty",
+        "tp",
+        "ta",
+        "ms",
+        "ct",
+        "af_hz",
+        "groups_per_second",
+        "block_error_rate"
+      ],
+      "properties": {
+        "enabled": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "pi": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "ps": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "rt": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "pty": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 31
+        },
+        "tp": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "ta": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "ms": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "ct": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "af_hz": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 87500000,
+            "maximum": 108000000
+          }
+        },
+        "groups_per_second": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 20
+        },
+        "block_error_rate": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,207 @@
+{
+ "schema": "settings-catalog.schema.json",
+ "valid": [
+  {
+   "settings_version": "1.0",
+   "status": "draft",
+   "note": "example",
+   "apply": {},
+   "languages": [
+    "en",
+    "es",
+    "de",
+    "fr",
+    "it",
+    "ja",
+    "zh",
+    "pt"
+   ],
+   "groups": {},
+   "alarm_limits": {},
+   "settings": [
+    {
+     "id": "fm.{channel}.frequency_hz",
+     "group": "fm",
+     "names": {
+      "en": "Frequency",
+      "es": "Frecuencia",
+      "de": "Frequenz",
+      "fr": "Fréquence",
+      "it": "Frequenza",
+      "ja": "周波数",
+      "zh": "频率",
+      "pt": "Frequência"
+     },
+     "type": "integer",
+     "unit": "Hz",
+     "min": 87500000,
+     "max": 108000000,
+     "step": 10000,
+     "values": null,
+     "max_length": null,
+     "default": 87500000,
+     "permission": "configure",
+     "apply": "rf_off",
+     "instance": {
+      "dimension": "channel",
+      "max": 8
+     }
+    }
+   ]
+  }
+ ],
+ "invalid": [
+  {
+   "why": "an unknown way to apply",
+   "document": {
+    "settings_version": "1.0",
+    "status": "draft",
+    "note": "example",
+    "apply": {},
+    "languages": [
+     "en",
+     "es",
+     "de",
+     "fr",
+     "it",
+     "ja",
+     "zh",
+     "pt"
+    ],
+    "groups": {},
+    "alarm_limits": {},
+    "settings": [
+     {
+      "id": "fm.{channel}.frequency_hz",
+      "group": "fm",
+      "names": {
+       "en": "Frequency",
+       "es": "Frecuencia",
+       "de": "Frequenz",
+       "fr": "Fréquence",
+       "it": "Frequenza",
+       "ja": "周波数",
+       "zh": "频率",
+       "pt": "Frequência"
+      },
+      "type": "integer",
+      "unit": "Hz",
+      "min": 87500000,
+      "max": 108000000,
+      "step": 10000,
+      "values": null,
+      "max_length": null,
+      "default": 87500000,
+      "permission": "configure",
+      "apply": "now",
+      "instance": {
+       "dimension": "channel",
+       "max": 8
+      }
+     }
+    ]
+   }
+  },
+  {
+   "why": "a permission that does not exist",
+   "document": {
+    "settings_version": "1.0",
+    "status": "draft",
+    "note": "example",
+    "apply": {},
+    "languages": [
+     "en",
+     "es",
+     "de",
+     "fr",
+     "it",
+     "ja",
+     "zh",
+     "pt"
+    ],
+    "groups": {},
+    "alarm_limits": {},
+    "settings": [
+     {
+      "id": "fm.{channel}.frequency_hz",
+      "group": "fm",
+      "names": {
+       "en": "Frequency",
+       "es": "Frecuencia",
+       "de": "Frequenz",
+       "fr": "Fréquence",
+       "it": "Frequenza",
+       "ja": "周波数",
+       "zh": "频率",
+       "pt": "Frequência"
+      },
+      "type": "integer",
+      "unit": "Hz",
+      "min": 87500000,
+      "max": 108000000,
+      "step": 10000,
+      "values": null,
+      "max_length": null,
+      "default": 87500000,
+      "permission": "root",
+      "apply": "rf_off",
+      "instance": {
+       "dimension": "channel",
+       "max": 8
+      }
+     }
+    ]
+   }
+  },
+  {
+   "why": "a name lacks a language",
+   "document": {
+    "settings_version": "1.0",
+    "status": "draft",
+    "note": "example",
+    "apply": {},
+    "languages": [
+     "en",
+     "es",
+     "de",
+     "fr",
+     "it",
+     "ja",
+     "zh",
+     "pt"
+    ],
+    "groups": {},
+    "alarm_limits": {},
+    "settings": [
+     {
+      "id": "fm.{channel}.frequency_hz",
+      "group": "fm",
+      "names": {
+       "en": "Frequency",
+       "es": "Frecuencia",
+       "de": "Frequenz",
+       "fr": "Fréquence",
+       "it": "Frequenza",
+       "ja": "周波数",
+       "pt": "Frequência"
+      },
+      "type": "integer",
+      "unit": "Hz",
+      "min": 87500000,
+      "max": 108000000,
+      "step": 10000,
+      "values": null,
+      "max_length": null,
+      "default": 87500000,
+      "permission": "configure",
+      "apply": "rf_off",
+      "instance": {
+       "dimension": "channel",
+       "max": 8
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

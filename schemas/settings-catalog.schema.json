@@ -1,0 +1,221 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Catalog of the settings of the equipment",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "settings_version",
+    "status",
+    "note",
+    "apply",
+    "languages",
+    "groups",
+    "alarm_limits",
+    "settings"
+  ],
+  "properties": {
+    "settings_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "status": {
+      "type": "string",
+      "minLength": 1
+    },
+    "note": {
+      "type": "string",
+      "minLength": 1
+    },
+    "apply": {
+      "type": "object"
+    },
+    "languages": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "groups": {
+      "type": "object"
+    },
+    "alarm_limits": {
+      "type": "object"
+    },
+    "settings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "group",
+          "names",
+          "type",
+          "unit",
+          "min",
+          "max",
+          "step",
+          "values",
+          "max_length",
+          "default",
+          "permission",
+          "apply",
+          "instance"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "group": {
+            "type": "string",
+            "minLength": 1
+          },
+          "names": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "en",
+              "es",
+              "de",
+              "fr",
+              "it",
+              "ja",
+              "zh",
+              "pt"
+            ],
+            "properties": {
+              "en": {
+                "type": "string",
+                "minLength": 1
+              },
+              "es": {
+                "type": "string",
+                "minLength": 1
+              },
+              "de": {
+                "type": "string",
+                "minLength": 1
+              },
+              "fr": {
+                "type": "string",
+                "minLength": 1
+              },
+              "it": {
+                "type": "string",
+                "minLength": 1
+              },
+              "ja": {
+                "type": "string",
+                "minLength": 1
+              },
+              "zh": {
+                "type": "string",
+                "minLength": 1
+              },
+              "pt": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "type": {
+            "enum": [
+              "integer",
+              "number",
+              "boolean",
+              "string",
+              "enum"
+            ]
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "min": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "max": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "step": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "values": {
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "max_length": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "default": {
+            "type": [
+              "number",
+              "string",
+              "boolean"
+            ]
+          },
+          "permission": {
+            "enum": [
+              "read",
+              "acknowledge",
+              "configure",
+              "inhibit",
+              "clear_fault",
+              "audit",
+              "simulate",
+              "programme",
+              "administer"
+            ]
+          },
+          "apply": {
+            "enum": [
+              "live",
+              "live_gap",
+              "rf_off"
+            ]
+          },
+          "instance": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "dimension",
+              "max"
+            ],
+            "properties": {
+              "dimension": {
+                "type": "string",
+                "minLength": 1
+              },
+              "max": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
