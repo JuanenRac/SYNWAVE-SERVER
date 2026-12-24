@@ -30,6 +30,11 @@ setInterval(() => {
   system.tick();
   void notices?.flush();
 }, config.samplePeriodMs);
+// The RF analyzer, only when an address is configured; a poll that fails is shown, never thrown.
+if (system.analyzer.enabled) {
+  void system.analyzer.poll();
+  setInterval(() => void system.analyzer.poll(), config.analyzer.pollMs);
+}
 // The scheduled installation and the periodic search; an error there never stops the server.
 setInterval(() => void updates.tick().catch((error: unknown) => console.error("update tick:", (error as Error).message)), 60_000);
 if (config.mqttUrl) {

@@ -1,0 +1,245 @@
+// =============================================================================
+// SYNWAVE - src/analyzer.ts
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
+// The read only link to SYNWAVE-RF-ANALYZER. It only asks (GET); off until an
+// address is configured. What the analyzer does not answer is not shown: no
+// figure is kept to stand in for it, and it never counts for or against the DAB
+// mask. Its levels are relative and uncalibrated.
+import { readFileSync } from "node:fs";
+import { isObject } from "./schema.ts";
+import type { Clock } from "./simulator.ts";
+
+export const MASK_LIMITS = ["critical_area", "other_cases"] as const;
+export type MaskLimits = (typeof MASK_LIMITS)[number];
+
+export interface AnalyzerConfig {
+  /** Empty: there is no analyzer and nothing is asked. */
+  url: string;
+  /** Sent as a Bearer token; empty for an analyzer of this computer that asks for none. */
+  token: string;
+  pollMs: number;
+  timeoutMs: number;
+  /** The mask of EN 300 401 clause 15.4 the alarm follows. */
+  mask: MaskLimits;
+}
+
+export type Link = "off" | "waiting" | "ok" | "unreachable" | "refused" | "invalid";
+export type Part = "summary" | "spectrum" | "waterfall" | "fm" | "dab";
+
+const PATHS: Record<Part, string> = {
+  summary: "/api/v1/analyzer",
+  spectrum: "/api/v1/analyzer/spectrum",
+  waterfall: "/api/v1/analyzer/waterfall",
+  fm: "/api/v1/analyzer/fm",
+  dab: "/api/v1/analyzer/dab",
+};
+/** A waterfall is the largest answer; beyond this it is not read. */
+const ANSWER_MAX = 8 * 1024 * 1024;
+/** Measurements in a row that have to agree before the verdict of the mask changes. */
+const MASK_AGREE = 2;
+const LOOPBACK = new Set(["127.0.0.1", "[::1]", "localhost"]);
+
+type Env = Record<string, string | undefined>;
+type Document = Record<string, unknown>;
+
+function number(env: Env, name: string, fallback: number, min: number, max: number): number {
+  const raw = env[name] ?? "";
+  const value = raw === "" ? fallback : /^[0-9]{1,9}$/.test(raw) ? Number(raw) : Number.NaN;
+  if (!(value >= min && value <= max)) throw new Error(`${name} must be a whole number from ${min} to ${max}`);
+  return value;
+}
+
+/** The address and the token are never repeated in an error: either may be a secret. */
+export function analyzerConfigFrom(env: Env): AnalyzerConfig {
+  const mask = (env.SYNWAVE_ANALYZER_DAB_MASK || "other_cases") as MaskLimits;
+  if (!MASK_LIMITS.includes(mask)) throw new Error(`SYNWAVE_ANALYZER_DAB_MASK must be one of ${MASK_LIMITS.join(", ")}`);
+  const config = {
+    url: "",
+    token: "",
+    pollMs: number(env, "SYNWAVE_ANALYZER_POLL_MS", 2000, 500, 60_000),
+    timeoutMs: number(env, "SYNWAVE_ANALYZER_TIMEOUT_MS", 5000, 100, 60_000),
+    mask,
+  };
+  const url = env.SYNWAVE_ANALYZER_URL ?? "";
+  if (url === "") return config;
+  let address: URL;
+  try {
+    address = new URL(url);
+  } catch {
+    throw new Error("SYNWAVE_ANALYZER_URL is not an address");
+  }
+  if (address.protocol !== "http:" && address.protocol !== "https:") throw new Error("SYNWAVE_ANALYZER_URL must be http or https");
+  if (address.username !== "" || address.password !== "" || address.search !== "" || address.hash !== "") {
+    throw new Error("SYNWAVE_ANALYZER_URL cannot carry a user, a password, a query or a fragment");
+  }
+  const allowed = env.SYNWAVE_ANALYZER_ALLOW_PLAINTEXT ?? "";
+  if (!["", "0", "1"].includes(allowed)) throw new Error("SYNWAVE_ANALYZER_ALLOW_PLAINTEXT must be 0 or 1");
+  if (address.protocol === "http:" && !LOOPBACK.has(address.hostname) && allowed !== "1") {
+    throw new Error("SYNWAVE_ANALYZER_URL over http to another computer needs SYNWAVE_ANALYZER_ALLOW_PLAINTEXT=1");
+  }
+  config.url = url.replace(/\/+$/, "");
+  const file = env.SYNWAVE_ANALYZER_TOKEN_FILE ?? "";
+  if (file !== "") {
+    try {
+      config.token = readFileSync(file, "utf8").trim();
+    } catch {
+      throw new Error("SYNWAVE_ANALYZER_TOKEN_FILE cannot be read");
+    }
+    if (!/^[\x21-\x7e]{16,512}$/.test(config.token)) throw new Error("SYNWAVE_ANALYZER_TOKEN_FILE must hold 16 to 512 characters without spaces");
+  }
+  return config;
+}
+
+class Failure extends Error {
+  constructor(readonly link: Link) {
+    super(link);
+  }
+}
+
+/** The fields every answer of the analyzer carries; anything else is not an analyzer. */
+function isAnswer(value: unknown): value is Document {
+  return isObject(value) && ["waiting", "ok", "error"].includes(value.state as string) && Number.isInteger(value.sequence) &&
+    typeof value.stale === "boolean" && (value.age_s === null || typeof value.age_s === "number") &&
+    (value.simulated === null || typeof value.simulated === "boolean") && typeof value.calibrated === "boolean" &&
+    typeof value.level_unit === "string";
+}
+
+export interface MaskView {
+  limits: MaskLimits;
+  exceeded: boolean | null;
+  worst_margin_db: number | null;
+  worst_offset_hz: number | null;
+  simulated: boolean | null;
+  measured_at: string | null;
+}
+
+export class AnalyzerLink {
+  private link: Link;
+  private readonly documents = new Map<Part, Document>();
+  private answeredAt = 0;
+  private busy = false;
+  private counted: number | null = null;
+  private last = false;
+  private agreeing = 0;
+  private readonly mask: MaskView;
+
+  constructor(private readonly config: AnalyzerConfig, private readonly clock: Clock) {
+    this.link = config.url === "" ? "off" : "waiting";
+    this.mask = { limits: config.mask, exceeded: null, worst_margin_db: null, worst_offset_hz: null, simulated: null, measured_at: null };
+  }
+
+  get enabled(): boolean {
+    return this.config.url !== "";
+  }
+
+  /** null while no measurement has decided it. It only changes by measurements, never by their absence. */
+  get exceeded(): boolean | null {
+    return this.mask.exceeded;
+  }
+
+  maskView(): MaskView {
+    return { ...this.mask };
+  }
+
+  private async get(part: Part): Promise<Document> {
+    let text = "";
+    try {
+      const answer = await fetch(this.config.url + PATHS[part], {
+        redirect: "error",
+        signal: AbortSignal.timeout(this.config.timeoutMs),
+        ...(this.config.token === "" ? {} : { headers: { authorization: `Bearer ${this.config.token}` } }),
+      });
+      if (answer.status !== 200) {
+        await answer.body?.cancel();
+        throw new Failure(answer.status === 401 || answer.status === 403 ? "refused" : "invalid");
+      }
+      const chunks: Uint8Array[] = [];
+      let size = 0;
+      for await (const chunk of answer.body ?? []) {
+        size += chunk.length;
+        if (size > ANSWER_MAX) throw new Failure("invalid");
+        chunks.push(chunk);
+      }
+      text = Buffer.concat(chunks).toString("utf8");
+    } catch (error) {
+      throw error instanceof Failure ? error : new Failure("unreachable");
+    }
+    let document: unknown;
+    try {
+      document = JSON.parse(text);
+    } catch {
+      throw new Failure("invalid");
+    }
+    if (!isAnswer(document)) throw new Failure("invalid");
+    return document;
+  }
+
+  /** Asks once; a poll still running is not doubled. It never throws. */
+  async poll(): Promise<void> {
+    if (!this.enabled || this.busy) return;
+    this.busy = true;
+    try {
+      const summary = await this.get("summary");
+      const before = this.documents.get("summary");
+      // The large documents are asked again only when there is something new (also after a restart of the analyzer).
+      if (before === undefined || before.sequence !== summary.sequence || before.state !== summary.state ||
+          (summary.age_s as number) < (before.age_s as number)) {
+        for (const part of ["spectrum", "waterfall", "fm", "dab"] as const) this.documents.set(part, await this.get(part));
+      } else {
+        const { state, error, age_s, stale } = summary;
+        for (const [part, document] of this.documents) this.documents.set(part, { ...document, state, error, age_s, stale });
+      }
+      this.documents.set("summary", summary);
+      this.link = "ok";
+      this.answeredAt = this.clock.mono();
+      this.judge(this.documents.get("dab") as Document);
+    } catch (error) {
+      this.link = error instanceof Failure ? error.link : "invalid";
+      this.documents.clear();
+      // Measurements on both sides of a gap are not "in a row".
+      this.agreeing = 0;
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  /** Two different measurements in a row that agree set the verdict; one odd block says nothing. */
+  private judge(document: Document): void {
+    if (document.state !== "ok" || document.stale === true || document.sequence === this.counted) return;
+    this.counted = document.sequence as number;
+    const dab = document.dab;
+    const report = isObject(dab) && dab.status === "ok" && isObject(dab.mask) && dab.mask.status === "ok" ? dab.mask : null;
+    const mask = report !== null && isObject(report.masks) ? report.masks[this.config.mask] : null;
+    if (!isObject(mask) || typeof mask.passed !== "boolean") {
+      this.agreeing = 0;
+      return;
+    }
+    const failed = !mask.passed;
+    this.agreeing = failed === this.last ? this.agreeing + 1 : 1;
+    this.last = failed;
+    if (this.agreeing >= MASK_AGREE) this.mask.exceeded = failed;
+    Object.assign(this.mask, {
+      worst_margin_db: typeof mask.worst_margin_db === "number" ? mask.worst_margin_db : null,
+      worst_offset_hz: typeof mask.worst_offset_hz === "number" ? mask.worst_offset_hz : null,
+      simulated: document.simulated,
+      measured_at: this.clock.wall().toISOString(),
+    });
+  }
+
+  view(part: Part): { enabled: boolean; link: Link; link_age_ms: number | null; reading: Document | null } {
+    const age = this.link === "ok" ? this.clock.mono() - this.answeredAt : null;
+    // A poll that stopped coming back is no answer either.
+    const late = age !== null && age > this.config.pollMs + 5 * this.config.timeoutMs + 1000;
+    const link = late ? "unreachable" : this.link;
+    const document = link === "ok" ? this.documents.get(part) : undefined;
+    return {
+      enabled: this.enabled,
+      link,
+      link_age_ms: age === null ? null : Math.round(age),
+      reading: document === undefined ? null :
+        { ...document, age_s: typeof document.age_s === "number" ? document.age_s + (age as number) / 1000 : null },
+    };
+  }
+}

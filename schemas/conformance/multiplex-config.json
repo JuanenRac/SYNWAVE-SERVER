@@ -29,11 +29,75 @@
      ]
     }
    ]
+  },
+  {
+   "schema_version": "1.0",
+   "ensemble": {
+    "id": "4FFF",
+    "label": "Example",
+    "short_label": "Ex",
+    "ecc": "E1"
+   },
+   "subchannels": [
+    {
+     "id": 0,
+     "bitrate_kbps": 128,
+     "protection": "uep",
+     "level": 3
+    },
+    {
+     "id": 1,
+     "bitrate_kbps": 64,
+     "protection": "eep-b",
+     "level": 2
+    },
+    {
+     "id": 2,
+     "bitrate_kbps": 32,
+     "protection": "uep",
+     "level": 5
+    }
+   ],
+   "services": [
+    {
+     "sid": "4FF1",
+     "label": "Example 1",
+     "short_label": "Ex1",
+     "components": [
+      {
+       "subchannel": 0,
+       "type": "dab"
+      }
+     ]
+    },
+    {
+     "sid": "4FF2",
+     "label": "Example 2",
+     "short_label": "Ex2",
+     "components": [
+      {
+       "subchannel": 1,
+       "type": "dab+"
+      }
+     ]
+    },
+    {
+     "sid": "4FF3",
+     "label": "Example 3",
+     "short_label": "Ex3",
+     "components": [
+      {
+       "subchannel": 2,
+       "type": "dab"
+      }
+     ]
+    }
+   ]
   }
  ],
  "invalid": [
   {
-   "why": "a protection level that does not exist",
+   "why": "protection level 5 without unequal protection",
    "document": {
     "schema_version": "1.0",
     "ensemble": {
@@ -106,6 +170,138 @@
       "id": 0,
       "bitrate_kbps": 96,
       "level": 3
+     }
+    ],
+    "services": [
+     {
+      "sid": "4FF1",
+      "label": "Example 1",
+      "short_label": "Ex1",
+      "components": [
+       {
+        "subchannel": 0,
+        "type": "dab+"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "why": "protection level 5 with equal protection of set B",
+   "document": {
+    "schema_version": "1.0",
+    "ensemble": {
+     "id": "4FFF",
+     "label": "Example",
+     "short_label": "Ex",
+     "ecc": "E1"
+    },
+    "subchannels": [
+     {
+      "id": 0,
+      "bitrate_kbps": 64,
+      "protection": "eep-b",
+      "level": 5
+     }
+    ],
+    "services": [
+     {
+      "sid": "4FF1",
+      "label": "Example 1",
+      "short_label": "Ex1",
+      "components": [
+       {
+        "subchannel": 0,
+        "type": "dab+"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "why": "a protection level that does not exist",
+   "document": {
+    "schema_version": "1.0",
+    "ensemble": {
+     "id": "4FFF",
+     "label": "Example",
+     "short_label": "Ex",
+     "ecc": "E1"
+    },
+    "subchannels": [
+     {
+      "id": 0,
+      "bitrate_kbps": 128,
+      "protection": "uep",
+      "level": 6
+     }
+    ],
+    "services": [
+     {
+      "sid": "4FF1",
+      "label": "Example 1",
+      "short_label": "Ex1",
+      "components": [
+       {
+        "subchannel": 0,
+        "type": "dab"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "why": "an unknown protection",
+   "document": {
+    "schema_version": "1.0",
+    "ensemble": {
+     "id": "4FFF",
+     "label": "Example",
+     "short_label": "Ex",
+     "ecc": "E1"
+    },
+    "subchannels": [
+     {
+      "id": 0,
+      "bitrate_kbps": 64,
+      "protection": "eep-c",
+      "level": 3
+     }
+    ],
+    "services": [
+     {
+      "sid": "4FF1",
+      "label": "Example 1",
+      "short_label": "Ex1",
+      "components": [
+       {
+        "subchannel": 0,
+        "type": "dab+"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "why": "a bit rate above the largest of set B",
+   "document": {
+    "schema_version": "1.0",
+    "ensemble": {
+     "id": "4FFF",
+     "label": "Example",
+     "short_label": "Ex",
+     "ecc": "E1"
+    },
+    "subchannels": [
+     {
+      "id": 0,
+      "bitrate_kbps": 1856,
+      "protection": "eep-b",
+      "level": 4
      }
     ],
     "services": [

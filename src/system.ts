@@ -7,6 +7,7 @@
 // and the transmitter. With a data folder, what state.ts names outlives a restart.
 // There is no path to transmission: nothing here moves the transmitter towards
 // TX_ACTIVE, and a completed transaction changes parameters only.
+import { AnalyzerLink } from "./analyzer.ts";
 import { seal } from "./auditChain.ts";
 import { createHash, randomUUID } from "node:crypto";
 import type { Config } from "./config.ts";
@@ -98,7 +99,24 @@ interface MuteRequest {
 }
 
 /** Why the alarm of each code is still there; an alarm is closed only when this turns false. */
-const CONDITIONS: Record<string, { severity: Severity; latched: boolean; holds: (system: System) => boolean }> = {
+const CONDITIONS: Record<string, {
+  severity: Severity; latched: boolean; holds: (system: System) => boolean;
+  /** Where it comes from when not the unit itself, and why it was raised. */
+  describe?: (system: System) => { source: string; activation_condition: string };
+}> = {
+  // The RF analyzer measured it. Without an answer the alarm stays as it was: a restart or a lost link closes nothing.
+  DAB_MASK_EXCEEDED: {
+    severity: "WARNING", latched: false,
+    holds: (s) => s.analyzer.enabled && (s.analyzer.exceeded ?? s.activeAlarm("DAB_MASK_EXCEEDED") !== undefined),
+    describe: (s) => {
+      const mask = s.analyzer.maskView();
+      const origin = mask.simulated === true ? "simulated signal" : mask.simulated === false ? "receiver, uncalibrated" : "origin unknown";
+      return {
+        source: "rf-analyzer",
+        activation_condition: `mask ${mask.limits}: margin ${mask.worst_margin_db} dB at ${mask.worst_offset_hz} Hz (${origin})`,
+      };
+    },
+  },
   SIM_SENSOR_FAULT: { severity: "WARNING", latched: false, holds: (s) => s.simulator.faults.has("sensor_fault") },
   TELEMETRY_STALE: { severity: "ERROR", latched: false, holds: (s) => s.simulator.health() === "UNKNOWN" },
   SIM_CRITICAL_FAULT: { severity: "CRITICAL", latched: true, holds: (s) => s.simulator.faults.has("critical_fault") },
@@ -135,6 +153,8 @@ export class System {
   readonly config: Config;
   readonly clock: Clock;
   readonly simulator: Simulator;
+  /** The read only link to the RF analyzer; it is asked apart from the readings (server.ts). */
+  readonly analyzer: AnalyzerLink;
   /** The readings kept over time. */
   readonly history: History;
   /** Labels, texts, audio source and announcements by the timetable; it has no way to the transmitter. */
@@ -178,6 +198,7 @@ export class System {
     this.config = config;
     this.clock = clock;
     this.simulator = new Simulator(clock, config.freshnessMs, config.samplePeriodMs, config.simulatorCarrier);
+    this.analyzer = new AnalyzerLink(config.analyzer, clock);
     this.simulator.carrierAllowed = () => this.muteRequest === null;
     for (const fault of faults) this.simulator.faults.add(fault);
     this.file = config.dataDir === "" ? null : new JsonFile(config.dataDir, "state.json");
@@ -531,7 +552,7 @@ export class System {
   raise(code: string): void {
     const condition = CONDITIONS[code];
     if (condition === undefined || this.activeAlarm(code)) return;
-    this.open({ code, severity: condition.severity, source: SOURCE_ID, latched: condition.latched });
+    this.open({ code, severity: condition.severity, source: SOURCE_ID, latched: condition.latched, ...condition.describe?.(this) });
   }
 
   private close(code: string): void {
@@ -624,7 +645,7 @@ export class System {
     return {
       simulated: true, evidence: "simulator", transmit: "never", simulator_control: config.simulatorControl,
       arm: false, modes: ["SIMULATION"], dac_module: null, max_carriers: { fm: null, dab: null },
-      pa: false, analyzer: false, pair: false, input_modules: this.inputs.modules().modules.filter((module) => module.status === "authorized").map((module) => module.id), services,
+      pa: false, analyzer: this.analyzer.enabled, pair: false, input_modules: this.inputs.modules().modules.filter((module) => module.status === "authorized").map((module) => module.id), services,
     };
   }
 

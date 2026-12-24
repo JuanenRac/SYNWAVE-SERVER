@@ -130,6 +130,11 @@ A backup is encrypted (AES-256-GCM, key by scrypt from the passphrase) and holds
 | `GET /api/v1/telemetry/fm` | `read` |
 | `GET /api/v1/telemetry/dab` | `read` |
 | `GET /api/v1/telemetry/catalog` | `read` |
+| `GET /api/v1/analyzer` | `read` |
+| `GET /api/v1/analyzer/spectrum` | `read` |
+| `GET /api/v1/analyzer/waterfall` | `read` |
+| `GET /api/v1/analyzer/fm` | `read` |
+| `GET /api/v1/analyzer/dab` | `read` |
 | `GET /api/v1/history` | `read` |
 | `GET /api/v1/history/export` | `read` |
 | `GET /api/v1/settings` | `read` |
@@ -376,6 +381,25 @@ A change of status of an enrolled node is the event `NODE_STATUS`; `NODE_ENROLLE
 `GET /api/v1/telemetry/fm` and `/dab` answer `{"channels": [...]}`: a snapshot for each channel switched on in the settings, or for channel 1 when none is (`fm-telemetry` and `dab-telemetry` schemas 1.0: audio levels, multiplex signal and spectrum, pilot, RDS; ensemble, sub-channels, services, FIC, MSC, ETI, EDI, TIST and errors).
 
 Everything says `"origin": "SIMULATED"`: there is no hardware and every figure is made up. A client shows it as simulated. The pretend equipment has no carrier, so power is 0 and the figures that need one are null; `SYNWAVE_SIM_CARRIER=1` shows the figures of a pretend carrier, which a request to mute takes away. Neither emits anything nor moves the transmitter.
+
+## RF analyzer
+
+The server reads the HTTP API of SYNWAVE-RF-ANALYZER and offers it with its own sessions and roles; a client never talks to the analyzer. It only asks (`GET`). Off until `SYNWAVE_ANALYZER_URL` is set ([CONFIGURATION.md](CONFIGURATION.md)); `capabilities.analyzer` says whether it is.
+
+Every answer is `{enabled, link, link_age_ms, reading}`. `reading` is the document of the analyzer, with its `state`, `stale`, `age_s`, `simulated` (`true`: a synthetic signal; `null`: nobody knows) and `calibrated: false`. Levels are relative (dBFS): they are not power.
+
+| `link` | Meaning |
+|---|---|
+| `off` | No analyzer is configured |
+| `waiting` | Not asked yet |
+| `ok` | It answered |
+| `unreachable` | No answer, or none in time |
+| `refused` | It did not take the token |
+| `invalid` | The answer is not the one of an analyzer |
+
+Unless the link is `ok`, `reading` is `null`: no old figure stands in for a missing one.
+
+`GET /api/v1/analyzer` also carries `mask` (`limits`, `exceeded`, `worst_margin_db`, `worst_offset_hz`, `simulated`, `measured_at`). Two different measurements in a row that exceed the DAB mask raise the warning `DAB_MASK_EXCEEDED` (805), and two that pass close it. No answer, an old result or a block without a DAB signal changes nothing, also after a restart. The alarm moves nothing on the transmitter. A receiver adds its own noise, so a failure at the far end of the mask may be the receiver's.
 
 ## History
 
