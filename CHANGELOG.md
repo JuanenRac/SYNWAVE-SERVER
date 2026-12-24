@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- RF analyzer limits: `GET /api/analyzer/alarms` is limited to 600 requests a minute from one address, apart from the orders.
 - RF analyzer limits: FM mask, modulation error ratio, echo beyond the guard interval, deviation, pilot, frequency and transmitter identification raise their own warnings, next to the DAB mask; each has its switch and limit (`GET` and `POST /api/analyzer/alarms`), kept and part of the backup. `POST /api/analyzer/options` switches parts of the analyzer's report and chooses a SIMULATED fault of its synthetic signal. They change nothing on the transmitter. Tried against a pretend analyzer and synthetic signals only.
 - README (eight languages) and architecture page: what the repository does today and the current number of automated tests.
 - CI: a push starts the workflow only on `main`, so a pull request is checked once.

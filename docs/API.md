@@ -504,7 +504,7 @@ Unless the link is `ok`, `reading` is `null`: no old figure stands in for a miss
 
 ### Limits of the RF analyzer
 
-`GET /api/analyzer/alarms` (every role that reads) answers `enabled`, `features` and `checks`, each with `id`, `code`, `unit`, `settings`, `state` (`off`, `unknown`, `ok`, `exceeded`), `value`, `simulated` and `measured_at`. `POST /api/analyzer/alarms` with `{"checks": {"mer": {"min_db": 20}}}` changes them (configure, administer or service; audited as `analyzer.alarms`). A verdict needs two different measurements in a row that agree; a missing or old value and no answer change nothing.
+`GET /api/analyzer/alarms` (every role that reads; 600 a minute from one address, then 429) answers `enabled`, `features` and `checks`, each with `id`, `code`, `unit`, `settings`, `state` (`off`, `unknown`, `ok`, `exceeded`), `value`, `simulated` and `measured_at`. `POST /api/analyzer/alarms` with `{"checks": {"mer": {"min_db": 20}}}` changes them (configure, administer or service; audited as `analyzer.alarms`). A verdict needs two different measurements in a row that agree; a missing or old value and no answer change nothing.
 
 | Check | Alarm | Settings (factory) |
 |---|---|---|

@@ -11,6 +11,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test, type TestContext } from "node:test";
+import { READS_PER_MINUTE } from "../src/analyzerRoutes.ts";
 import { createSynwaveServer } from "../src/app.ts";
 import { FAULT_SPECS } from "../src/catalog.ts";
 import { LogBook } from "../src/logbook.ts";
@@ -144,4 +145,27 @@ test("the routes: who reads, who changes, the alarm that follows and the options
   }
   assert.deepEqual(orders.at(-1), { path: "/api/v1/analyzer/options", body: { features: { dab_tii: false } } });
   assert.ok(JSON.stringify(built.get("/api/v1/audit/events", "administrator").body).includes("analyzer.alarms"));
+});
+
+test("the limits are read and changed only so many times a minute, each counted apart", async (context: TestContext) => {
+  const built = build();
+  const server = createSynwaveServer(built.api, undefined, { log: new LogBook() });
+  const port = await listen(server);
+  context.after(() => {
+    server.closeAllConnections();
+    server.close();
+  });
+  const call = async (method: "GET" | "POST") => {
+    const answer = await fetch(`http://127.0.0.1:${port}/api/analyzer/alarms`, {
+      method, headers: { "content-type": "application/json", authorization: `Bearer ${TOKENS.engineer}` },
+      ...(method === "GET" ? {} : { body: JSON.stringify({ checks: { mer: { enabled: true } } }) }),
+    });
+    await answer.arrayBuffer();
+    return answer.status;
+  };
+  for (let at = 0; at < READS_PER_MINUTE; at++) assert.equal(await call("GET"), 200);
+  assert.equal(await call("GET"), 429);
+  assert.equal(await call("POST"), 200, "reading uses up no order");
+  for (let at = 1; at < 60; at++) assert.equal(await call("POST"), 200);
+  assert.equal(await call("POST"), 429);
 });
