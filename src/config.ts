@@ -26,6 +26,8 @@ export interface Config {
   securityFile: string;
   /** Folder for the state and the users; empty: everything is kept in memory and there are no users with a password. */
   dataDir: string;
+  /** The data sources of RDS: internal hosts they may reach and the folder of the file ones. */
+  rdsSources: { hosts: string[]; folder: string };
   /** Key that encrypts the secrets of the one-time codes; empty: secret.key in the data folder. */
   secretKeyFile: string;
   /** How long a session lasts after signing in with a password. */
@@ -249,6 +251,10 @@ export function loadConfig(env: Env = process.env): Config {
     mqttSecurity: mqttSecurityFrom(env),
     securityFile: env.SYNWAVE_SECURITY_FILE ?? "",
     dataDir: env.SYNWAVE_DATA_DIR ?? "",
+    rdsSources: {
+      hosts: (env.SYNWAVE_RDS_SOURCE_HOSTS ?? "").split(",").map((host) => host.trim().toLowerCase()).filter(Boolean),
+      folder: env.SYNWAVE_RDS_SOURCE_DIR ?? "",
+    },
     secretKeyFile: env.SYNWAVE_SECRET_KEY_FILE ?? "",
     sessionTtlMs: integer(env, "SYNWAVE_SESSION_TTL_MS", 43_200_000, 60_000, 604_800_000),
     panelPin: flag(env, "SYNWAVE_PANEL_PIN"),

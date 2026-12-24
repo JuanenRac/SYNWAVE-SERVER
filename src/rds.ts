@@ -9,6 +9,10 @@
 // enable or mute the transmitter, and nothing here is sent to an encoder.
 import { ApiError } from "./errors.ts";
 import { localText } from "./programme/time.ts";
+import {
+  fillPlaceholders, inForce, isSeconds, parseFrames, parseMessages, parseSchedule, parseSequence, PS_ALIGNS, PS_MODES, PS_TEXT_MAX,
+  RDS_LEVEL_MAX, RDS_LEVEL_MIN, STATION_NAME_MAX, UNSUPPORTED, type PsFrame, type RtMessage, type Scheduled,
+} from "./rdsModes.ts";
 import type { Programme } from "./programme/timetable.ts";
 import { isObject } from "./schema.ts";
 import type { Clock } from "./simulator.ts";
@@ -17,6 +21,7 @@ import { JsonFile } from "./store.ts";
 export const AF_MAX = 25;
 export const OTHER_STATIONS_MAX = 4;
 export const TRAFFIC_MINUTES_MAX = 60;
+export const PRESETS_MAX = 8;
 
 export interface OtherStation {
   pi: string;
@@ -41,6 +46,33 @@ export interface RdsSettings {
   /** The programme in force gives the name, the radio text and the traffic announcement when it sets them. */
   follow_programme: boolean;
   other_stations: OtherStation[];
+  /** How the name is shown. Only the static one (ps) is sent; see UNSUPPORTED. */
+  ps_mode: (typeof PS_MODES)[number];
+  ps_align: (typeof PS_ALIGNS)[number];
+  /** The long name of the scroll, words and blocks modes. */
+  ps_text: string;
+  /** Characters moved each step when scrolling. */
+  ps_step: number;
+  /** Time each step or screen is shown, in seconds. */
+  ps_seconds: number;
+  ps_frames: PsFrame[];
+  /** What {station} stands for. */
+  station_name: string;
+  rt_messages: RtMessage[];
+  schedule: Scheduled[];
+  /** Order of the groups; empty for the order of the encoder. */
+  sequence: string[];
+  /** Injection level of RDS as a fraction of the full composite. */
+  rds_level: number;
+  /** Saved sets of settings, to be applied later. */
+  presets: RdsPreset[];
+}
+
+/** A preset holds everything but the switch and the presets, so that applying one never switches RDS on. */
+export type PresetSettings = Omit<RdsSettings, "enabled" | "presets">;
+export interface RdsPreset {
+  name: string;
+  settings: PresetSettings;
 }
 
 export interface RdsDocument {
@@ -51,7 +83,8 @@ export interface RdsDocument {
 
 export const DEFAULT_RDS: RdsSettings = {
   enabled: false, pi: "", ps: "", radiotext: "", pty: 0, tp: false, music: true, clock_time: false, af: [], follow_programme: true,
-  other_stations: [],
+  other_stations: [], ps_mode: "static", ps_align: "left", ps_text: "", ps_step: 1, ps_seconds: 2, ps_frames: [], station_name: "",
+  rt_messages: [], schedule: [], sequence: [], rds_level: 0.03, presets: [],
 };
 
 export interface Problem {
@@ -81,13 +114,17 @@ const isFrequencies = (value: unknown): value is number[] => Array.isArray(value
   value.every((mhz) => typeof mhz === "number" && mhz >= 87.6 && mhz <= 107.9 && Math.abs(mhz * 10 - Math.round(mhz * 10)) < 1e-6) &&
   new Set(value).size === value.length;
 
+/** The settings of the first contract; the others may be left out, and then keep what they were. */
+const REQUIRED = ["enabled", "pi", "ps", "radiotext", "pty", "tp", "music", "clock_time", "af", "follow_programme", "other_stations"];
+
 /** The whole of the settings, or the list of what is wrong with them. */
-export function parseRdsSettings(value: unknown): { settings: RdsSettings } | { problems: Problem[] } {
+export function parseRdsSettings(given: unknown, base: RdsSettings = DEFAULT_RDS): { settings: RdsSettings } | { problems: Problem[] } {
   const problems: Problem[] = [];
   const report = (field: string, problem: string) => {
     if (problems.length < 20) problems.push({ field, problem });
   };
-  if (!isObject(value)) return { problems: [{ field: "settings", problem: "must be an object" }] };
+  if (!isObject(given)) return { problems: [{ field: "settings", problem: "must be an object" }] };
+  const value: Record<string, unknown> = { ...Object.fromEntries(Object.entries(base).filter(([key]) => !REQUIRED.includes(key))), ...given };
   for (const key of Object.keys(value)) if (!FIELDS.includes(key)) report(key.slice(0, 80), "is not a setting of RDS");
 
   const flag = (source: Record<string, unknown>, key: string, name = key) => {
@@ -135,7 +172,42 @@ export function parseRdsSettings(value: unknown): { settings: RdsSettings } | { 
       });
     });
   }
+  const choice = <T extends string>(key: string, choices: readonly T[]): T => {
+    if (!(choices as readonly unknown[]).includes(value[key])) report(key, `must be one of ${choices.join(", ")}`);
+    return value[key] as T;
+  };
+  const step = value.ps_step;
+  if (!(typeof step === "number" && Number.isInteger(step) && step >= 1 && step <= 8)) report("ps_step", "must be a whole number from 1 to 8");
+  if (!isSeconds(value.ps_seconds, 0.5, 30)) report("ps_seconds", "must be from 0.5 to 30 seconds in steps of 0.1");
+  const level = value.rds_level;
+  if (!(typeof level === "number" && level >= RDS_LEVEL_MIN && level <= RDS_LEVEL_MAX)) {
+    report("rds_level", `must be from ${RDS_LEVEL_MIN} to ${RDS_LEVEL_MAX}`);
+  }
+  const presets: RdsPreset[] = [];
+  if (!Array.isArray(value.presets) || value.presets.length > PRESETS_MAX) report("presets", `must list at most ${PRESETS_MAX} presets`);
+  else {
+    const names = new Set<string>();
+    value.presets.forEach((item: unknown, index) => {
+      const name = `presets[${index}]`;
+      if (!isObject(item) || !isObject(item.settings) || Object.keys(item).some((key) => key !== "name" && key !== "settings")) {
+        return report(name, "must hold a name and settings");
+      }
+      const label = text(item, "name", 32, `${name}.name`);
+      if (label === "" || names.has(label)) report(`${name}.name`, "must be given and not repeated");
+      names.add(label);
+      if ("enabled" in item.settings || "presets" in item.settings) return report(`${name}.settings`, "holds neither the switch nor presets");
+      const inside = parseRdsSettings({ ...item.settings, enabled: false, presets: [] });
+      if ("problems" in inside) return inside.problems.forEach((found) => report(`${name}.${found.field}`, found.problem));
+      const { enabled: _enabled, presets: _presets, ...kept } = inside.settings;
+      presets.push({ name: label, settings: kept });
+    });
+  }
   const settings: RdsSettings = {
+    ps_mode: choice("ps_mode", PS_MODES), ps_align: choice("ps_align", PS_ALIGNS), ps_text: text(value, "ps_text", PS_TEXT_MAX),
+    ps_step: step as number, ps_seconds: value.ps_seconds as number, ps_frames: parseFrames(value.ps_frames, report, text),
+    station_name: text(value, "station_name", STATION_NAME_MAX), rt_messages: parseMessages(value.rt_messages, report, text),
+    schedule: parseSchedule(value.schedule, report, text),
+    sequence: parseSequence(value.sequence, Array.isArray(others) && others.length > 0, report), rds_level: level as number, presets,
     enabled: flag(value, "enabled"), pi: own, ps: text(value, "ps", 8), radiotext: text(value, "radiotext", 64), pty: type(value),
     tp: flag(value, "tp"), music: flag(value, "music"), clock_time: flag(value, "clock_time"), af: frequencies(value),
     follow_programme: flag(value, "follow_programme"), other_stations: stations,
@@ -161,6 +233,10 @@ export interface Effective {
   ta_source: "manual" | "programme" | "none";
   /** Fields of the programme that could not be taken as written. */
   altered: string[];
+  /** What a timed message gives at this moment. */
+  scheduled?: ("ps" | "radiotext")[];
+  /** What a data source gives at this moment. */
+  sourced?: ("ps" | "radiotext")[];
 }
 
 interface Announcement {
@@ -179,9 +255,12 @@ export class RdsService {
   private readonly clock: Clock;
   private readonly file: JsonFile | null;
   private readonly programme: () => { programme: Programme; time_zone: string };
+  private readonly external: (station: string, timeZone: string) => { ps?: string; radiotext?: string };
 
-  constructor(clock: Clock, dataDir: string, programme: () => { programme: Programme; time_zone: string }) {
+  constructor(clock: Clock, dataDir: string, programme: () => { programme: Programme; time_zone: string },
+    external: (station: string, timeZone: string) => { ps?: string; radiotext?: string } = () => ({})) {
     this.clock = clock;
+    this.external = external;
     this.programme = programme;
     this.file = dataDir === "" ? null : new JsonFile(dataDir, "rds.json");
     if (this.file !== null) {
@@ -224,7 +303,7 @@ export class RdsService {
     return found;
   }
 
-  private effective(programme: Programme): Effective {
+  private effective(programme: Programme, timeZone: string): Effective {
     const { settings } = this;
     const altered: string[] = [];
     const taken = (field: "short_label" | "radiotext", own: string, max: number) => {
@@ -238,9 +317,30 @@ export class RdsService {
     const manual = this.announcement("") !== undefined;
     const announced = settings.follow_programme && (programme.announcements?.includes("road_traffic") ?? false);
     const ta = settings.tp && (manual || announced);
+    const now = this.clock.wall().getTime();
+    const scheduled: ("ps" | "radiotext")[] = [];
+    const given = this.external(settings.station_name, timeZone);
+    const sourced: ("ps" | "radiotext")[] = [];
+    // A timed message in force goes first, then a data source, the programme and the fixed text.
+    const shown = (target: "ps" | "radiotext", field: "short_label" | "radiotext", max: number) => {
+      const timed = inForce(settings.schedule, target, timeZone, now);
+      if (timed !== undefined) scheduled.push(target);
+      // What comes from outside is ready to show; no placeholder is read in it.
+      const outside = timed === undefined ? given[target] : undefined;
+      if (outside !== undefined) {
+        sourced.push(target);
+        return outside;
+      }
+      const own = timed?.text ?? settings[target];
+      const chosen = timed === undefined ? taken(field, own, max) : own;
+      return airable(fillPlaceholders(chosen, settings.station_name, timeZone, now), max);
+    };
+    const ps = shown("ps", "short_label", 8);
+    const radiotext = shown("radiotext", "radiotext", 64);
     return {
-      ps: taken("short_label", settings.ps, 8), radiotext: taken("radiotext", settings.radiotext, 64), ta,
-      ta_source: !ta ? "none" : manual ? "manual" : "programme", altered,
+      ps, radiotext, ta, ta_source: !ta ? "none" : manual ? "manual" : "programme", altered,
+      ...(scheduled.length > 0 ? { scheduled } : {}),
+      ...(sourced.length > 0 ? { sourced } : {}),
     };
   }
 
@@ -262,6 +362,8 @@ export class RdsService {
       `rds_af = ${list(settings.af)}`,
       `rds_ct = ${settings.clock_time}`,
       `rds_ct_offset = ${offset}`,
+      `rds_level = ${settings.rds_level}`,
+      ...(settings.sequence.length === 0 ? [] : [`rds_sequence = ${settings.sequence.join(",")}`]),
       ...settings.other_stations.flatMap((station, index) => {
         const key = `rds_eon${index + 1}`;
         return [
@@ -275,7 +377,7 @@ export class RdsService {
 
   view() {
     const { programme, time_zone } = this.programme();
-    const effective = this.effective(programme);
+    const effective = this.effective(programme, time_zone);
     const announcements = [...this.traffic.keys()].flatMap((key) => {
       const found = this.announcement(key);
       return found === undefined ? [] : [{ station: key === "" ? null : key, actor: found.actor, until: new Date(found.until).toISOString() }];
@@ -288,6 +390,8 @@ export class RdsService {
       encoder_settings: this.encoderSettings(effective, time_zone),
       /** Nothing takes these settings to an encoder yet. */
       encoder_connected: false,
+      /** What can be set up here but SYNWAVE-MUX cannot send yet. */
+      unsupported: [...UNSUPPORTED],
     };
   }
 
@@ -296,7 +400,7 @@ export class RdsService {
     if (typeof baseRevision !== "number" || !Number.isInteger(baseRevision) || baseRevision < 0) {
       throw new ApiError("INVALID_SCHEMA", "base_revision must be a whole number.");
     }
-    const parsed = parseRdsSettings(value);
+    const parsed = parseRdsSettings(value, this.settings);
     if ("problems" in parsed) throw new ApiError("INVALID_SCHEMA", "The RDS settings are not valid.", { problems: parsed.problems });
     if (baseRevision !== this.revision) throw new ApiError("STALE_REVISION", "The request was built on older RDS settings.");
     this.take(parsed.settings);

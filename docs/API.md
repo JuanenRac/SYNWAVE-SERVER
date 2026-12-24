@@ -283,10 +283,22 @@ The RDS data of the FM signal: PI, PS (8 characters), radio text (64), PTY, TP, 
 | Route | Who | What |
 |---|---|---|
 | `GET /api/v1/rds` | `read` | `revision`, `settings`, `effective` (what would be on air), `announcements`, `encoder_settings` |
-| `POST /api/v1/rds/settings` | `configure` | Command `rds.settings`, target `rds`: `base_revision`, `settings` (all of them) |
+| `POST /api/v1/rds/settings` | `configure` | Command `rds.settings`, target `rds`: `base_revision`, `settings`; those added after the first ones may be left out and keep their value |
 | `POST /api/v1/rds/traffic` | `programme` | Command `rds.traffic`: `on`, `minutes` (1 to 60, needed to switch on) and `station` (the PI of another station; the own one when absent) |
 
 With `follow_programme`, the `short_label` of the programme in force is the PS, its `radiotext` is the radio text and `road_traffic` among its `announcements` sets TA. TA is only set for a station with TP. Accents of a programme text are dropped and what RDS cannot carry becomes `?`; `effective.altered` names the fields changed that way. An announcement switched on by hand is not kept over a restart. With `SYNWAVE_DATA_DIR` the settings are kept in `rds.json` and a backup carries them. No event is sent for a change of RDS: clients read the route again. Nothing of this has been checked on a receiver.
+
+Beside the first fields the settings hold `ps_mode` (`static`, `frames`, `scroll`, `words`, `blocks`), `ps_align`, `ps_text`, `ps_step`, `ps_seconds`, `ps_frames`, `station_name` (what `{station}` stands for), `rt_messages`, `schedule`, `sequence` (0A, 2A, 14A), `rds_level` (0.01 to 0.06) and `presets`. `unsupported` names what is kept but not sent: SYNWAVE-MUX sends one fixed name and one radio text. What the encoder would take is, for each of the two, the timed message in force, else the data source of highest priority, else the programme, else the fixed text.
+
+### Data sources
+
+| Route | Permission | |
+|---|---|---|
+| `GET /api/rds/sources` | `read` | `revision`, `types`, `sources` with `status`, `error`, `age_s`, `shown` and `has_password` |
+| `POST /api/rds/sources` | `configure` | `base_revision`, `sources` (all of them, at most 8); an empty password keeps the stored one while the address is the same |
+| `POST /api/rds/sources/test` | `configure` | `source`: reads it once, without saving it, and answers `ok`, `error` and `shown` (raw value, PS and radio text) |
+
+A source has `id`, `type` (`mqtt`, `http`, `stream`, `file`), `enabled`, `url`, `topic`, `path` (place of the value in JSON), `file`, `username`, `password`, `insecure` (accept a link without TLS), `ps_template` and `rt_template` (`{artist}`, `{title}`, `{value}`, `{station}`, `{date}`, `{time}`), `priority`, `refresh_s`, `max_age_s`, `fallback_ps`, `fallback_rt`, `blocked_words`, `replacements` and `title_case`. Redirects are not followed.
 
 ## Programs, streams and input modules
 

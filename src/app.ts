@@ -15,6 +15,7 @@ import { metricsText } from "./metrics.ts";
 import { maintenanceRoutes, type Maintenance } from "./maintenance.ts";
 import { ApiError } from "./errors.ts";
 import { nodeRoutes } from "./nodeRoutes.ts";
+import { rdsSourceRoutes } from "./rdsSourceRoutes.ts";
 import { stationRoutes } from "./stationRoutes.ts";
 import { isObject } from "./schema.ts";
 import { authorise, emptySecurity } from "./security.ts";
@@ -84,11 +85,14 @@ export function createSynwaveServer(
   app.use("/api/nodes", nodeRoutes(api));
   app.use("/api/stations", stationRoutes(api));
   app.use("/api/analyzer", analyzerRoutes(api));
+  app.use("/api/rds/sources", rdsSourceRoutes(api));
   app.use("/api", adminRoutes(api));
   // A whole timetable is larger than any other command; the reader below then finds the body already read.
   app.use("/api/v1/programme/timetable", express.json({ limit: "256kb" }));
   // So is a whole multiplex configuration.
   app.use("/api/v1/dab/multiplex", express.json({ limit: "160kb" }));
+  // And the RDS settings with their saved presets.
+  app.use("/api/v1/rds/settings", express.json({ limit: "192kb" }));
   app.use(express.json({ limit: "16kb" }));
   app.use((request: Request, response: Response) => {
     const answer = api.handle({

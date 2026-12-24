@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- RDS: the settings now also hold the ways of showing the station name (static, timed frames, scrolling, word by word, blocks, with alignment), radio text messages in turns, `{station}`, `{date}` and `{time}`, timed messages with priority, the order of the groups, the injection level and up to 8 saved presets. A request with only the earlier settings keeps the rest. `unsupported` of `GET /api/v1/rds` names what SYNWAVE-MUX cannot send yet; the display modes and the messages in turns are among it. The encoder text gains `rds_level` and, when set, `rds_sequence`.
+- RDS data sources (`/api/rds/sources`): an MQTT topic, a JSON answer over HTTP, the title of an Icecast or Shoutcast stream or a watched file give the station name and the radio text through templates, with priority, age limit, fallback text, word filter and text changes, and a test of each one. All start off. TLS unless said otherwise, internal hosts only when named in `SYNWAVE_RDS_SOURCE_HOSTS`, files only in `SYNWAVE_RDS_SOURCE_DIR`, passwords never given out. A source never raises a traffic announcement. Tried against stand-ins of this computer only.
+- Preferences: `rds_profile` keeps how much of the RDS editor each user sees; it grants nothing.
+
 - History: the days kept (`system.history_days`) are now limited by the disk. `GET /api/v1/settings` carries `history_space` (bytes of a day, bytes used and the most days there is room for, a tenth of the volume left free), and raising the setting above it is refused. The factory value stays 30 days.
 - RF analyzer: the account with the role `service` may also tune the receiver (reception only), not from the screen.
 

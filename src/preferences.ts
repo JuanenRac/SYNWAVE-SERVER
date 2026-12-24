@@ -15,13 +15,15 @@ export const PREFERENCE_VALUES = {
   theme: ["system", "light", "dark"],
   temperature_unit: ["celsius", "fahrenheit"],
   power_unit: ["watt", "dbm"],
+  /** How much of the RDS editor the user sees; it grants nothing. */
+  rds_profile: ["basic", "intermediate", "advanced", "complete"],
 } as const;
 
 export type PreferenceName = keyof typeof PREFERENCE_VALUES;
 export type Preferences = Record<PreferenceName, string>;
 export type PreferencesDocument = { version: 1; users: Record<string, Partial<Preferences>> };
 
-const DEFAULTS: Preferences = { language: "en", theme: "system", temperature_unit: "celsius", power_unit: "watt" };
+const DEFAULTS: Preferences = { language: "en", theme: "system", temperature_unit: "celsius", power_unit: "watt", rds_profile: "basic" };
 const USERS_MAX = 256;
 
 const allowed = (name: string, value: unknown) => Object.hasOwn(PREFERENCE_VALUES, name) &&

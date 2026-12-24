@@ -9,6 +9,8 @@ The server reads the environment; it does not load a file by itself (`.env.examp
 | `SYNWAVE_PORT` | 8470 | 1 to 65535 |
 | `SYNWAVE_SECURITY_FILE` | empty | Token digests and permissions; empty: nobody can sign in with a token |
 | `SYNWAVE_DATA_DIR` | empty | State and users on disk; empty: in memory, no users with a password |
+| `SYNWAVE_RDS_SOURCE_HOSTS` | empty | Hosts of this computer or of an internal network that the data sources of RDS may reach, separated by commas; empty: public hosts only |
+| `SYNWAVE_RDS_SOURCE_DIR` | empty | The only folder the file sources of RDS read; empty: no file source |
 | `SYNWAVE_SECRET_KEY_FILE` | empty | Key of the one-time code secrets; empty: `secret.key` in the data folder |
 | `SYNWAVE_SESSION_TTL_MS` | 43200000 | 60000 to 604800000 |
 | `SYNWAVE_AUTH_FAILURES_PER_MINUTE` | 10 | 1 to 1000: wrong tokens per address; wrong passwords and codes per address and name |

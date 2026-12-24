@@ -2646,6 +2646,10 @@ components:
         power_unit:
           type: string
           enum: [watt, dbm]
+        rds_profile:
+          type: string
+          enum: [basic, intermediate, advanced, complete]
+          description: "How much of the RDS editor the user sees; it grants nothing."
     WritePreferencesParameters:
       type: object
       required: [changes]
@@ -3333,6 +3337,97 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/RdsOtherStation"
+        ps_mode:
+          type: string
+          enum: [static, frames, scroll, words, blocks]
+          description: "This and the following may be left out of a request and then keep their value."
+        ps_align:
+          type: string
+          enum: [left, center, right]
+        ps_text:
+          type: string
+          maxLength: 128
+        ps_step:
+          type: integer
+          minimum: 1
+          maximum: 8
+        ps_seconds:
+          type: number
+          minimum: 0.5
+          maximum: 30
+        ps_frames:
+          type: array
+          items:
+            type: object
+            required: [text, seconds, repeats]
+            properties:
+              text:
+                type: string
+                maxLength: 8
+              seconds:
+                type: number
+              repeats:
+                type: integer
+        station_name:
+          type: string
+          maxLength: 32
+        rt_messages:
+          type: array
+          items:
+            type: object
+            required: [text, seconds]
+            properties:
+              text:
+                type: string
+                maxLength: 64
+              seconds:
+                type: number
+        schedule:
+          type: array
+          items:
+            type: object
+            required: [target, text, days, from, to, priority]
+            properties:
+              target:
+                type: string
+                enum: [ps, radiotext]
+              text:
+                type: string
+                maxLength: 64
+              days:
+                type: array
+                items:
+                  type: integer
+                  minimum: 1
+                  maximum: 7
+              from:
+                type: string
+              to:
+                type: string
+              priority:
+                type: integer
+                minimum: 0
+                maximum: 9
+        sequence:
+          type: array
+          items:
+            type: string
+            enum: [0A, 2A, 14A]
+        rds_level:
+          type: number
+          minimum: 0.01
+          maximum: 0.06
+        presets:
+          type: array
+          items:
+            type: object
+            required: [name, settings]
+            properties:
+              name:
+                type: string
+                maxLength: 32
+              settings:
+                type: object
     RdsEffective:
       type: object
       required: [ps, radiotext, ta, ta_source, altered]
@@ -3350,6 +3445,16 @@ components:
           type: array
           items:
             type: string
+        scheduled:
+          type: array
+          items:
+            type: string
+            enum: [ps, radiotext]
+        sourced:
+          type: array
+          items:
+            type: string
+            enum: [ps, radiotext]
     TrafficAnnouncement:
       type: object
       required: [station, actor, until]
@@ -3380,6 +3485,11 @@ components:
           type: string
         encoder_connected:
           type: boolean
+        unsupported:
+          type: array
+          description: "What can be set up but cannot be sent yet."
+          items:
+            type: string
     SetRdsParameters:
       type: object
       description: "The parameters of rds.settings."

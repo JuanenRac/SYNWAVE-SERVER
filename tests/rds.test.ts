@@ -123,7 +123,7 @@ test("the text for the encoder carries every setting and the local offset of the
     bench.command("engineer", "programme.timetable", "programme", { base_revision: 0, timetable: zone }));
   assert.equal(view(bench).encoder_settings, [
     "rds_enabled = true", "rds_pi = 2C01", "rds_ps = MORNING", "rds_radiotext = Now: the morning show", "rds_pty = 10", "rds_tp = true",
-    "rds_ta = false", "rds_music = true", "rds_af = 98.1,101.3,104.0", "rds_ct = true", "rds_ct_offset = 2", "rds_eon1_pi = 2C02",
+    "rds_ta = false", "rds_music = true", "rds_af = 98.1,101.3,104.0", "rds_ct = true", "rds_ct_offset = 2", "rds_level = 0.03", "rds_eon1_pi = 2C02",
     "rds_eon1_ps = OTHER", "rds_eon1_pty = 1", "rds_eon1_tp = true", "rds_eon1_ta = false", "rds_eon1_af = 99.9", "",
   ].join("\n"));
   assert.equal((bench.get("/api/v1/transmitter").body.data as { transmit: string }).transmit, "inhibited");
