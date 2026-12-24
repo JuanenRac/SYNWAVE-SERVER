@@ -393,8 +393,25 @@ paths:
       operationId: getAnalyzerWaterfall
       tags: [read]
       summary: "RF analyzer: waterfall"
-      description: "The answer of /api/v1/analyzer/waterfall of the analyzer."
+      description: "The answer of /api/v1/analyzer/waterfall of the analyzer. Without rows and cols it is the document as it is, which can take several MiB; with them it is reduced for a client with little memory. A value outside its range is INVALID_SCHEMA."
       x-synwave-permission: read
+      parameters:
+        - name: rows
+          in: query
+          required: false
+          description: "Only the newest rows, at most this many; the order stays oldest first."
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 600
+        - name: cols
+          in: query
+          required: false
+          description: "At most this many levels in each row, each one the strongest of its stretch of the row, so that a narrow signal is not lost; bin_hz becomes the width of a level of the newest row. A row that already fits is not changed."
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 16384
       responses:
         "200":
           description: "What is known now."
@@ -407,6 +424,8 @@ paths:
                     properties:
                       data:
                         $ref: "#/components/schemas/AnalyzerReading"
+        "400":
+          $ref: "#/components/responses/InvalidSchema"
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
