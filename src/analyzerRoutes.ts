@@ -3,15 +3,17 @@
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
-// The one order for the RF analyzer, apart from /api/v1 like the routes of the
-// stations: where its receiver listens. Reception only. It needs the role that
-// configures or administers, and every order is audited.
+// The orders for the RF analyzer, apart from /api/v1 like the routes of the
+// stations: where its receiver listens, the parts of its report, a SIMULATED
+// fault of its synthetic signal and the limits that raise alarms. Reception only.
+// They need the role that configures or administers, and every order is audited;
+// every role that reads may look at the limits.
 import express, { type Request, type Response, type Router } from "express";
 import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 import type { Api } from "./api.ts";
 import { ApiError } from "./errors.ts";
 import { isObject } from "./schema.ts";
-import { permissionsOf, type Identity } from "./security.ts";
+import { authorise, permissionsOf, type Identity } from "./security.ts";
 
 const KEYS = ["frequency_hz", "sample_rate_hz", "gain_db"];
 const ORDERS_PER_MINUTE = 60;
@@ -38,33 +40,60 @@ export function analyzerRoutes(api: Api): Router {
     handler: (_request, response) => refused(response, new ApiError("RATE_LIMITED")),
   });
 
-  router.post("/tuning", orders, async (request: Request, response: Response) => {
-    let identity: Identity;
-    try {
-      identity = api.authenticate(api.clientAddress(request), request.headers.authorization);
-    } catch (thrown) {
-      refused(response, thrown);
-      return;
-    }
-    const audit = (outcome: string) =>
-      api.system.record({ actor: identity.actor, role: identity.role, action: "analyzer.tune", target: "analyzer", outcome });
-    try {
-      const permissions = permissionsOf(api.security, identity);
-      // The maintenance account also tunes: it only moves where the receiver listens. Not from the screen.
-      const maintenance = identity.role === "service" && identity.screen !== true && identity.panel !== true;
-      if (!maintenance && !permissions.configure.includes(identity.role) && !permissions.administer.includes(identity.role)) {
-        throw new ApiError("PERMISSION_DENIED");
+  /** An order: authenticated, allowed, read, carried out and audited, in that order. */
+  const order = (path: string, action: string, body: typeof small, carry: (sent: unknown) => Promise<Record<string, unknown>> | Record<string, unknown>) =>
+    router.post(path, orders, async (request: Request, response: Response) => {
+      let identity: Identity;
+      try {
+        identity = api.authenticate(api.clientAddress(request), request.headers.authorization);
+      } catch (thrown) {
+        refused(response, thrown);
+        return;
       }
-      // The body is read only once the order is allowed.
-      await new Promise<void>((done, fail) => small(request, response, (error?: unknown) =>
-        (error ? fail(new ApiError((error as { status?: number }).status === 413 ? "PAYLOAD_TOO_LARGE" : "INVALID_SCHEMA")) : done())));
-      const tuning = await api.system.analyzer.tune(changesOf(request.body));
-      audit("ACCEPTED");
-      response.status(200).set("Cache-Control", "no-store").json(api.reply({ tuning }).body);
+      const audit = (outcome: string) =>
+        api.system.record({ actor: identity.actor, role: identity.role, action, target: "analyzer", outcome });
+      try {
+        const permissions = permissionsOf(api.security, identity);
+        // The maintenance account also gives these orders: they only move what is received and judged. Not from the screen.
+        const maintenance = identity.role === "service" && identity.screen !== true && identity.panel !== true;
+        if (!maintenance && !permissions.configure.includes(identity.role) && !permissions.administer.includes(identity.role)) {
+          throw new ApiError("PERMISSION_DENIED");
+        }
+        // The body is read only once the order is allowed.
+        await new Promise<void>((done, fail) => body(request, response, (error?: unknown) =>
+          (error ? fail(new ApiError((error as { status?: number }).status === 413 ? "PAYLOAD_TOO_LARGE" : "INVALID_SCHEMA")) : done())));
+        const answer = await carry(request.body);
+        audit("ACCEPTED");
+        response.status(200).set("Cache-Control", "no-store").json(api.reply(answer).body);
+      } catch (thrown) {
+        audit(String((thrown as ApiError).details?.reason ?? (thrown as ApiError).code ?? "INTERNAL_FAULT"));
+        refused(response, thrown);
+      }
+    });
+
+  const limits = () => ({ enabled: api.system.analyzer.enabled, checks: api.system.analyzer.alarms.view(), features: api.system.analyzer.alarms.features });
+
+  router.get("/alarms", (request: Request, response: Response) => {
+    try {
+      authorise(api.security, api.authenticate(api.clientAddress(request), request.headers.authorization), "read");
+      response.status(200).set("Cache-Control", "no-store").json(api.reply(limits()).body);
     } catch (thrown) {
-      audit(String((thrown as ApiError).details?.reason ?? (thrown as ApiError).code ?? "INTERNAL_FAULT"));
       refused(response, thrown);
     }
+  });
+  order("/tuning", "analyzer.tune", small, async (sent) => ({ tuning: await api.system.analyzer.tune(changesOf(sent)) }));
+  order("/alarms", "analyzer.alarms", express.json({ limit: "4kb" }), (sent) => {
+    if (!isObject(sent) || Object.keys(sent).some((key) => key !== "checks")) throw new ApiError("INVALID_SCHEMA", "checks, and nothing else.");
+    api.system.analyzer.alarms.write(sent);
+    return limits();
+  });
+  order("/options", "analyzer.options", small, async (sent) => {
+    if (!isObject(sent) || Object.keys(sent).length === 0 || Object.keys(sent).some((key) => !["features", "simulation_fault"].includes(key))) {
+      throw new ApiError("INVALID_SCHEMA", "features and simulation_fault, and nothing else.");
+    }
+    // The parts chosen are kept here; a simulated fault is not: a restart of the analyzer ends it.
+    if (sent.features !== undefined) api.system.analyzer.alarms.write({ features: sent.features });
+    return { options: await api.system.analyzer.options(sent) };
   });
   return router;
 }

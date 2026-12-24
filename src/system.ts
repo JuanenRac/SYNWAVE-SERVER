@@ -10,6 +10,7 @@
 // nothing here sends either by itself, at start, after a loss or on reconnection.
 // A completed transaction changes parameters only.
 import { AnalyzerLink } from "./analyzer.ts";
+import { CHECKS as RF_CHECKS } from "./rfAlarms.ts";
 import { seal, verifyChain } from "./auditChain.ts";
 import { AuditTrail } from "./auditTrail.ts";
 import { createHash, randomUUID } from "node:crypto";
@@ -169,19 +170,13 @@ const CONDITIONS: Record<string, {
   /** Where it comes from when not the unit itself, and why it was raised. */
   describe?: (system: System) => { source: string; activation_condition: string };
 }> = {
-  // The RF analyzer measured it. Without an answer the alarm stays as it was: a restart or a lost link closes nothing.
-  DAB_MASK_EXCEEDED: {
-    severity: "WARNING", latched: false,
-    holds: (s) => s.analyzer.enabled && (s.analyzer.exceeded ?? s.activeAlarm("DAB_MASK_EXCEEDED") !== undefined),
-    describe: (s) => {
-      const mask = s.analyzer.maskView();
-      const origin = mask.simulated === true ? "simulated signal" : mask.simulated === false ? "receiver, uncalibrated" : "origin unknown";
-      return {
-        source: "rf-analyzer",
-        activation_condition: `mask ${mask.limits}: margin ${mask.worst_margin_db} dB at ${mask.worst_offset_hz} Hz (${origin})`,
-      };
-    },
-  },
+  // The limits of what the RF analyzer measured (rfAlarms.ts). Without an answer the alarms stay as they were: a restart or a
+  // lost link closes nothing.
+  ...Object.fromEntries(Object.entries(RF_CHECKS).map(([id, check]) => [check.code, {
+    severity: "WARNING" as const, latched: false,
+    holds: (s: System) => s.analyzer.enabled && (s.analyzer.alarms.exceeded(id) ?? s.activeAlarm(check.code) !== undefined),
+    describe: (s: System) => ({ source: "rf-analyzer", activation_condition: s.analyzer.alarms.condition(id) }),
+  }])),
   SIM_SENSOR_FAULT: { severity: "WARNING", latched: false, holds: (s) => s.simulator.faults.has("sensor_fault") },
   TELEMETRY_STALE: { severity: "ERROR", latched: false, holds: (s) => s.simulator.health() === "UNKNOWN" },
   SIM_CRITICAL_FAULT: { severity: "CRITICAL", latched: true, holds: (s) => s.simulator.faults.has("critical_fault") },
@@ -205,7 +200,7 @@ const CONDITIONS: Record<string, {
   // Notices have not been delivered for a long time: somebody is not being told (see notices.ts).
   NOTIFY_CHANNEL_FAILED: { severity: "WARNING", latched: false, holds: (s) => s.noticesFailing },
   // The disk does not take the state: a restart now would lose the last changes.
-  STATE_NOT_SAVED: { severity: "ERROR", latched: false, holds: (s) => s.saveFailed || s.auditNotSaved || s.history.saveFailed || s.programme.saveFailed || s.rds.saveFailed || s.rdsSources.saveFailed || s.power.saveFailed || s.nodes.saveFailed || s.inputs.saveFailed || s.preferences.saveFailed || s.stationSwitches.saveFailed },
+  STATE_NOT_SAVED: { severity: "ERROR", latched: false, holds: (s) => s.saveFailed || s.auditNotSaved || s.history.saveFailed || s.programme.saveFailed || s.rds.saveFailed || s.rdsSources.saveFailed || s.power.saveFailed || s.nodes.saveFailed || s.inputs.saveFailed || s.preferences.saveFailed || s.stationSwitches.saveFailed || s.analyzer.alarms.saveFailed },
 };
 
 /** The level behind an alarm of the limits of a quantity (the first word of its activation condition); null for any other. */
@@ -296,7 +291,7 @@ export class System {
     this.simulator = new Simulator(clock, config.freshnessMs, config.samplePeriodMs, config.simulatorCarrier);
     this.supervisor = config.backend === "supervisor" ? new SupervisorLink(config.supervisorSocket, clock, config.freshnessMs) : null;
     this.subsystem = this.supervisor ?? this.simulator;
-    this.analyzer = new AnalyzerLink(config.analyzer, clock);
+    this.analyzer = new AnalyzerLink(config.analyzer, clock, config.dataDir);
     this.simulator.carrierAllowed = () => this.muteRequest === null;
     for (const fault of faults) this.simulator.faults.add(fault);
     if (this.supervisor !== null) {
@@ -349,7 +344,7 @@ export class System {
         this.watchAir();
       };
     }
-    if (!restored || this.programme.loadFailed || this.rds.loadFailed || this.rdsSources.loadFailed || this.power.loadFailed || this.nodes.loadFailed || this.inputs.loadFailed || this.preferences.loadFailed || this.stationSwitches.loadFailed) this.raise("STATE_NOT_RESTORED");
+    if (!restored || this.programme.loadFailed || this.rds.loadFailed || this.rdsSources.loadFailed || this.power.loadFailed || this.nodes.loadFailed || this.inputs.loadFailed || this.preferences.loadFailed || this.stationSwitches.loadFailed || this.analyzer.alarms.loadFailed) this.raise("STATE_NOT_RESTORED");
   }
 
   /** false when there was a saved state and it could not be used; the file is kept aside. */

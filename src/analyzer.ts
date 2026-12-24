@@ -10,11 +10,11 @@
 // mask. Its levels are relative and uncalibrated.
 import { readFileSync } from "node:fs";
 import { ApiError } from "./errors.ts";
+import { MASK_LIMITS, RfAlarms, type MaskLimits } from "./rfAlarms.ts";
 import { isObject } from "./schema.ts";
 import type { Clock } from "./simulator.ts";
 
-export const MASK_LIMITS = ["critical_area", "other_cases"] as const;
-export type MaskLimits = (typeof MASK_LIMITS)[number];
+export { MASK_LIMITS, type MaskLimits };
 
 export interface AnalyzerConfig {
   /** Empty: there is no analyzer and nothing is asked. */
@@ -39,8 +39,6 @@ const PATHS: Record<Part, string> = {
 };
 /** A waterfall is the largest answer; beyond this it is not read. */
 const ANSWER_MAX = 8 * 1024 * 1024;
-/** Measurements in a row that have to agree before the verdict of the mask changes. */
-const MASK_AGREE = 2;
 const LOOPBACK = new Set(["127.0.0.1", "[::1]", "localhost"]);
 
 type Env = Record<string, string | undefined>;
@@ -156,27 +154,41 @@ export class AnalyzerLink {
   private readonly documents = new Map<Part, Document>();
   private answeredAt = 0;
   private busy = false;
-  private counted: number | null = null;
-  private last = false;
-  private agreeing = 0;
-  private readonly mask: MaskView;
+  private worstOffset: number | null = null;
+  /** The limits of the measurements and their verdicts. */
+  readonly alarms: RfAlarms;
 
-  constructor(private readonly config: AnalyzerConfig, private readonly clock: Clock) {
+  constructor(private readonly config: AnalyzerConfig, private readonly clock: Clock, dataDir = "") {
     this.link = config.url === "" ? "off" : "waiting";
-    this.mask = { limits: config.mask, exceeded: null, worst_margin_db: null, worst_offset_hz: null, simulated: null, measured_at: null };
+    this.alarms = new RfAlarms(clock, dataDir, config.mask);
   }
 
   get enabled(): boolean {
     return this.config.url !== "";
   }
 
-  /** null while no measurement has decided it. It only changes by measurements, never by their absence. */
-  get exceeded(): boolean | null {
-    return this.mask.exceeded;
+  /** The DAB mask, as GET /api/v1/analyzer gives it. It only changes by measurements, never by their absence. */
+  maskView(): MaskView {
+    const { value, simulated, measured_at } = this.alarms.last("dab_mask");
+    return {
+      limits: this.alarms.settings("dab_mask").mask as MaskLimits, exceeded: this.alarms.settings("dab_mask").enabled ? this.alarms.exceeded("dab_mask") : null,
+      worst_margin_db: typeof value === "number" ? value : null, worst_offset_hz: this.worstOffset, simulated, measured_at,
+    };
   }
 
-  maskView(): MaskView {
-    return { ...this.mask };
+  /** Switches parts of the report of the analyzer, or puts a SIMULATED fault in its synthetic signal. */
+  async options(changes: Document): Promise<Document> {
+    if (!this.enabled) throw new ApiError("UNSUPPORTED_CAPABILITY", "No analyzer is configured.", { reason: "no_analyzer" });
+    const { status, document } = await this.order("options", changes);
+    if (status === 400) throw new ApiError("INVALID_SCHEMA", "The analyzer does not take these options.", { reason: "options_not_accepted" });
+    if (status === 404 || status === 409) {
+      throw new ApiError("UNSUPPORTED_CAPABILITY", "This analyzer does not take this.", { reason: "analyzer_without_options" });
+    }
+    if (status !== 200 || !isObject(document) || !isObject(document.options)) {
+      throw new ApiError("BUSY", "The analyzer did not take the order.", { reason: "analyzer_refused" });
+    }
+    void this.poll();
+    return document.options;
   }
 
   /**
@@ -185,10 +197,23 @@ export class AnalyzerLink {
    */
   async tune(changes: Record<string, number>): Promise<Document> {
     if (!this.enabled) throw new ApiError("UNSUPPORTED_CAPABILITY", "No analyzer is configured.", { reason: "no_analyzer" });
+    const { status, document } = await this.order("tuning", changes);
+    if (status === 400) throw new ApiError("INVALID_SCHEMA", "The analyzer does not take these figures.", { reason: "tuning_not_accepted" });
+    if (status === 404 || status === 409) {
+      throw new ApiError("UNSUPPORTED_CAPABILITY", "This analyzer cannot be tuned.", { reason: "analyzer_not_tunable" });
+    }
+    if (status !== 200 || !isObject(document) || !isObject(document.tuning)) {
+      throw new ApiError("BUSY", "The analyzer did not take the order.", { reason: "analyzer_refused" });
+    }
+    void this.poll();
+    return document.tuning;
+  }
+
+  private async order(what: "tuning" | "options", changes: Document): Promise<{ status: number; document: unknown }> {
     let status = 0;
     let document: unknown;
     try {
-      const answer = await fetch(`${this.config.url}${PATHS.summary}/tuning`, {
+      const answer = await fetch(`${this.config.url}${PATHS.summary}/${what}`, {
         method: "POST",
         redirect: "error",
         signal: AbortSignal.timeout(this.config.timeoutMs),
@@ -201,15 +226,15 @@ export class AnalyzerLink {
     } catch {
       if (status !== 200) throw new ApiError("BUSY", "The analyzer is not answering.", { reason: "analyzer_unreachable" });
     }
-    if (status === 400) throw new ApiError("INVALID_SCHEMA", "The analyzer does not take these figures.", { reason: "tuning_not_accepted" });
-    if (status === 404 || status === 409) {
-      throw new ApiError("UNSUPPORTED_CAPABILITY", "This analyzer cannot be tuned.", { reason: "analyzer_not_tunable" });
-    }
-    if (status !== 200 || !isObject(document) || !isObject(document.tuning)) {
-      throw new ApiError("BUSY", "The analyzer did not take the order.", { reason: "analyzer_refused" });
-    }
-    void this.poll();
-    return document.tuning;
+    return { status, document };
+  }
+
+  /** The parts chosen here that the analyzer does not have so (it forgets them when it starts again). */
+  private async keepFeatures(summary: Document): Promise<void> {
+    const have = isObject(summary.options) && isObject(summary.options.features) ? summary.options.features : null;
+    if (have === null) return;
+    const differ = Object.fromEntries(Object.entries(this.alarms.features).filter(([name, on]) => name in have && have[name] !== on));
+    if (Object.keys(differ).length > 0) await this.order("options", { features: differ });
   }
 
   private async get(part: Part): Promise<Document> {
@@ -263,38 +288,24 @@ export class AnalyzerLink {
       this.documents.set("summary", summary);
       this.link = "ok";
       this.answeredAt = this.clock.mono();
-      this.judge(this.documents.get("dab") as Document);
+      this.judge(this.documents.get("dab") as Document, this.documents.get("fm") as Document);
+      await this.keepFeatures(summary);
     } catch (error) {
       this.link = error instanceof Failure ? error.link : "invalid";
       this.documents.clear();
       // Measurements on both sides of a gap are not "in a row".
-      this.agreeing = 0;
+      this.alarms.gap();
     } finally {
       this.busy = false;
     }
   }
 
-  /** Two different measurements in a row that agree set the verdict; one odd block says nothing. */
-  private judge(document: Document): void {
-    if (document.state !== "ok" || document.stale === true || document.sequence === this.counted) return;
-    this.counted = document.sequence as number;
-    const dab = document.dab;
-    const report = isObject(dab) && dab.status === "ok" && isObject(dab.mask) && dab.mask.status === "ok" ? dab.mask : null;
-    const mask = report !== null && isObject(report.masks) ? report.masks[this.config.mask] : null;
-    if (!isObject(mask) || typeof mask.passed !== "boolean") {
-      this.agreeing = 0;
-      return;
-    }
-    const failed = !mask.passed;
-    this.agreeing = failed === this.last ? this.agreeing + 1 : 1;
-    this.last = failed;
-    if (this.agreeing >= MASK_AGREE) this.mask.exceeded = failed;
-    Object.assign(this.mask, {
-      worst_margin_db: typeof mask.worst_margin_db === "number" ? mask.worst_margin_db : null,
-      worst_offset_hz: typeof mask.worst_offset_hz === "number" ? mask.worst_offset_hz : null,
-      simulated: document.simulated,
-      measured_at: this.clock.wall().toISOString(),
-    });
+  /** The verdicts, and where the DAB mask is worst. */
+  private judge(dab: Document, fm: Document): void {
+    this.alarms.judge(dab, fm);
+    const report = isObject(dab.dab) && isObject(dab.dab.mask) && isObject(dab.dab.mask.masks) ? dab.dab.mask.masks : {};
+    const mask = report[this.alarms.settings("dab_mask").mask as string];
+    if (dab.stale !== true && isObject(mask) && typeof mask.worst_offset_hz === "number") this.worstOffset = mask.worst_offset_hz;
   }
 
   view(part: Part): { enabled: boolean; link: Link; link_age_ms: number | null; reading: Document | null } {
