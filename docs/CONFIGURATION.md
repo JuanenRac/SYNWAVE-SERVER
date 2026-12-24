@@ -65,6 +65,15 @@ Off unless `SYNWAVE_ANALYZER_URL` is set. Read only.
 | `SYNWAVE_ANALYZER_DAB_MASK` | `other_cases` | Mask the alarm follows: `other_cases` or the stricter `critical_area` |
 | `SYNWAVE_ANALYZER_ALLOW_PLAINTEXT` | 0 | 1 allows `http://` to another computer; the token then crosses the network in clear text |
 
+## DAB chain service
+
+Off unless `SYNWAVE_DAB_CHAIN_FILE` is set. Read only: the server reads the statistics file of `synwave_chain.py` (SYNWAVE-MUX) on the same computer, which is software and says `SIMULATED`.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `SYNWAVE_DAB_CHAIN_FILE` | empty | The statistics file, such as `/run/synwave-chain/statistics.json` |
+| `SYNWAVE_DAB_CHAIN_STALE_MS` | 5000 | Older than this it is unknown (1000 to 180000); keep it above the `statistics_interval_ms` of the service |
+
 ## Alarm delays
 
 The file is a JSON object from alarm code to `raise_ms` (how long the cause has to last before the alarm is raised) and `clear_ms` (how long it has to be gone before it is closed), whole milliseconds from 0 to 3600000. Only `SIM_SENSOR_FAULT`, `TELEMETRY_STALE`, `STATE_NOT_SAVED` and `NOTIFY_CHANNEL_FAILED` may be named: the critical and the latched alarms never wait. The times are looked at at each reading (`SYNWAVE_SAMPLE_PERIOD_MS`), and a delay that was running starts again after a restart. No figure is given here: choose them from what is measured.

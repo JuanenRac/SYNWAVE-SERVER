@@ -433,6 +433,10 @@ A change of status of an enrolled node is the event `NODE_STATUS`; `NODE_ENROLLE
 
 Everything says `"origin": "SIMULATED"`: there is no hardware and every figure is made up. A client shows it as simulated. The pretend equipment has no carrier, so power is 0 and the figures that need one are null; `SYNWAVE_SIM_CARRIER=1` shows the figures of a pretend carrier, which a request to mute takes away. Neither emits anything nor moves the transmitter.
 
+### DAB chain service
+
+With `SYNWAVE_DAB_CHAIN_FILE` set ([CONFIGURATION.md](CONFIGURATION.md)), `GET /api/v1/telemetry/dab` carries `chain` beside `channels`: the encoder and multiplexer service of the same computer (simulation). `link` is `ok`, `stale`, `unreadable` or `invalid`; unless it is `ok` every figure is null and the lists are empty, and only the age of an old file is kept. It is not part of `channels` nor of the WebSocket message.
+
 ## RF analyzer
 
 The server reads the HTTP API of SYNWAVE-RF-ANALYZER and offers it with its own sessions and roles; a client never talks to the analyzer. It only asks (`GET`). Off until `SYNWAVE_ANALYZER_URL` is set ([CONFIGURATION.md](CONFIGURATION.md)); `capabilities.analyzer` says whether it is.
