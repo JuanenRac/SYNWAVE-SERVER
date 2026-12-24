@@ -77,6 +77,48 @@ test("the start of the count outlives a restart", () => {
   });
 });
 
+test("a person renews the count, FM only, with a confirmation, and the audit says who", () => {
+  withTiming((file) => {
+    const bench = build({ SYNWAVE_TIMING_FILE: file });
+    const renew = (role: Parameters<typeof bench.post>[1] = "operator", confirm: unknown = true) =>
+      bench.post("/api/v1/clock/holdover/renew", role, bench.command(role, "holdover.renew", "clock", { confirm }));
+    assert.equal((renew().body.data as { command: { detail: string } }).command.detail, "INVALID_STATE");
+    bench.fault("reference_lost");
+    const lostAt = view(bench).reference.lost_at;
+    bench.advance(30_000);
+    assert.equal(renew("engineer").status, 403);
+    assert.equal(renew("operator", false).status, 409);
+    assert.equal(view(bench).reference.lost_at, lostAt);
+    assert.equal(renew().status, 200);
+    assert.equal(view(bench).reference.remaining_s.fm, 90);
+    assert.notEqual(view(bench).reference.lost_at, lostAt);
+    assert.equal(view(bench).state, "STOPPED");
+    assert.deepEqual(bench.system.audit.filter((entry) => entry.action === "holdover.renew").map((entry) => entry.outcome),
+      ["INVALID_STATE", "PERMISSION_DENIED", "INVALID_STATE", "ACCEPTED"]);
+  });
+});
+
+test("DAB waits for the reference, and the local only lock and missing figures refuse", () => {
+  const refusal = (bench: ReturnType<typeof build>) =>
+    bench.post("/api/v1/clock/holdover/renew", "operator", bench.command("operator", "holdover.renew", "clock", { confirm: true }));
+  const without = build();
+  without.fault("reference_lost");
+  assert.equal(refusal(without).body.error && (refusal(without).body.error as { details: { reason: string } }).details.reason, "period_not_configured");
+  withTiming((file) => {
+    const bench = build({ SYNWAVE_TIMING_FILE: file });
+    bench.fault("reference_lost");
+    bench.system.simulator.values["dab.1.enabled"] = true;
+    assert.equal((refusal(bench).body.error as { details: { reason: string } }).details.reason, "dab_needs_reference");
+    bench.system.simulator.values["dab.1.enabled"] = false;
+    bench.fault("local_only");
+    assert.equal(refusal(bench).status, 423);
+    bench.fault("local_only", false);
+    bench.fault("link_lost");
+    bench.advance(60_000);
+    assert.equal(refusal(bench).status, 503);
+  });
+});
+
 test("a clock that moved back leaves nothing, and what is not understood is refused", () => {
   assert.equal(holdoverRemaining(1000, 0, 90), 0);
   assert.throws(() => parseTiming({ other: 1 }));

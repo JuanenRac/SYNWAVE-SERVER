@@ -802,6 +802,26 @@ export class System {
     else this.emit("REFERENCE_RECOVERED", "INFO");
   }
 
+  /**
+   * A person starts a new period without the reference, as Holdover.renew of SYNWAVE-CORE: FM only, and only the count
+   * moves. It arms, starts and unmutes nothing, and closes no alarm.
+   */
+  renewHoldover(actor: string, confirm: unknown) {
+    const refuse = (reason: string, message: string) => new ApiError("INVALID_STATE", message, { reason });
+    if (confirm !== true) throw refuse("confirmation_required", "Renewing needs a confirmation.");
+    if (this.simulator.referenceSource() === null) throw new ApiError("BUSY", "Without a fresh reading the reference is unknown.");
+    if (this.simulator.localOnly() !== false) throw new ApiError("LOCAL_ONLY");
+    this.watchReference();
+    if (this.referenceLostAt === null) throw refuse("reference_present", "There is a reference: nothing is counted.");
+    if (Object.entries(this.simulator.values).some(([key, value]) => /^dab\.\d+\.enabled$/.test(key) && value === true)) {
+      throw refuse("dab_needs_reference", "A DAB channel is enabled: DAB waits for the reference.");
+    }
+    if (!this.config.timing.holdover_fm_s) throw refuse("period_not_configured", "No time without a reference is configured.");
+    this.referenceLostAt = this.clock.wall().toISOString();
+    this.emit("HOLDOVER_RENEWED", "WARNING", { actor });
+    return this.transmitterView();
+  }
+
   private referenceView() {
     const lostAt = this.referenceLostAt;
     const left = (period: number | undefined) =>
