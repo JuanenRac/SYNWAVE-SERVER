@@ -633,6 +633,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         "413":
           $ref: "#/components/responses/PayloadTooLarge"
+        "422":
+          $ref: "#/components/responses/PlanConflict"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         "500":
@@ -694,6 +696,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         "413":
           $ref: "#/components/responses/PayloadTooLarge"
+        "422":
+          $ref: "#/components/responses/PlanConflict"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         "500":
@@ -862,7 +866,7 @@ paths:
       operationId: listEvents
       tags: [read]
       summary: "Events after the last one the client saw"
-      description: "Give boot_id and sequence of the last event seen. When the server cannot give every event after it (first contact, a restart or events lost), snapshot_required is true and no events are returned: read the state again."
+      description: "Give boot_id and sequence of the last event seen. The events of a boot are numbered from 1, so sequence 0 asks for every event of that boot. When the server cannot give every event after it (first contact, a restart or events lost), snapshot_required is true and no events are returned: read the state again."
       x-synwave-permission: read
       parameters:
         - name: boot_id
@@ -1496,7 +1500,7 @@ paths:
         "422":
           $ref: "#/components/responses/IncompatibleHardware"
         "423":
-          $ref: "#/components/responses/InterlockOpen"
+          $ref: "#/components/responses/ArmLocked"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         "500":
@@ -1536,7 +1540,7 @@ paths:
         "422":
           $ref: "#/components/responses/IncompatibleHardware"
         "423":
-          $ref: "#/components/responses/InterlockOpen"
+          $ref: "#/components/responses/ArmLocked"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         "500":
@@ -2371,6 +2375,12 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/ErrorEnvelope"
+    ArmLocked:
+      description: "A 423 (retryable): LOCAL_ONLY, FAULT_LATCHED, CLOCK_NOT_READY when the supervisor reads CLOCKS_VALID as not met, or REFERENCE_REQUIRED when it reads REFERENCE_OK as not met."
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
     RateLimited:
       description: "RATE_LIMITED (retryable): too many failed authentications from this address."
       content:
@@ -2379,6 +2389,12 @@ components:
             $ref: "#/components/schemas/ErrorEnvelope"
     TooManyRequests:
       description: "RATE_LIMITED or RESOURCE_EXHAUSTED (retryable): too many failed authentications, or too many commands or transactions kept."
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    PlanConflict:
+      description: "RF_PLAN_CONFLICT: the frequency plan conflicts; nothing is applied and details.errors says why."
       content:
         application/json:
           schema:
@@ -2694,6 +2710,15 @@ components:
         INTERNAL_FAULT: {http: 500, retryable: false}
         BUSY: {http: 503, retryable: true}
         TIMEOUT: {http: 503, retryable: true}
+      x-synwave-reserved-codes:
+        LICENSE_DENIED: "No route depends on a licence."
+        MODE_NOT_SUPPORTED: "No route takes a mode apart from the settings, which are refused as a whole."
+        PA_ROUTE_UNAVAILABLE: "Nothing chooses an amplifier path yet."
+        CALIBRATION_INVALID: "There is no store of calibrations yet."
+        INTEGRITY_ERROR: "No route reports a failed integrity check as its own answer yet."
+        RF_CHAIN_OPEN: "No reading says that the RF chain is open."
+        SYNC_NOT_READY: "No route depends on the synchronisation yet."
+        TIMEOUT: "An order that is not confirmed in time is told as UNCONFIRMED in tx_request and mute_request, not as an error."
     Role:
       type: string
       enum: [viewer, operator, engineer, administrator, service, auditor]
