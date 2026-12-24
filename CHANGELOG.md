@@ -5,6 +5,7 @@ All notable changes to this project are documented here.
 ## [Unreleased]
 
 - `arm-request` and `activate-request` answer `CLOCK_NOT_READY` or `REFERENCE_REQUIRED` (423) when the supervisor reads the clocks or the time reference as not met, and nothing is sent. The events of a boot are numbered from 1, so `GET /api/v1/events?sequence=0` gives all of them; before, the first one could not be asked for. A test lists the codes of the answers that no part of the server gives.
+- With the supervisor link, the ceiling of the output level is sent to the simulated supervisor and there is one ceiling: `GET /api/v1/transmitter/level-ceiling` and the reading `frequency.level_ceiling` give what it holds, a refused or unanswered order changes nothing and is audited, and nothing is sent again. Simulation only.
 - **PIN sign-in for the screen of the equipment.** `POST /api/auth/pin` and `/api/auth/pin-login`, off unless `SYNWAVE_PANEL_PIN=1`: the server checks the PIN, the session is short, works only on `/api/v1` and never arms, transmits, raises the output ceiling or administers. Few tries, and ten wrong ones in a row remove the PIN.
 
 - A change of the version now rehearses in GitHub Actions the upgrade from the latest published release on arm64 (container, not the board), with data, way back and restore.

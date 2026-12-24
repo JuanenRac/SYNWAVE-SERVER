@@ -336,6 +336,8 @@ A client shows the RF as silenced only on `CONFIRMED`. `UNCONFIRMED` raises a la
 
 The ceiling of the output level (`/api/v1/transmitter/level-ceiling`) changes only with the RF off. Lowering it needs `inhibit`; raising it, or setting the first one, needs `level_ceiling` (administrator by default) and `confirm` true. It is written to the audit and kept across restarts; a backup does not change it. Simulation: no level is measured or limited.
 
+With `SYNWAVE_BACKEND=supervisor` there is one ceiling, the one the simulated supervisor holds. An accepted order is sent to it once; the answer still shows the ceiling in force, and a later `GET` shows the new one when the supervisor took it. A refused or unanswered one is written to the audit (`ceiling.value`, `REFUSED` or `UNCONFIRMED`) and raises the event `LEVEL_CEILING_REFUSED` or `LEVEL_CEILING_UNCONFIRMED`; nothing is sent again. `level_dbm` is null also when it cannot be read. The supervisor takes a raise only when started with `--socket-arm`.
+
 Both orders answer 202 and `tx_request` says how each one goes:
 
 | `tx_request.status` | Meaning |
