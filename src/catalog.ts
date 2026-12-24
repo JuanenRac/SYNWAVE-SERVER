@@ -5,6 +5,7 @@
 // =============================================================================
 // The catalogs of SYNWAVE-CORE (schemas/catalog): the quantities that are read
 // and the settings that can be written. Copied by tools/sync_contracts.py.
+import faults from "../schemas/catalog/faults.json" with { type: "json" };
 import quantities from "../schemas/catalog/quantities.json" with { type: "json" };
 import settings from "../schemas/catalog/settings.json" with { type: "json" };
 
@@ -37,6 +38,16 @@ export interface SettingSpec {
   apply: "live" | "live_gap" | "rf_off";
   instance: { dimension: string; max: number } | null;
 }
+
+/** One entry of the numbered catalog of faults. */
+export interface FaultSpec {
+  number: number;
+  code: string;
+  severity: string;
+  latched: boolean;
+}
+
+export const FAULT_SPECS = new Map((faults.faults as unknown as FaultSpec[]).map((fault) => [fault.code, fault]));
 
 export const quantityCatalog = quantities;
 export const QUANTITIES = quantities.quantities as unknown as Quantity[];

@@ -157,7 +157,8 @@ test("a backup restores on another machine and only when it is safe", async () =
     first.step("t1", "commit");
     const backup = (await first.call("/api/admin/backup", admin, { passphrase: PASSPHRASE })).body.data;
     assert.equal(backup.format, "synwave-backup");
-    assert.ok(!JSON.stringify(backup).includes("ana"));
+    // With its quotes: the encrypted data is base64, where the three letters alone can turn up by chance.
+    assert.ok(!JSON.stringify(backup).includes('"ana"'));
 
     const restore = (passphrase: string, document: unknown, confirm = true) =>
       second.call("/api/admin/backup/restore", admin, { passphrase, backup: document, confirm });

@@ -14,6 +14,7 @@ import {
   canMoveConfig, canonicalState, commitBlockers, eventsMissed, passes, rfCondition, txBlockers, UNCOMMITTED, TRANSMITTER_TRANSITIONS,
   type AbiError, type CanonicalState, type ConfigState, type RuleResult, type Severity, type Transaction, type TransmitterState,
 } from "./contract.ts";
+import { QUANTITIES } from "./catalog.ts";
 import { ApiError } from "./errors.ts";
 import { History } from "./history.ts";
 import { InputsService, SimulatedInputs } from "./inputs.ts";
@@ -21,6 +22,7 @@ import { parseState, type SavedState } from "./state.ts";
 import { JsonFile } from "./store.ts";
 import { violations } from "./limits.ts";
 import { holdoverRemaining } from "./reference.ts";
+import { alarmOf, LEVELS, LimitMonitor, withOverrides, type Level } from "./watch.ts";
 import { ProgrammeService } from "./programme/service.ts";
 import { RdsService } from "./rds.ts";
 import { NodeRegistry, SimulatedNodes } from "./nodes.ts";
@@ -35,6 +37,9 @@ export interface Alarm {
   code: string;
   severity: Severity;
   source: string;
+  /** Which one of several, for an alarm of a quantity. */
+  instance_id?: string;
+  activation_condition?: string;
   started_at: string;
   updated_at: string;
   active: boolean;
@@ -112,6 +117,10 @@ const CONDITIONS: Record<string, { severity: Severity; latched: boolean; holds: 
   STATE_NOT_SAVED: { severity: "ERROR", latched: false, holds: (s) => s.saveFailed || s.history.saveFailed || s.programme.saveFailed || s.rds.saveFailed || s.nodes.saveFailed || s.inputs.saveFailed },
 };
 
+/** The level behind an alarm of the limits of a quantity (the first word of its activation condition); null for any other. */
+const levelOf = (alarm: Alarm): Level | null => LEVELS.find((level) => alarm.activation_condition?.startsWith(`${level} `)) ?? null;
+const sameSubject = (a: Alarm, b: Alarm) => a.code === b.code && a.source === b.source && a.instance_id === b.instance_id;
+
 /** Objects with their keys sorted, so that the same settings always give the same digest. */
 export function digestOf(settings: Settings): string {
   const sorted = Object.keys(settings).sort().map((key) => [key, settings[key]]);
@@ -156,6 +165,7 @@ export class System {
   noticesFailing = false;
   /** Since when a cause differs from its alarm, while the delay of the alarm runs. */
   private readonly changing = new Map<string, number>();
+  private readonly monitors = new Map<string, LimitMonitor>();
 
   /** `faults`: what the pretend subsystem already has wrong at its first reading. */
   constructor(config: Config, clock: Clock = systemClock, faults: Fault[] = []) {
@@ -247,7 +257,7 @@ export class System {
       if (UNCOMMITTED.includes(record.txn.state)) this.move(record, "ABORTED");
     }
     for (const alarm of saved.alarms) {
-      if (alarm.active && alarm.latched && !this.activeAlarm(alarm.code)) this.alarms.set(alarm.alarm_id, { ...alarm });
+      if (alarm.active && alarm.latched && !this.activeAlarms().some((item) => sameSubject(item, alarm))) this.alarms.set(alarm.alarm_id, { ...alarm });
     }
     this.mergeAudit(saved.audit);
     this.settings = { ...saved.settings };
@@ -332,6 +342,7 @@ export class System {
     // Without the link nothing is heard from the nodes either.
     if (!this.simulator.faults.has("link_lost")) this.nodes.tick();
     this.watchConditions();
+    this.watchLimits();
     for (const record of this.transactions.values()) this.expire(record);
     for (const listener of this.tickListeners) listener();
   }
@@ -355,6 +366,59 @@ export class System {
     }
   }
 
+  private activeAlarms(): Alarm[] {
+    return [...this.alarms.values()].filter((alarm) => alarm.active);
+  }
+
+  private limitAlarm(metric: string, instance: string | undefined): Alarm | undefined {
+    return this.activeAlarms().find((alarm) => levelOf(alarm) !== null && alarm.source === metric && alarm.instance_id === instance);
+  }
+
+  /** Watches every reading against the limits of its quantity; a latched alarm is only closed by clearFault(). */
+  private watchLimits(): void {
+    const now = this.clock.mono();
+    for (const reading of this.simulator.telemetry()) {
+      const quantity = QUANTITIES.find((item) => item.id === reading.metric_id);
+      if (quantity === undefined) continue;
+      const watched = withOverrides(quantity, this.simulator.values);
+      const key = `${reading.metric_id}#${reading.instance ?? ""}`;
+      const active = this.limitAlarm(reading.metric_id, reading.instance);
+      let monitor = this.monitors.get(key);
+      if (monitor === undefined) {
+        monitor = new LimitMonitor(watched, active === undefined ? null : levelOf(active));
+        this.monitors.set(key, monitor);
+      }
+      monitor.quantity = watched;
+      // A reading that is old or faulty says nothing about the limits.
+      const level = monitor.update(reading.quality === "VALID" ? reading.value : null, now);
+      if (active !== undefined && (active.latched || levelOf(active) === level)) continue;
+      if (active !== undefined) {
+        this.retire(active);
+        if (level === null && active.severity === "CRITICAL") this.recover();
+      }
+      if (level === null) continue;
+      this.open({
+        ...alarmOf(quantity, level), source: reading.metric_id,
+        activation_condition: `${level} ${watched.limits[level]} ${quantity.unit}`,
+        ...(reading.instance === undefined ? {} : { instance_id: reading.instance }),
+      });
+    }
+  }
+
+  /** Whether the reading behind a limit alarm still asks for it. */
+  private limitHolds(alarm: Alarm): boolean {
+    const level = this.monitors.get(`${alarm.source}#${alarm.instance_id ?? ""}`)?.level ?? null;
+    return level !== null && levelOf(alarm) === level;
+  }
+
+  private open(subject: Omit<Alarm, "alarm_id" | "started_at" | "updated_at" | "active">): void {
+    const now = this.clock.wall().toISOString();
+    const alarm: Alarm = { alarm_id: randomUUID(), ...subject, started_at: now, updated_at: now, active: true };
+    this.alarms.set(alarm.alarm_id, alarm);
+    if (alarm.severity === "CRITICAL") this.moveTransmitter("FAULT_MUTED");
+    this.emit("FAULT_RAISED", alarm.severity, { alarm_id: alarm.alarm_id, code: alarm.code, source: alarm.source });
+  }
+
   activeAlarm(code: string): Alarm | undefined {
     return [...this.alarms.values()].find((alarm) => alarm.code === code && alarm.active);
   }
@@ -366,25 +430,21 @@ export class System {
   raise(code: string): void {
     const condition = CONDITIONS[code];
     if (condition === undefined || this.activeAlarm(code)) return;
-    const now = this.clock.wall().toISOString();
-    const alarm: Alarm = {
-      alarm_id: randomUUID(), code, severity: condition.severity, source: SOURCE_ID, started_at: now, updated_at: now,
-      active: true, latched: condition.latched,
-    };
-    this.alarms.set(alarm.alarm_id, alarm);
-    if (condition.severity === "CRITICAL") this.moveTransmitter("FAULT_MUTED");
-    this.emit("FAULT_RAISED", condition.severity, { alarm_id: alarm.alarm_id, code });
+    this.open({ code, severity: condition.severity, source: SOURCE_ID, latched: condition.latched });
   }
 
   private close(code: string): void {
     const alarm = this.activeAlarm(code);
-    if (alarm === undefined) return;
+    if (alarm !== undefined) this.retire(alarm);
+  }
+
+  private retire(alarm: Alarm): void {
     alarm.active = false;
     alarm.updated_at = this.clock.wall().toISOString();
     // Closed alarms are kept as history, but not for ever.
     const closed = [...this.alarms.values()].filter((item) => !item.active);
     if (closed.length > EVENTS_KEPT) this.alarms.delete((closed[0] as Alarm).alarm_id);
-    this.emit("FAULT_CLEARED", alarm.severity, { alarm_id: alarm.alarm_id, code });
+    this.emit("FAULT_CLEARED", alarm.severity, { alarm_id: alarm.alarm_id, code: alarm.code, source: alarm.source });
   }
 
   private alarm(id: string): Alarm {
@@ -408,13 +468,19 @@ export class System {
     const alarm = this.alarm(id);
     if (!alarm.active) throw new ApiError("INVALID_STATE", "The alarm is already closed.");
     if (this.simulator.health() === "UNKNOWN") throw new ApiError("BUSY", "Without fresh telemetry the cause cannot be verified.");
-    if (CONDITIONS[alarm.code]?.holds(this) !== false) throw new ApiError("INTERLOCK_OPEN", "The cause of the fault is still there.");
-    this.close(alarm.code);
-    if (this.transmitter === "FAULT_MUTED" && ![...this.alarms.values()].some((item) => item.active && item.severity === "CRITICAL")) {
+    const holds = levelOf(alarm) !== null ? this.limitHolds(alarm) : CONDITIONS[alarm.code]?.holds(this);
+    if (holds !== false) throw new ApiError("INTERLOCK_OPEN", "The cause of the fault is still there.");
+    this.retire(alarm);
+    this.recover();
+    return alarm;
+  }
+
+  /** With no critical alarm left the fault is over. It goes back to STOPPED, never towards transmission. */
+  private recover(): void {
+    if (this.transmitter === "FAULT_MUTED" && !this.activeAlarms().some((item) => item.severity === "CRITICAL")) {
       this.moveTransmitter("RECOVERY_REQUIRED");
       this.moveTransmitter("STOPPED");
     }
-    return alarm;
   }
 
   private moveTransmitter(next: TransmitterState): void {
