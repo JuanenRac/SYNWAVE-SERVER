@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **PIN sign-in for the screen of the equipment.** `POST /api/auth/pin` and `/api/auth/pin-login`, off unless `SYNWAVE_PANEL_PIN=1`: the server checks the PIN, the session is short, works only on `/api/v1` and never arms, transmits, raises the output ceiling or administers. Few tries, and ten wrong ones in a row remove the PIN.
+
 - A change of the version now rehearses in GitHub Actions the upgrade from the latest published release on arm64 (container, not the board), with data, way back and restore.
 - API: `GET` and `POST /api/v1/transmitter/level-ceiling` (action `ceiling.set`): the stored ceiling of the output level. Only with the RF off. Lowering it needs `inhibit`; raising it or setting the first one needs the new permission `level_ceiling` (administrator) and a confirmation. It is audited, kept across restarts and not changed by a backup. The reading `frequency.level_ceiling` gives it, or unavailable while none is set. Simulation only.
 - With the supervisor link, the loads switched off (`supply.load_shed`) and the running hours of each fan are the readings of the simulated supervisor in place of pretend ones, `GET /api/v1/telemetry` also carries `supervisor` (service USB, front LEDs, fan test, fan record and notices) and `PWR_LOAD_SHED` and `FAN_CHANGE_DUE` are raised as warnings that change nothing. What it does not say is unknown, never zero. The contracts of SYNWAVE-CORE are synced. Simulation only.
