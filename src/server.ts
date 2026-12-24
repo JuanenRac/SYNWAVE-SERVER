@@ -30,6 +30,7 @@ createSynwaveServer(api, updates, maintenance).listen(config.port, config.host, 
 setInterval(() => {
   system.tick();
   void notices?.flush();
+  void system.rdsSources.tick();
 }, config.samplePeriodMs);
 // A backup is made when one is due; nothing happens without a folder for them.
 void api.backups.tick();

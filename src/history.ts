@@ -133,6 +133,11 @@ export class History {
     }
   }
 
+  /** How many days have a file. */
+  storedDays(): number {
+    return this.folder === null ? 0 : readdirSync(this.folder).filter((name) => DAY_FILE.test(name)).length;
+  }
+
   /**
    * How many days of history the disk has room for: what the history takes now and what is free, less a tenth of the
    * volume, over what a day takes. Null without a data folder, before the first line or when the disk cannot be read.

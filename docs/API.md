@@ -283,10 +283,24 @@ The RDS data of the FM signal: PI, PS (8 characters), radio text (64), PTY, TP, 
 | Route | Who | What |
 |---|---|---|
 | `GET /api/v1/rds` | `read` | `revision`, `settings`, `effective` (what would be on air), `announcements`, `encoder_settings` |
-| `POST /api/v1/rds/settings` | `configure` | Command `rds.settings`, target `rds`: `base_revision`, `settings` (all of them) |
+| `POST /api/v1/rds/settings` | `configure` | Command `rds.settings`, target `rds`: `base_revision`, `settings`; those added after the first ones may be left out and keep their value |
 | `POST /api/v1/rds/traffic` | `programme` | Command `rds.traffic`: `on`, `minutes` (1 to 60, needed to switch on) and `station` (the PI of another station; the own one when absent) |
 
 With `follow_programme`, the `short_label` of the programme in force is the PS, its `radiotext` is the radio text and `road_traffic` among its `announcements` sets TA. TA is only set for a station with TP. Accents of a programme text are dropped and what RDS cannot carry becomes `?`; `effective.altered` names the fields changed that way. An announcement switched on by hand is not kept over a restart. With `SYNWAVE_DATA_DIR` the settings are kept in `rds.json` and a backup carries them. No event is sent for a change of RDS: clients read the route again. Nothing of this has been checked on a receiver.
+
+Every feature has a switch in `switches` (`af`, `other_stations`, `ps_modes`, `rt_messages`, `placeholders`, `sequence` on; `schedule`, `timetable`, `sources` off until switched on), and frames, messages, timed texts, slots and sources have their own `enabled`. Switching one off keeps what was set up.
+
+Beside the first fields the settings hold `ps_mode` (`static`, `frames`, `scroll`, `words`, `blocks`), `ps_align`, `ps_text`, `ps_step`, `ps_seconds`, `ps_frames`, `station_name` (what `{station}` stands for), `station_language`, `unknown_text` (a frame or a timed name holds at most 8 characters besides its placeholders, and is cut once filled) and `frequency_mhz` (for `{time}`, `{date}`, `{weekday}`, `{wd}`, `{day_month}`, `{freq}`, `{freq_fm}`, `{freqfm}`, `{fm_freq}`, `{freq_mhz}`), `source_ids`, `timetable` (`week`, `dates`, `default_preset`, `override_preset`, `override_until`, `change_pi`; a slot takes a preset, a dated one goes before the week, then the higher priority; `active` of the answer says what is in force), `rt_messages` (`text`, `also`, `by` time or count, `seconds`, `count`, `every`, `enabled`, `from`, `until`), `rt_clear`, `schedule`, `sequence` (0A, 2A, 14A), `rds_level` (0.01 to 0.06) and `presets`. `unsupported` names what is kept but not sent: SYNWAVE-MUX sends one fixed name and one radio text. What the encoder would take is, for each of the two, the timed message in force, else the data source of highest priority, else the programme, else the fixed text.
+
+### Data sources
+
+| Route | Permission | |
+|---|---|---|
+| `GET /api/rds/sources` | `read` | `revision`, `types`, `sources` with `status`, `error`, `age_s`, `shown` and `has_password` |
+| `POST /api/rds/sources` | `configure` | `base_revision`, `sources` (all of them, at most 8); an empty password keeps the stored one while the address is the same |
+| `POST /api/rds/sources/test` | `configure` | `source`: reads it once, without saving it, and answers `ok`, `error` and `shown` (raw value, PS and radio text) |
+
+A source has `id`, `type` (`mqtt`, `http`, `stream`, `file`), `enabled`, `url`, `topic`, `path` (place of the value in JSON), `file`, `username`, `password`, `insecure` (accept a link without TLS), `ps_template` and `rt_template` (`{artist}`, `{title}`, `{value}`, `{station}`, `{date}`, `{time}`), `priority`, `refresh_s`, `max_age_s`, `fallback_ps`, `fallback_rt`, `blocked_words`, `replacements` and `title_case`. Redirects are not followed.
 
 ## Programs, streams and input modules
 
@@ -509,7 +523,7 @@ Each is optional. A row that already fits is not changed, and a value outside it
 
 ## History
 
-One line of all the readings is kept every `SYNWAVE_HISTORY_INTERVAL_MS` (10 s), in one file for each UTC day under `history/` of the data folder, for the days of the setting `system.history_days`, or `SYNWAVE_HISTORY_DAYS` (30) while it is not written. Without a data folder only the latest 720 lines are kept, in memory. A figure that is not valid is kept as null. The history is not part of a backup.
+One line of all the readings is kept every `SYNWAVE_HISTORY_INTERVAL_MS` (10 s), in one file for each UTC day under `history/` of the data folder, for the days of the setting `system.history_days`, or `SYNWAVE_HISTORY_DAYS` (1, that is 24 hours) while it is not written. An installation that already holds more than two days of files and never set either keeps 30, so that an upgrade removes nothing. Without a data folder only the latest 720 lines are kept, in memory. A figure that is not valid is kept as null. The history is not part of a backup.
 
 `GET /api/v1/history?metric_id=pa.forward_power&instance=1&from=...&to=...&limit=...` answers `{metric_id, instance, unit, origin, from, to, thinned, points: [{t, value, min, max}]}`. `to` is now and `from` one hour before it when not given; the range is at most 31 days; more lines than `limit` (1000, at most 5000) are gathered in equal spans of time, with their mean, minimum and maximum.
 

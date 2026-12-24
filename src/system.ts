@@ -39,6 +39,7 @@ import type { Notices } from "./notices.ts";
 import { alarmOf, LEVELS, LimitMonitor, withOverrides, type Level } from "./watch.ts";
 import { ProgrammeService } from "./programme/service.ts";
 import { RdsService } from "./rds.ts";
+import { RdsSources } from "./rdsSources.ts";
 import { NodeRegistry, SimulatedNodes } from "./nodes.ts";
 import { Simulator, SOURCE_ID, systemClock, type Clock, type Fault, type Settings } from "./simulator.ts";
 import { SupervisorLink, type Subsystem } from "./subsystem.ts";
@@ -202,7 +203,7 @@ const CONDITIONS: Record<string, {
   // Notices have not been delivered for a long time: somebody is not being told (see notices.ts).
   NOTIFY_CHANNEL_FAILED: { severity: "WARNING", latched: false, holds: (s) => s.noticesFailing },
   // The disk does not take the state: a restart now would lose the last changes.
-  STATE_NOT_SAVED: { severity: "ERROR", latched: false, holds: (s) => s.saveFailed || s.auditNotSaved || s.history.saveFailed || s.programme.saveFailed || s.rds.saveFailed || s.nodes.saveFailed || s.inputs.saveFailed || s.preferences.saveFailed },
+  STATE_NOT_SAVED: { severity: "ERROR", latched: false, holds: (s) => s.saveFailed || s.auditNotSaved || s.history.saveFailed || s.programme.saveFailed || s.rds.saveFailed || s.rdsSources.saveFailed || s.nodes.saveFailed || s.inputs.saveFailed || s.preferences.saveFailed },
 };
 
 /** The level behind an alarm of the limits of a quantity (the first word of its activation condition); null for any other. */
@@ -235,6 +236,8 @@ export class System {
   readonly programme: ProgrammeService;
   /** The RDS data of the FM signal; it has no way to the transmitter either. */
   readonly rds: RdsService;
+  /** Data from outside for the station name and the radio text. */
+  readonly rdsSources: RdsSources;
   /** The pretend nodes on the bus; a test changes them. */
   readonly nodeSource = new SimulatedNodes();
   /** The nodes of the unit; enrolling one has no way to the transmitter. */
@@ -301,15 +304,28 @@ export class System {
     const restored = this.openTrail() && loaded;
     this.programme = new ProgrammeService(clock, config.dataDir, (type, payload) => this.emit(type, "INFO", payload));
     this.dabMultiplex = new DabMultiplex(config.dabChain, clock);
+    this.rdsSources = new RdsSources(clock, config.dataDir, config.rdsSources);
     this.rds = new RdsService(clock, config.dataDir, () => {
       const view = this.programme.view();
       return { programme: view.programme, time_zone: view.time_zone };
+    }, (when) => this.rdsSources.current(when), () => {
+      const hz = Number(this.simulator.values["fm.1.frequency_hz"]);
+      return {
+        synced: config.clockSyncFile === "" || existsSync(config.clockSyncFile),
+        frequency: Number.isFinite(hz) && hz > 0 ? Math.round(hz / 100_000) / 10 : null,
+      };
     });
+    this.rdsSources.wanted = () => this.rds.settings.switches.sources;
     this.nodes = new NodeRegistry(clock, this.nodeSource, config.freshnessMs, config.dataDir, (type, severity, payload) => this.emit(type, severity, payload));
     this.inputs = new InputsService(clock, this.inputSource, config.dataDir, (type, payload) => this.emit(type, "INFO", payload),
       () => this.programme.view().programme.audio_source ?? null);
     this.preferences = new PreferencesStore(config.dataDir, () => clock.wall().getTime());
     this.history = new History(clock, config.dataDir, config.historyIntervalMs, () => Number(this.written["system.history_days"] ?? config.historyDays));
+    // Up to 0.0.7 the factory value was 30 days. More than two days of files with nothing chosen is such an installation:
+    // it keeps the 30, so that an upgrade removes nothing.
+    if (!config.historyDaysChosen && this.written["system.history_days"] === undefined && this.history.storedDays() > 2) {
+      this.useValues({ ...this.written, "system.history_days": 30 });
+    }
     this.tick();
     // A reading that arrives between two ticks confirms a mute without waiting for the next one.
     if (this.supervisor !== null) {
@@ -318,7 +334,7 @@ export class System {
         this.watchAir();
       };
     }
-    if (!restored || this.programme.loadFailed || this.rds.loadFailed || this.nodes.loadFailed || this.inputs.loadFailed || this.preferences.loadFailed) this.raise("STATE_NOT_RESTORED");
+    if (!restored || this.programme.loadFailed || this.rds.loadFailed || this.rdsSources.loadFailed || this.nodes.loadFailed || this.inputs.loadFailed || this.preferences.loadFailed) this.raise("STATE_NOT_RESTORED");
   }
 
   /** false when there was a saved state and it could not be used; the file is kept aside. */
@@ -883,6 +899,14 @@ export class System {
     const alarm = this.alarms.get(id);
     if (alarm === undefined) throw new ApiError("NOT_FOUND");
     return alarm;
+  }
+
+  rdsSourcesView() {
+    return this.rdsSources.view(this.rds.when(this.programme.view().time_zone));
+  }
+
+  testRdsSource(source: unknown) {
+    return this.rdsSources.test(source, this.rds.when(this.programme.view().time_zone));
   }
 
   /** Records who saw it first; the alarm stays as it is. A closed one keeps in updated_at the time it was closed. */

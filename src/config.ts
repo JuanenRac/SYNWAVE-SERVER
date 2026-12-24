@@ -26,6 +26,10 @@ export interface Config {
   securityFile: string;
   /** Folder for the state and the users; empty: everything is kept in memory and there are no users with a password. */
   dataDir: string;
+  /** The data sources of RDS: internal hosts they may reach and the folder of the file ones. */
+  rdsSources: { hosts: string[]; folder: string };
+  /** A file that exists while the clock is synchronised; "" trusts the clock. */
+  clockSyncFile: string;
   /** Key that encrypts the secrets of the one-time codes; empty: secret.key in the data folder. */
   secretKeyFile: string;
   /** How long a session lasts after signing in with a password. */
@@ -64,6 +68,8 @@ export interface Config {
   historyIntervalMs: number;
   /** Days of history kept in the data folder. */
   historyDays: number;
+  /** Whether SYNWAVE_HISTORY_DAYS was given. */
+  historyDaysChosen: boolean;
   /** A reading older than this is STALE. A simulator value, not an engineering limit. */
   freshnessMs: number;
   /** Time a configuration transaction has to be committed. */
@@ -249,6 +255,11 @@ export function loadConfig(env: Env = process.env): Config {
     mqttSecurity: mqttSecurityFrom(env),
     securityFile: env.SYNWAVE_SECURITY_FILE ?? "",
     dataDir: env.SYNWAVE_DATA_DIR ?? "",
+    clockSyncFile: env.SYNWAVE_CLOCK_SYNC_FILE ?? "",
+    rdsSources: {
+      hosts: (env.SYNWAVE_RDS_SOURCE_HOSTS ?? "").split(",").map((host) => host.trim().toLowerCase()).filter(Boolean),
+      folder: env.SYNWAVE_RDS_SOURCE_DIR ?? "",
+    },
     secretKeyFile: env.SYNWAVE_SECRET_KEY_FILE ?? "",
     sessionTtlMs: integer(env, "SYNWAVE_SESSION_TTL_MS", 43_200_000, 60_000, 604_800_000),
     panelPin: flag(env, "SYNWAVE_PANEL_PIN"),
@@ -266,7 +277,8 @@ export function loadConfig(env: Env = process.env): Config {
     simulatorCarrier: flag(env, "SYNWAVE_SIM_CARRIER"),
     samplePeriodMs,
     historyIntervalMs: integer(env, "SYNWAVE_HISTORY_INTERVAL_MS", 10_000, 1000, 3_600_000),
-    historyDays: integer(env, "SYNWAVE_HISTORY_DAYS", 30, 1, 365),
+    historyDaysChosen: (env.SYNWAVE_HISTORY_DAYS ?? "") !== "",
+    historyDays: integer(env, "SYNWAVE_HISTORY_DAYS", 1, 1, 365),
     freshnessMs,
     muteConfirmMs: integer(env, "SYNWAVE_MUTE_CONFIRM_MS", Math.max(3000, 2 * samplePeriodMs), samplePeriodMs, 600_000),
     transactionTtlMs: integer(env, "SYNWAVE_TXN_TTL_MS", 60_000, 1000, 3_600_000),
