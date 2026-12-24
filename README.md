@@ -42,10 +42,10 @@ GPL-3.0-or-later - see LICENSE
 |---|---|
 | Version | `0.0.5` |
 | Maturity | Scaffolding |
-| Stack | Node.js 22+, TypeScript |
+| Stack | Node.js 22.13+, TypeScript |
 | Target | Linux on the compute module |
 | License | GPL-3.0-or-later |
-| Tests | 338 (`node --test`) |
+| Tests | 367 (`node --test`) |
 
 ## 📡 What it is
 
