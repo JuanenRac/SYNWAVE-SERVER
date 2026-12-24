@@ -290,7 +290,7 @@ test("the events kept are the last thousand and a client behind them is told to 
   const oldest = system.events[0]?.sequence as number;
   const newest = system.events[999]?.sequence as number;
   assert.equal(newest - oldest, 999);
-  assert.equal(oldest, 100);
+  assert.equal(oldest, 101);
   const behind = system.eventsAfter(system.bootId, oldest - 2);
   assert.equal(behind.snapshot_required, true);
   assert.deepEqual(behind.events, []);
@@ -322,7 +322,7 @@ test("the events after a point need the same boot and a number, and never repeat
 test("with no event yet, a client that saw none gets an empty continuation", () => {
   const { system } = newSystem();
   assert.equal(system.events.length, 0);
-  assert.deepEqual(system.eventsAfter(system.bootId, -1), { snapshot_required: false, events: [] });
+  assert.deepEqual(system.eventsAfter(system.bootId, 0), { snapshot_required: false, events: [] });
   assert.equal(system.eventsAfter(system.bootId, null).snapshot_required, true);
 });
 
@@ -332,7 +332,7 @@ test("the sequence of the events grows by one and keeps the optional fields only
   system.emit("B", "WARNING", { x: 1 }, "corr");
   system.emit("C", "ERROR", undefined, "");
   const [a, b, c] = system.events;
-  assert.deepEqual([a?.sequence, b?.sequence, c?.sequence], [0, 1, 2]);
+  assert.deepEqual([a?.sequence, b?.sequence, c?.sequence], [1, 2, 3]);
   assert.equal("payload" in (a as object), false);
   assert.equal("correlation_id" in (a as object), false);
   assert.deepEqual(b?.payload, { x: 1 });
