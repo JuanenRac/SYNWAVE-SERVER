@@ -33,6 +33,10 @@ All notable changes to this project are documented here.
 - Escalation: a critical alarm that nobody acknowledges is told again, to more people if wished (`SYNWAVE_NOTICE_ESCALATE_MINUTES`, off by default); no more than 10 notices a minute by e-mail and Telegram (`SYNWAVE_NOTICE_PER_MINUTE`).
 - `GET /api/v1/notifications` (state of each channel, without addresses or secrets) and `POST /api/v1/notifications/test` (administrator). The webhook body also carries `simulated`. Tried against stand-ins on the same computer only.
 
+### Changed
+
+- README (eight languages): number of automated tests brought up to date.
+
 ## [0.0.5] - Live readings, history, alarms, settings and packaged contracts
 
 - RF analyzer: the server reads SYNWAVE-RF-ANALYZER (read only) and offers it under `/api/v1/analyzer`, `/spectrum`, `/waterfall`, `/fm` and `/dab` with its own sessions and roles. Off until `SYNWAVE_ANALYZER_URL` is set; while it does not answer nothing is shown in its place. A DAB spectrum mask exceeded in two measurements in a row raises the warning `DAB_MASK_EXCEEDED`. Tried against a stand-in and against synthetic signals only, never with a receiver.
