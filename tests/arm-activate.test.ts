@@ -236,6 +236,17 @@ test("a refusal is a refusal, and it names why", () => bench_(async (bench, stan
   assert.equal(data(bench.get("/api/v1/preflight")).can_arm, false);
 }));
 
+test("a clock or a reference read as not met names the refusal and nothing is sent", () => bench_(async (bench, stand) => {
+  for (const [blockers, code] of [["CLOCKS_VALID REFERENCE_OK", "CLOCK_NOT_READY"], ["REFERENCE_OK", "REFERENCE_REQUIRED"]] as const) {
+    stand.blockers = blockers;
+    await step(bench);
+    const refused = armRequest(bench);
+    assert.equal(refused.status, 423);
+    assert.equal(error(refused).code, code);
+  }
+  assert.ok(!stand.orders.includes("arm"));
+}));
+
 for (const mode of ["silent", "idle"] as const) {
   test(`without a confirmation (${mode}) the order is unconfirmed, the RF is asked off and nothing is sent again`, () => bench_(async (bench, stand) => {
     stand.mode = mode;

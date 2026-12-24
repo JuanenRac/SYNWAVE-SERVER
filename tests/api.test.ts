@@ -280,7 +280,7 @@ test("events follow a sequence, and a gap or another boot asks for a snapshot", 
   for (const event of bench.system.events) assert.deepEqual(checkSchema(event, "event"), []);
   const after = data(bench.get(`/api/v1/events?boot_id=${boot}&sequence=0`));
   assert.equal(after.snapshot_required, false);
-  assert.equal(after.events.length, 1);
+  assert.deepEqual(after.events.map((event: { sequence: number }) => event.sequence), [1, 2], "sequence 0 gives every event of the boot");
   assert.equal(data(bench.get("/api/v1/events")).snapshot_required, true);
   assert.equal(data(bench.get("/api/v1/events?boot_id=other&sequence=0")).snapshot_required, true);
   for (let index = 0; index < 1100; index += 1) bench.system.inhibit();

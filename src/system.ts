@@ -259,7 +259,8 @@ export class System {
   readonly alarms = new Map<string, Alarm>();
   readonly events: Event[] = [];
   readonly audit: AuditEntry[] = [];
-  private sequence = 0;
+  /** The number of the next event. A boot starts at 1, so that sequence 0 asks for every event of it. */
+  private sequence = 1;
   private readonly transactions = new Map<string, Record_>();
   private readonly listeners = new Set<(event: Event) => void>();
   private readonly tickListeners = new Set<() => void>();
@@ -982,6 +983,10 @@ export class System {
       throw new ApiError("INVALID_STATE", "A mute is still pending.");
     }
     if (this.txRequest?.status === "REQUESTED") throw new ApiError("INVALID_STATE", "An order is still pending.");
+    // What the supervisor reads as not met is named here; it would refuse the order for it anyway.
+    const unmet = link.blockers() ?? [];
+    if (unmet.includes("CLOCKS_VALID")) throw new ApiError("CLOCK_NOT_READY");
+    if (unmet.includes("REFERENCE_OK")) throw new ApiError("REFERENCE_REQUIRED");
     return link;
   }
 

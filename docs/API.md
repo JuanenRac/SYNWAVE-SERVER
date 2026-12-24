@@ -216,7 +216,7 @@ With `SYNWAVE_METRICS_TOKEN_SHA256`, `GET /metrics` answers figures in the text 
 
 A client uses it to name the `actor` of its commands and to offer only what the role may do. The server still checks every command.
 
-`GET /api/v1/events?boot_id=<boot>&sequence=<last seen>` gives the events after that one (the sequence is 1 to 15 plain decimal digits), or `snapshot_required` when the server cannot give all of them.
+`GET /api/v1/events?boot_id=<boot>&sequence=<last seen>` gives the events after that one (the sequence is 1 to 15 plain decimal digits), or `snapshot_required` when the server cannot give all of them. The events of a boot are numbered from 1: `sequence=0` asks for every one of them.
 
 ## Commands
 
@@ -345,7 +345,7 @@ Both orders answer 202 and `tx_request` says how each one goes:
 | `REFUSED` | The supervisor did not take it; `detail` says why |
 | `UNCONFIRMED` | No answer or no such reading before the deadline (`SYNWAVE_MUTE_CONFIRM_MS`), or a critical alarm came first; a mute is asked |
 
-Refusals before anything is sent: `LOCAL_ONLY`, `FAULT_LATCHED`, `BUSY` (no fresh reading), `STALE_REVISION` (generation, boot, digest, or the summary changed: the unit is disarmed), `EXPIRED`, and `INVALID_STATE` (not disarmed and ready, no such arming, a mute or an order still pending). The supervisor has the last word in every case.
+Refusals before anything is sent: `LOCAL_ONLY`, `FAULT_LATCHED`, `CLOCK_NOT_READY`, `REFERENCE_REQUIRED`, `BUSY` (no fresh reading), `STALE_REVISION` (generation, boot, digest, or the summary changed: the unit is disarmed), `EXPIRED`, and `INVALID_STATE` (not disarmed and ready, no such arming, a mute or an order still pending). The supervisor has the last word in every case.
 
 `stop` needs the permission `inhibit`, like the request to mute, and like it is never held back by its age, by a full server or by failed authentications. It drops any arming and any pending order and carries `mute_request`: only `CONFIRMED` says that it is stopped. A simulated unit on air reads `canonical_state` `TX_ACTIVE` and `rf_condition` `ACTIVE`; `transmit` stays `inhibited`, because nothing real is ever on air.
 
@@ -368,10 +368,15 @@ them yet.
 | `STALE_COMMAND` | 409 | Time of the command outside the window |
 | `ID_CONFLICT` | 409 | Identifier already used for something else |
 | `INVALID_STATE` | 409 | The current state does not allow it |
-| `EXPIRED` | 409 | Not given yet: the time for it ran out |
+| `EXPIRED` | 409 | The time of an arming ran out |
 | `INCOMPATIBLE_HARDWARE` | 422 | The validation did not pass; `details.report` says why |
-| `MODE_NOT_SUPPORTED`, `UNSUPPORTED_CAPABILITY`, `RF_PLAN_CONFLICT`, `PA_ROUTE_UNAVAILABLE`, `CALIBRATION_INVALID`, `INTEGRITY_ERROR` | 422 | Not given yet |
-| `RF_CHAIN_OPEN`, `CLOCK_NOT_READY`, `SYNC_NOT_READY`, `REFERENCE_REQUIRED`, `FAULT_LATCHED`, `LOCAL_ONLY` | 423 | Not given yet |
+| `RF_PLAN_CONFLICT` | 422 | The frequency plan of the settings conflicts; `details.errors` says why |
+| `UNSUPPORTED_CAPABILITY` | 422 | This unit does not do that, for example arming that is switched off |
+| `MODE_NOT_SUPPORTED`, `PA_ROUTE_UNAVAILABLE`, `CALIBRATION_INVALID`, `INTEGRITY_ERROR` | 422 | Not given yet |
+| `FAULT_LATCHED` | 423 | A latched fault has to be recovered first |
+| `LOCAL_ONLY` | 423 | Only the local operator may do that now |
+| `CLOCK_NOT_READY`, `REFERENCE_REQUIRED` | 423 | The supervisor reads the clocks or the time reference as not met (arm and activate) |
+| `RF_CHAIN_OPEN`, `SYNC_NOT_READY` | 423 | Not given yet |
 | `INTERLOCK_OPEN` | 423 | A safety condition does not hold; `details.blockers` names them |
 | `RESOURCE_EXHAUSTED` | 429 | Too many commands or transactions kept |
 | `RATE_LIMITED` | 429 | Too many failed authentications |
