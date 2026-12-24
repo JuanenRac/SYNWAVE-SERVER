@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- `tools/sign_package.mjs` also signs the wheel of SYNWAVE-RF-ANALYZER, so that the installer of SYNWAVE-OS can verify it.
 - The administrator, as well as the engineer, may add, change and remove streaming stations (permission `configure` or `administer`). A PIN session of the screen still may not.
 
 ## [0.0.6] - Screen PIN, level ceiling and DAB multiplex apply
