@@ -1995,7 +1995,7 @@ paths:
       operationId: applyDabMultiplex
       tags: [commands]
       summary: "Apply a multiplex configuration to the DAB chain"
-      description: "parameters carry multiplex, the whole text of multiplex.conf (at most 65536 bytes; this route takes a body of up to 160 kB), and confirm true. The server checks its shape and hands it to the chain service, which checks it with the multiplexer, starts it again and keeps the one before when the new one does not run. INVALID_SCHEMA with details.reason for a text that is not accepted; INVALID_STATE with details.reason confirmation_required, apply_not_enabled, chain_not_reporting or request_pending. Accepted and refused orders are written to the audit, and so is the result. Simulation: nothing is transmitted."
+      description: "parameters carry multiplex, the whole text of multiplex.conf (at most 65536 bytes; this route takes a body of up to 160 kB), network, the network settings of the chain as one object (ChainNetworkSettings), or both, and confirm true. With network alone the multiplex in use stays; without it the network settings in use stay. network is refused with details.reason network_not_taken while the chain service does not say that it takes it. The server checks its shape and hands it to the chain service, which checks it with the multiplexer, starts it again and keeps the one before when the new one does not run. INVALID_SCHEMA with details.reason for a text that is not accepted; INVALID_STATE with details.reason confirmation_required, apply_not_enabled, chain_not_reporting or request_pending. Accepted and refused orders are written to the audit, and so is the result. Simulation: nothing is transmitted."
       x-synwave-permission: configure
       x-synwave-action: multiplex.apply
       x-synwave-target: multiplex
@@ -2940,9 +2940,11 @@ components:
           type: string
     ApplyMultiplexParameters:
       type: object
-      description: "The parameters of multiplex.apply."
-      required: [multiplex, confirm]
+      required: [confirm]
+      description: "The parameters of multiplex.apply. multiplex, network or both are given."
       properties:
+        network:
+          $ref: "#/components/schemas/ChainNetworkSettings"
         multiplex:
           type: string
           minLength: 1
@@ -2962,8 +2964,11 @@ components:
     DabMultiplexView:
       type: object
       description: "Applying a multiplex configuration to the DAB chain service of this computer. Unknown is null. Off unless the server and the service are both told to."
-      required: [enabled, origin, link, state, action, request_id, detail, revision, can_apply, can_revert]
+      required: [enabled, origin, link, state, action, request_id, detail, revision, can_apply, can_revert, takes_network]
       properties:
+        takes_network:
+          type: boolean
+          description: "The chain service says that it takes network settings with an apply."
         enabled:
           type: boolean
           description: "The server is set up to hand configurations over."
@@ -3909,6 +3914,65 @@ components:
             $ref: "../schemas/dab-telemetry.schema.json"
         chain:
           $ref: "#/components/schemas/DabChain"
+    ChainNetworkSettings:
+      type: object
+      description: "The network use of the DAB chain: ZeroMQ encoder inputs, live changes of the multiplex and further EDI destinations. Everything is off unless it is written. An apply replaces the whole object. ZeroMQ and EDI have no password and no encryption."
+      required: [zmq_enabled, watch_multiplex, inputs, destinations]
+      properties:
+        zmq_enabled:
+          type: boolean
+        watch_multiplex:
+          type: boolean
+          description: "Changed labels and service information are taken without stopping."
+        inputs:
+          type: array
+          maxItems: 64
+          description: "ZeroMQ encoder inputs, one for a sub-channel and one for a port."
+          items:
+            type: object
+            required: [subchannel, address, port]
+            properties:
+              subchannel:
+                type: integer
+                minimum: 0
+                maximum: 63
+              address:
+                type: string
+                description: "An IPv4 address as four numbers."
+              port:
+                type: integer
+                minimum: 1
+                maximum: 65535
+        destinations:
+          type: array
+          maxItems: 16
+          items:
+            type: object
+            required: [id, kind, address, port, pft, fec, enabled]
+            properties:
+              id:
+                type: integer
+                minimum: 1
+                maximum: 16
+              kind:
+                type: string
+                enum: [udp, tcp]
+              address:
+                type: string
+              port:
+                type: integer
+                minimum: 1
+                maximum: 65535
+              pft:
+                type: boolean
+                description: "UDP only."
+              fec:
+                type: [integer, "null"]
+                minimum: 0
+                maximum: 5
+                description: "Lost PFT fragments made good; only with pft."
+              enabled:
+                type: boolean
     DabChain:
       type: object
       description: "The DAB chain service of this computer (encoder and multiplexer), as its statistics file says. Present only when the server is told where that file is. Unless link is ok nothing of the file is shown: the figures are null and the lists empty."
@@ -3995,6 +4059,11 @@ components:
                 description: "Highest sample of the left channel, 0 to 32767, as an encoder reports it over ZeroMQ; null from any other source."
               level_right:
                 type: [integer, "null"]
+        network:
+          anyOf:
+            - $ref: "#/components/schemas/ChainNetworkSettings"
+            - type: "null"
+          description: "The network settings in use; null from a service that does not write them."
         multiplex_updates:
           type: [integer, "null"]
           description: "Changed multiplex files taken without stopping (watch_multiplex); null from a service that does not write it."

@@ -185,3 +185,17 @@ test("the multiplex as a whole is changed by who configures, and levels are read
     assert.ok(actions.includes(action), action);
   }
 });
+
+test("the network settings of the multiplex go to the service, with their switch and in the audit", async (context) => {
+  const { call, seen, built } = await bench(context);
+  const settings = { zmq_enabled: true, destinations: [{ id: 1, kind: "udp", address: "192.0.2.10", port: 12000, enabled: true }] };
+  assert.equal((await call("/network", "viewer", settings)).status, 403);
+  assert.equal((await call("/network", "engineer", settings)).status, 200);
+  assert.deepEqual([seen.at(-1)!.method, seen.at(-1)!.url, JSON.parse(seen.at(-1)!.body)], ["PUT", "/network", settings]);
+  assert.ok(built.system.audit.some((entry) => entry.action === "station.network" && entry.outcome === "ACCEPTED"));
+  assert.equal((await call("/switches", "engineer", { network: false })).status, 200);
+  const refused = (await (await call("/network", "engineer", { zmq_enabled: true })).json()) as any;
+  assert.equal(refused.error.details.reason, "feature_off");
+  assert.equal((await call("/network", "engineer", { zmq_enabled: false, watch_multiplex: false, destinations: [] })).status, 200);
+  for (const on of [{}, { destinations: [{ id: 1 }] }, { zmq_enabled: false, inputs: [] }]) assert.equal((await call("/network", "engineer", on)).status, 409);
+});

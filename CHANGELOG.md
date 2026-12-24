@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- Network settings of the DAB chain from the server: `POST /api/stations/network` (switch `network`) for the multiplex of the stations, `multiplex.apply` also takes `network`, and the telemetry and the view of the multiplex say `network` and `takes_network`.
+
 - A level written by hand above the licensed limit is now refused with the reason and the limit, instead of being taken and cut at the output.
 - Multiplex editor of the streaming stations: every function has a switch (`POST /api/stations/switches`, kept in the data folder and the backups, audited); an order of a function that is off is refused with `feature_off`, and turning something off never is. `channel_mode` of a station is checked and passed to a station service that says it takes it.
 - DAB chain: `GET /api/v1/telemetry/dab` shows the further EDI destinations, the live multiplex changes, the levels of a ZeroMQ encoder and the input state `disabled` (a chain with that state was read as invalid before).

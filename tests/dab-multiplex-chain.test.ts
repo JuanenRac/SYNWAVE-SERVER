@@ -76,8 +76,25 @@ test("apply, refuse and go back with the real chain service", { skip: mux === ""
   send("revert");
   const back = await until(["rejected", "applied", "rolled_back"]);
   assert.deepEqual([back.state, back.revision, label()], ["applied", start.revision, "SYNWAVE Lab"], back.detail ?? "");
+
+  // Network settings alone: the multiplex in use stays, and the chain says what it uses.
+  assert.equal(view().takes_network, true);
+  const network = {
+    zmq_enabled: false, watch_multiplex: true, inputs: [],
+    destinations: [{ id: 1, kind: "udp", address: "127.0.0.1", port: 9, pft: false, fec: null, enabled: false }],
+  };
+  const answer = call("POST", "/api/v1/dab/multiplex", {
+    command_id: randomUUID(), actor: "engineer-1", target: "multiplex", action: "multiplex.apply",
+    timestamp_utc: new Date().toISOString(), parameters: { confirm: true, network },
+  });
+  assert.equal(answer.status, 200, JSON.stringify(answer.body));
+  const taken = await until(["rejected", "applied", "rolled_back"]);
+  assert.deepEqual([taken.state, taken.revision], ["applied", start.revision], taken.detail ?? "");
+  const used = () => (data(call("GET", "/api/v1/telemetry/dab")).chain as { network: unknown }).network;
+  for (let tries = 0; tries < 50 && used() === null; tries += 1) await sleep(100);
+  assert.deepEqual(used(), network);
   system.tick();
   const results = system.audit.filter((entry) => entry.action === "multiplex.result").map((entry) => entry.outcome);
-  assert.deepEqual(results, ["REJECTED", "APPLIED", "APPLIED"]);
+  assert.deepEqual(results, ["REJECTED", "APPLIED", "APPLIED", "APPLIED"]);
   assert.equal(readFileSync(join(folder, "multiplex.conf"), "utf8"), original);
 });
