@@ -581,3 +581,22 @@ Not part of `/api/v1` nor of the OpenAPI contract yet. Answers have the usual en
 | `POST /api/stations/preview` | `configure` or `administer` | measure (and listen to, as station 0) a stream that is not in the multiplex, or stop with `{}` |
 
 `sbr` (true or false) in the body of an add or a change asks for HE-AAC (SBR) on that station. It is off as shipped: the server never adds it, and refuses any other value. It is meant for about 32 to 80 kbit/s and has only been checked with software decoders. A station service that offers it says `"sbr_available": true` in its `report`; one that does not refuses the field.
+
+## Output level timetable
+
+The output level of `fm.1` by time of day. It only lowers: the level in force is the least of the level setting `fm.1.level_db`, the licensed limit of the
+administrator and the scheduled level. It switches no RF on, writes no setting and leaves mute, faults and protections as they are. It is off from the
+factory. Without a synchronised clock the level in force stays. Every change of level is audited (`power.level`) and announced (`POWER_LEVEL_CHANGED`).
+
+Simulation: the level is that of the simulated output. No transmitter is commanded, and the real chain has no command to change the level with the RF on
+(the level setting is applied with the RF off).
+
+| Route | Permission | Body and answer |
+|---|---|---|
+| `GET /api/power/timetable` | `read` | `revision`, `timetable`, `max_level_db`, `configured_level_db`, `level_db` (in force), `target_level_db`, `reason` (`off`, `week`, `date`, `override`, `default`, `clock`), `ramping`, `on_air`, `clock`, `simulated` |
+| `POST /api/power/timetable` | `configure` | `base_revision`, `timetable` |
+| `POST /api/power/limit` | `level_ceiling` | `base_revision`, `max_level_db` (-60 to 0, or null) |
+
+`timetable`: `enabled`, `week` and `dates` (slots of `enabled`, `level_db`, `from`, `to`, `priority` and `days` 1 Monday to 7 Sunday, or `date`),
+`default_level_db`, `override_level_db`, `override_until` (`YYYY-MM-DDTHH:MM` of the station) and `ramp_seconds` (0 to 600). A dated slot goes before the
+week, then the higher priority; an end before the start goes past midnight; the override goes before all. A level above the limit is refused.

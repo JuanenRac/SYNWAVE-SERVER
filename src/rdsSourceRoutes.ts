@@ -25,9 +25,15 @@ export function rdsSourceRoutes(api: Api): Router {
     const answer = api.refusal(thrown);
     response.status(answer.status).set("Cache-Control", "no-store").json(answer.body);
   };
+  // Looking is limited too, well above what a page that asks every few seconds needs.
+  const reads = rateLimit({
+    windowMs: 60_000, limit: 240, standardHeaders: false, legacyHeaders: false,
+    keyGenerator: (request) => ipKeyGenerator(api.clientAddress(request)),
+    handler: (_request, response) => refused(response, new ApiError("RATE_LIMITED")),
+  });
   const send = (response: Response, data: unknown) => response.status(200).set("Cache-Control", "no-store").json(api.reply(data).body);
 
-  router.get("/", (request: Request, response: Response) => {
+  router.get("/", reads, (request: Request, response: Response) => {
     try {
       authorise(api.security, api.authenticate(api.clientAddress(request), request.headers.authorization), "read");
       send(response, api.system.rdsSourcesView());
