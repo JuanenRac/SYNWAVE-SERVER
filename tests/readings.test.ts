@@ -31,6 +31,13 @@ test("every quantity of the catalog is read, says it is simulated and fits the c
   assert.deepEqual(checkSchema(data(bench.get("/api/v1/telemetry/catalog")), "quantity-catalog"), []);
 });
 
+test("the quantities of the catalog 1.2 have a simulated figure", () => {
+  const bench = build();
+  for (const [id, instance] of [["supply.load_shed"], ["thermal.heatsink_base_temperature"], ["fans.running_hours", "1"], ["fans.running_hours", "2"], ["frequency.level_ceiling"]] as [string, string?][]) {
+    assert.equal(one(bench, id, instance).quality, "VALID", id);
+  }
+});
+
 test("without a pretend carrier there is no power on air and what cannot be known is null, not zero", () => {
   const bench = build();
   assert.equal(one(bench, "pa.forward_power", "1").value, 0);
