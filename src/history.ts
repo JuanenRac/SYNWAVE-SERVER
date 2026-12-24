@@ -7,7 +7,7 @@
 // UTC day of the data folder, kept for a number of days. Without a data folder
 // only the latest lines are kept in memory. A figure that is not VALID is kept
 // as null, so that an old one is never drawn as measured.
-import { appendFileSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { appendFileSync, mkdirSync, readdirSync, readFileSync, rmSync, statfsSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { QUANTITIES } from "./catalog.ts";
 import { ApiError } from "./errors.ts";
@@ -18,6 +18,10 @@ export const POINTS_MAX = 5000;
 export const CSV_ROWS_MAX = 100_000;
 const SPAN_MAX_MS = 31 * 86_400_000;
 const MEMORY_LINES = 720;
+/** Most days the setting takes. */
+const DAYS_MAX = 365;
+/** Part of the volume the history never grows into. */
+const DISK_RESERVE = 0.1;
 const DAY_FILE = /^(\d{4}-\d{2}-\d{2})\.jsonl$/;
 /** A full UTC time; anything else is refused. */
 const UTC = /^20\d\d-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d{1,3})?)?Z$/;
@@ -34,6 +38,22 @@ interface Line {
 const keyOf = (reading: Reading): Key => (reading.instance === undefined ? reading.metric_id : `${reading.metric_id}#${reading.instance}`);
 const unitOf = (metric: string) => QUANTITIES.find((quantity) => quantity.id === metric)?.unit;
 const dayOf = (t: number) => new Date(t).toISOString().slice(0, 10);
+
+export interface DiskSpace {
+  free_bytes: number;
+  total_bytes: number;
+}
+
+/** The space of the volume of a folder; null when it cannot be read. */
+export function diskOf(folder: string): DiskSpace | null {
+  if (folder === "") return null;
+  try {
+    const found = statfsSync(folder);
+    return { free_bytes: found.bavail * found.bsize, total_bytes: found.blocks * found.bsize };
+  } catch {
+    return null;
+  }
+}
 
 export interface Range {
   from: number;
@@ -66,6 +86,9 @@ export class History {
   /** Days of history kept; the settings may change it. */
   days: () => number;
   saveFailed = false;
+  /** Bytes of the last line written, to tell what a day takes. */
+  private lineBytes = 0;
+  disk: (folder: string) => DiskSpace | null = diskOf;
 
   constructor(clock: Clock, dataDir: string, intervalMs: number, days: () => number) {
     this.clock = clock;
@@ -92,9 +115,11 @@ export class History {
     try {
       const day = dayOf(t);
       const header = JSON.stringify({ k: [...values.keys()], o: origin });
+      const line = `${JSON.stringify({ t, v: [...values.values()] })}\n`;
+      this.lineBytes = Buffer.byteLength(line);
       let text = "";
       if (day !== this.day || header !== this.header) text += `${header}\n`;
-      text += `${JSON.stringify({ t, v: [...values.values()] })}\n`;
+      text += line;
       // A line cut short by a power failure must not swallow the next one.
       appendFileSync(join(this.folder, `${day}.jsonl`), day !== this.day ? `\n${text}` : text, { mode: 0o600 });
       if (day !== this.day) this.prune(t);
@@ -106,6 +131,26 @@ export class History {
       this.saveFailed = true;
       this.header = "";
     }
+  }
+
+  /**
+   * How many days of history the disk has room for: what the history takes now and what is free, less a tenth of the
+   * volume, over what a day takes. Null without a data folder, before the first line or when the disk cannot be read.
+   */
+  space(): { bytes_per_day: number; used_bytes: number; days_max: number } | null {
+    const disk = this.folder === null ? null : this.disk(this.folder);
+    if (disk === null || this.lineBytes === 0) return null;
+    let used = 0;
+    try {
+      for (const name of readdirSync(this.folder as string)) {
+        if (DAY_FILE.test(name)) used += statSync(join(this.folder as string, name)).size;
+      }
+    } catch {
+      return null;
+    }
+    const perDay = Math.ceil((this.lineBytes * 86_400_000) / Math.max(this.intervalMs, 1));
+    const room = disk.free_bytes + used - disk.total_bytes * DISK_RESERVE;
+    return { bytes_per_day: perDay, used_bytes: used, days_max: Math.min(DAYS_MAX, Math.max(1, Math.floor(room / perDay))) };
   }
 
   private prune(now: number): void {

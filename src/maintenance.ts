@@ -6,8 +6,8 @@
 // The server program itself, for an administrator: information and health, the
 // log, a diagnostics bundle without secrets and a restart. Nothing here touches
 // the transmitter.
+import { diskOf } from "./history.ts";
 import express, { type Request, type Response, type Router } from "express";
-import { statfsSync } from "node:fs";
 import { arch, freemem, loadavg, platform, release, totalmem, uptime } from "node:os";
 import { refuse } from "./accounts.ts";
 import type { Api } from "./api.ts";
@@ -28,16 +28,6 @@ export interface Maintenance {
   restart?: () => void;
   /** Whether the broker answers; absent when no broker is configured. */
   mqttConnected?: () => boolean;
-}
-
-function diskOf(folder: string): { free_bytes: number; total_bytes: number } | null {
-  if (folder === "") return null;
-  try {
-    const found = statfsSync(folder);
-    return { free_bytes: found.bavail * found.bsize, total_bytes: found.blocks * found.bsize };
-  } catch {
-    return null;
-  }
 }
 
 export function systemInfo(api: Api, maintenance: Maintenance): Record<string, unknown> {

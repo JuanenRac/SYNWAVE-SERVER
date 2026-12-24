@@ -50,7 +50,11 @@ export function analyzerRoutes(api: Api): Router {
       api.system.record({ actor: identity.actor, role: identity.role, action: "analyzer.tune", target: "analyzer", outcome });
     try {
       const permissions = permissionsOf(api.security, identity);
-      if (!permissions.configure.includes(identity.role) && !permissions.administer.includes(identity.role)) throw new ApiError("PERMISSION_DENIED");
+      // The maintenance account also tunes: it only moves where the receiver listens. Not from the screen.
+      const maintenance = identity.role === "service" && identity.screen !== true && identity.panel !== true;
+      if (!maintenance && !permissions.configure.includes(identity.role) && !permissions.administer.includes(identity.role)) {
+        throw new ApiError("PERMISSION_DENIED");
+      }
       // The body is read only once the order is allowed.
       await new Promise<void>((done, fail) => small(request, response, (error?: unknown) =>
         (error ? fail(new ApiError((error as { status?: number }).status === 413 ? "PAYLOAD_TOO_LARGE" : "INVALID_SCHEMA")) : done())));
