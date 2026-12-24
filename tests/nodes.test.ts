@@ -126,7 +126,7 @@ test("the enrolled nodes outlive a restart, travel in a backup and a file that i
 
   const backup = await makeBackup(again.system, again.api.accounts, "a long passphrase");
   again.system.nodes.remove("pa-1", "admin-1");
-  await restoreBackup(again.system, again.api.accounts, "a long passphrase", backup);
+  await restoreBackup(again.system, again.api.accounts, "a long passphrase", backup, true);
   assert.equal(status(again, "pa-1"), "online");
 
   writeFileSync(join(data, "nodes.json"), "{\"version\":1,\"nodes\":[{}]}");

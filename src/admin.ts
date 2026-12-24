@@ -144,7 +144,8 @@ export function adminRoutes(api: Api): Router {
   route("post", "/admin/backup", "backup.create", "administrator", ({ fields }) => makeBackup(api.system, accounts, fields.passphrase));
   route("post", "/admin/backup/restore", "backup.restore", "administrator", async ({ fields }) => {
     confirmed(fields);
-    await restoreBackup(api.system, accounts, fields.passphrase, fields.backup);
+    const tokenAdministrator = api.security.users.some((user) => user.role === "administrator");
+    await restoreBackup(api.system, accounts, fields.passphrase, fields.backup, tokenAdministrator);
     return { config_generation: api.system.generation };
   }, large);
 

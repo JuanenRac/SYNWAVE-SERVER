@@ -44,8 +44,11 @@ export async function makeBackup(system: System, accounts: Accounts, passphrase:
   return { format: FORMAT, version: 1, salt: salt.toString("hex"), iv: iv.toString("hex"), tag: cipher.getAuthTag().toString("hex"), data: data.toString("base64") };
 }
 
-/** All or nothing: everything is read and checked before anything changes. */
-export async function restoreBackup(system: System, accounts: Accounts, passphrase: unknown, document: unknown): Promise<void> {
+/**
+ * All or nothing: everything is read and checked before anything changes. `tokenAdministrator` says whether the security
+ * file has an administrator; without one the backup has to bring an enabled administrator, or nobody could manage the users.
+ */
+export async function restoreBackup(system: System, accounts: Accounts, passphrase: unknown, document: unknown, tokenAdministrator: boolean): Promise<void> {
   const secret = passphraseOf(passphrase);
   if (!isObject(document) || document.format !== FORMAT || document.version !== 1 ||
     !["salt", "iv", "tag", "data"].every((key) => typeof document[key] === "string")) throw refuse("INVALID_SCHEMA", "bad_backup");
@@ -76,6 +79,9 @@ export async function restoreBackup(system: System, accounts: Accounts, passphra
     if (parts.inputs !== undefined) inputs = parseInputsDocument(parts.inputs);
   } catch {
     throw refuse("INVALID_SCHEMA", "bad_backup");
+  }
+  if (!tokenAdministrator && !users.some((user) => user.role === "administrator" && !user.disabled)) {
+    throw refuse("INVALID_STATE", "no_administrator");
   }
   const takeUsers = accounts.prepareImport(users);
   system.restoreBackup(state);
