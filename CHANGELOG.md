@@ -8,6 +8,7 @@ All notable changes to this project are documented here.
 - Streaming stations: `sbr` (HE-AAC) is passed to the station service when a person writes it in an add or a change, as true or false only; off as shipped and never added by the server. It has only been checked with software decoders and needs a station service that offers it.
 - `tools/sign_package.mjs` also signs the wheel of SYNWAVE-RF-ANALYZER, so that the installer of SYNWAVE-OS can verify it.
 - The administrator, as well as the engineer, may add, change and remove streaming stations (permission `configure` or `administer`). A PIN session of the screen still may not.
+- README (eight languages): the number of automated tests is the one the CI of main runs.
 
 ## [0.0.6] - Screen PIN, level ceiling and DAB multiplex apply
 
