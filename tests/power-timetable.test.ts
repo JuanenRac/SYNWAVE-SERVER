@@ -122,6 +122,13 @@ test("the routes ask for the role that may change each thing, and the output nev
     assert.equal(view.simulated, true);
     bench.advance(1000);
     assert.equal(bench.system.simulator.levelCap, -20);
+    // Looking is limited, on this route and on the one of the data sources.
+    for (const route of [`${base}/timetable`, base.replace("/api/power", "/api/rds/sources")]) {
+      const headers = { Authorization: `Bearer ${TOKENS.viewer}` };
+      let last = 200;
+      for (let i = 0; i < 260 && last === 200; i += 1) last = (await fetch(route, { headers })).status;
+      assert.equal(last, 429, route);
+    }
   } finally {
     server.close();
     server.closeAllConnections();

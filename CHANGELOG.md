@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- Reading the data sources of RDS and the output level timetable is rate limited, as their orders already were.
 - Output level timetable (off from the factory): weekly slots, date exceptions, an override until a set time and a ramp, under a licensed limit the administrator sets. It only lowers the level, switches nothing on and is audited. Simulated output only.
 - RDS: a name frame or a timed name may hold placeholders longer than 8 characters; only the rest has to fit, and the result is cut once filled.
 - History: the factory value is now 24 hours (`system.history_days` 1) instead of 30 days, still editable. An installation that never chose and already holds more than two days keeps 30, so that nothing is removed by the upgrade.
