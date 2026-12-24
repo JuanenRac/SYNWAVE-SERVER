@@ -22,6 +22,9 @@ import { parseState, type SavedState } from "./state.ts";
 import { JsonFile } from "./store.ts";
 import { violations } from "./limits.ts";
 import { holdoverRemaining } from "./reference.ts";
+import { factoryValues, settingsCatalog } from "./catalog.ts";
+import { CHANGES_MAX, checkChanges, specOf, writtenSettings, type SettingError } from "./settings.ts";
+import type { Permissions } from "./security.ts";
 import { alarmOf, LEVELS, LimitMonitor, withOverrides, type Level } from "./watch.ts";
 import { ProgrammeService } from "./programme/service.ts";
 import { RdsService } from "./rds.ts";
@@ -148,6 +151,9 @@ export class System {
   readonly inputs: InputsService;
   generation = 0;
   settings: Settings = {};
+  /** The settings of the catalog that were written, and those before the last change. */
+  private written: Settings = {};
+  private previous: Settings | null = null;
   transmitter: TransmitterState = "STOPPED";
   muteRequest: MuteRequest | null = null;
   /** When the count without a time reference started; null while there is one. */
@@ -184,7 +190,7 @@ export class System {
     this.nodes = new NodeRegistry(clock, this.nodeSource, config.freshnessMs, config.dataDir, (type, severity, payload) => this.emit(type, severity, payload));
     this.inputs = new InputsService(clock, this.inputSource, config.dataDir, (type, payload) => this.emit(type, "INFO", payload),
       () => this.programme.view().programme.audio_source ?? null);
-    this.history = new History(clock, config.dataDir, config.historyIntervalMs, () => config.historyDays);
+    this.history = new History(clock, config.dataDir, config.historyIntervalMs, () => Number(this.written["system.history_days"] ?? config.historyDays));
     this.tick();
     if (!restored || this.programme.loadFailed || this.rds.loadFailed || this.nodes.loadFailed || this.inputs.loadFailed) this.raise("STATE_NOT_RESTORED");
   }
@@ -207,6 +213,8 @@ export class System {
     this.generation = saved.generation;
     this.settings = { ...saved.settings };
     this.simulator.restore(this.settings);
+    this.previous = saved.previous_values == null ? null : writtenSettings(saved.previous_values);
+    this.useValues(writtenSettings(saved.values ?? {}) ?? {});
     this.alarms.clear();
     for (const alarm of saved.alarms) this.alarms.set(alarm.alarm_id, { ...alarm });
     this.audit.length = 0;
@@ -224,6 +232,7 @@ export class System {
       alarms: [...this.alarms.values()].map((alarm) => ({ ...alarm })), audit: [...this.audit],
       mute: mute === null ? null : { status: mute.status, requestedAt: mute.requestedAt, deadline: mute.deadline, mismatch: mute.mismatch },
       reference_lost_at: this.referenceLostAt,
+      values: { ...this.written }, previous_values: this.previous === null ? null : { ...this.previous },
     };
   }
 
@@ -262,10 +271,102 @@ export class System {
     this.mergeAudit(saved.audit);
     this.settings = { ...saved.settings };
     this.simulator.restore(this.settings);
+    this.previous = { ...this.written };
+    this.useValues(writtenSettings(saved.values ?? {}) ?? {});
     // A new generation, so that anything built on the old configuration is refused.
     this.generation = Math.max(this.generation, saved.generation) + 1;
     if ([...this.alarms.values()].some((alarm) => alarm.active && alarm.severity === "CRITICAL")) this.moveTransmitter("FAULT_MUTED");
     this.emit("CONFIG_RESTORED", "WARNING", { generation: this.generation });
+  }
+
+  private useValues(written: Settings): void {
+    this.written = written;
+    this.simulator.values = { ...factoryValues(), ...written };
+  }
+
+  /** True only when RF is confirmed off; null when it cannot be known. A pretend carrier counts as RF on. */
+  rfOff(): boolean | null {
+    const mute = this.simulator.muteConfirmed();
+    const disarmed = this.simulator.disarmed();
+    if (mute === null || disarmed === null) return null;
+    const carrier = this.config.simulatorCarrier && this.muteRequest === null;
+    return mute && disarmed && !carrier && this.transmitter !== "TX_ACTIVE";
+  }
+
+  settingsView() {
+    return {
+      settings_version: settingsCatalog.settings_version, generation: this.generation, rf_off: this.rfOff(),
+      can_rollback: this.previous !== null, values: { ...this.simulator.values },
+    };
+  }
+
+  private baseGeneration(value: unknown): void {
+    if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
+      throw new ApiError("INVALID_SCHEMA", "base_generation must be a whole number.");
+    }
+    if (value !== this.generation) throw new ApiError("STALE_REVISION");
+  }
+
+  /**
+   * Writes settings of the catalog: checked as a whole, confirmed when it is not a live change, audited setting by setting.
+   * Nothing here arms or starts emission.
+   */
+  writeSettings(who: { actor: string; role: AuditEntry["role"] }, permissions: Permissions, base: unknown, changes: unknown, confirm: unknown) {
+    this.baseGeneration(base);
+    if (typeof changes !== "object" || changes === null || Array.isArray(changes) || Object.keys(changes).length === 0 ||
+      Object.keys(changes).length > CHANGES_MAX) {
+      throw new ApiError("INVALID_SCHEMA", `changes holds 1 to ${CHANGES_MAX} settings.`);
+    }
+    return this.change(who, permissions, changes as Record<string, unknown>, confirm, { ...this.written, ...changes as Settings });
+  }
+
+  /** Puts the values before the last change back, with the same checks. */
+  rollbackSettings(who: { actor: string; role: AuditEntry["role"] }, permissions: Permissions, base: unknown, confirm: unknown) {
+    this.baseGeneration(base);
+    const previous = this.previous;
+    if (previous === null) throw new ApiError("INVALID_STATE", "There is nothing to go back to.");
+    const factory = factoryValues();
+    // An alarm limit that was not written before has no factory value: it is taken away, which needs no value check.
+    const undone = Object.fromEntries(Object.keys({ ...this.written, ...previous })
+      .filter((key) => this.written[key] !== previous[key] && (previous[key] ?? factory[key]) !== undefined)
+      .map((key) => [key, previous[key] ?? factory[key]]));
+    return this.change(who, permissions, undone, confirm, { ...previous });
+  }
+
+  private change(who: { actor: string; role: AuditEntry["role"] }, permissions: Permissions, changes: Record<string, unknown>,
+    confirm: unknown, next: Settings) {
+    const errors: SettingError[] = checkChanges(changes, {
+      current: this.written, roles: [who.role as never], rfOff: this.rfOff(), permissions,
+    });
+    if (errors.length > 0) {
+      const code = (["PERMISSION_DENIED", "INVALID_SCHEMA", "RF_PLAN_CONFLICT", "INVALID_STATE"] as const)
+        .find((item) => errors.some((error) => error.setting !== "" && error.code === item)) ?? "INVALID_SCHEMA";
+      throw new ApiError(code, "The change is refused; nothing was applied.", { errors });
+    }
+    const before = this.simulator.values;
+    const gaps = Object.keys(changes).filter((key) => before[key] !== changes[key] && specOf(key)?.apply !== "live")
+      .map((key) => ({ setting: key, apply: specOf(key)?.apply }));
+    if (gaps.length > 0 && confirm !== true) {
+      throw new ApiError("INVALID_STATE", "This change needs confirm.", { reason: "confirmation_required", settings: gaps });
+    }
+    const after: Settings = { ...factoryValues(), ...next };
+    // A key may also disappear: an alarm limit of the installation taken away by going back. It needs its permission too.
+    const altered = Object.keys({ ...before, ...after }).filter((key) => before[key] !== after[key]);
+    const removed = altered.filter((key) => after[key] === undefined);
+    if (removed.some((key) => !permissions[specOf(key)?.permission as keyof Permissions]?.includes(who.role as never))) {
+      throw new ApiError("PERMISSION_DENIED", "The change is refused; nothing was applied.");
+    }
+    this.previous = { ...this.written };
+    this.useValues(next);
+    this.generation += 1;
+    for (const key of altered) {
+      this.record({
+        actor: who.actor, role: who.role, action: "settings.change", target: key, outcome: "ACCEPTED",
+        reason: `${JSON.stringify(before[key] ?? null)} -> ${JSON.stringify(after[key] ?? null)}`,
+      });
+    }
+    this.emit("SETTINGS_CHANGED", "INFO", { generation: this.generation, settings: altered, actor: who.actor });
+    return this.settingsView();
   }
 
   subscribe(listener: (event: Event) => void): () => void {
@@ -606,6 +707,9 @@ export class System {
     if (!this.config.transactionsEnabled) throw new ApiError("INVALID_STATE", "Configuration transactions are switched off.");
     if (Object.keys(settings).length > this.config.transactionMaxSettings) {
       throw new ApiError("INVALID_SCHEMA", `A transaction may carry at most ${this.config.transactionMaxSettings} settings.`);
+    }
+    if (Object.keys(settings).some((key) => specOf(key) !== null)) {
+      throw new ApiError("INVALID_SCHEMA", "A setting of the catalog is written with /api/v1/settings.");
     }
     if (baseGeneration !== this.generation) throw new ApiError("STALE_REVISION");
     const open = [...this.transactions.values()].filter((record) => UNCOMMITTED.includes(record.txn.state)).length;

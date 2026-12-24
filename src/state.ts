@@ -7,6 +7,7 @@
 // force, the alarms (latched faults included), the audit and the last request
 // to mute. Events, open transactions and command results belong to one boot.
 import { isObject } from "./schema.ts";
+import { writtenSettings } from "./settings.ts";
 import type { Settings } from "./simulator.ts";
 import type { Alarm, AuditEntry, MuteStatus } from "./system.ts";
 
@@ -19,6 +20,9 @@ export interface SavedState {
   mute: { status: MuteStatus; requestedAt: string; deadline: string; mismatch: boolean } | null;
   /** When the time reference was lost; absent in a state saved before it was kept. */
   reference_lost_at?: string | null;
+  /** The settings of the catalog that were written, and those before the last change. Absent in an older state. */
+  values?: Settings;
+  previous_values?: Settings | null;
 }
 
 const texts = (value: Record<string, unknown>, keys: string[]) => keys.every((key) => typeof value[key] === "string");
@@ -44,5 +48,7 @@ export function parseState(value: unknown): SavedState {
     texts(mute, ["requestedAt", "deadline"]) && typeof mute.mismatch === "boolean")) throw bad();
   const lostAt = value.reference_lost_at ?? null;
   if (lostAt !== null && !(typeof lostAt === "string" && Number.isFinite(Date.parse(lostAt)))) throw bad();
+  if (value.values !== undefined && writtenSettings(value.values) === null) throw bad();
+  if (value.previous_values != null && writtenSettings(value.previous_values) === null) throw bad();
   return value as unknown as SavedState;
 }
