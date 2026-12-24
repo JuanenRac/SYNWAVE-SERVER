@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: SYNWAVE server messages
-  version: "0.0.5"
+  version: "0.0.4"
   description: "Draft contract of the message channels of SYNWAVE-SERVER: the WebSocket /ws and the MQTT topics. The routes of /api/v1 are in synwave-server.yaml. Everything runs on a simulated subsystem and nothing has been verified on SYNWAVE hardware. No message leads to transmission or arms anything: the server publishes and never accepts an order by these channels, and the only thing a client sends is its token."
   license:
     name: GPL-3.0-or-later
