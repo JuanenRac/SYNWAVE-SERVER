@@ -45,7 +45,9 @@ The server reads the environment; it does not load a file by itself (`.env.examp
 | `SYNWAVE_ALARM_DELAYS_FILE` | empty | How long some alarms wait; empty: none waits; a missing or wrong file stops the start |
 | `SYNWAVE_NOTICE_WEBHOOK_URL` | empty | Signed webhook for alarms; empty: no notice |
 | `SYNWAVE_NOTICE_KEY_FILE` | empty | File with the signing key (16 characters or more); needed with an address |
-| `SYNWAVE_NOTICE_MIN_SEVERITY` | `ERROR` | Least severity told |
+| `SYNWAVE_NOTICE_MIN_SEVERITY` | `ERROR` | Least severity told by webhook, e-mail and Telegram; syslog gets every alarm |
+
+The other channels and their variables are under [Notices](#notices).
 
 ## RF analyzer
 
@@ -70,7 +72,63 @@ The file is a JSON object from alarm code to `raise_ms` (how long the cause has 
 
 ## Notices
 
-With an address set, each alarm of the least severity or worse is told when it is raised and, if its start was told, when it is closed: a `POST` with a JSON body (`kind` `raised` or `cleared`, `event_id`, `alarm_id`, `code`, `severity`, `started_at`, `at`, `sent_at`) and the header `X-Synwave-Signature: sha256=<HMAC-SHA-256 of the body with the key, in hexadecimal>`. The address must be `https`, or `http` to this computer; redirections are not followed. A failed notice is tried again after 10 s, 30 s, 1, 5 and 15 minutes and then every hour, for 7 days; an answer 4xx other than 408 and 429 drops it. After an hour of failures the alarm `NOTIFY_CHANNEL_FAILED` is raised. The queue holds 100 notices in memory, the least severe going first when full: what waits is lost on a restart, and an alarm already active at start is not told again. No order can arrive this way, and nothing waits for a notice to muffle or stop the RF.
+Alarms can be told by a signed webhook, syslog, e-mail and Telegram. **Every channel is off until its address is given**, and each has its own queue. Each alarm is told when it is raised and, if its start was told, when it is closed. Every notice says that the data is simulated. No order can arrive this way, and nothing waits for a notice to muffle or stop the RF.
+
+A failed notice is tried again after 10 s, 30 s, 1, 5 and 15 minutes and then every hour, for 7 days. After an hour of failures the alarm `NOTIFY_CHANNEL_FAILED` is raised. A queue holds 100 notices in memory, the least severe going first when full, and the next notice that arrives says how many were omitted: what waits is lost on a restart, and an alarm already active at start is not told again. The console only keeps the channel and a status, never an address, a secret or what the other end said.
+
+Secrets are given in an environment variable or in a file named by the variable with `_FILE`, never both.
+
+### Webhook
+
+A `POST` with a JSON body (`kind` `raised`, `cleared`, `escalated` or `test`, `event_id`, `alarm_id`, `code`, `severity`, `started_at`, `at`, `simulated`, `sent_at`, and `omitted` when notices were lost) and the header `X-Synwave-Signature: sha256=<HMAC-SHA-256 of the body with the key, in hexadecimal>`. The address (`SYNWAVE_NOTICE_WEBHOOK_URL`) must be `https`, or `http` to this computer; redirections are not followed. An answer 4xx other than 408 and 429 drops the notice.
+
+### Syslog
+
+One message of RFC 5424 for each alarm, of any severity, over TLS with the length in front (RFC 5425). The protocol has no answer. The structured data uses the enterprise number kept for examples (32473), as the project has none of its own.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `SYNWAVE_NOTICE_SYSLOG_HOST` | empty | Server; empty: off |
+| `SYNWAVE_NOTICE_SYSLOG_PORT` | 6514 | |
+| `SYNWAVE_NOTICE_SYSLOG_SECURITY` | `tls` | `none` only towards this computer |
+| `SYNWAVE_NOTICE_SYSLOG_CA_FILE` | empty | Authority of the installation; empty: those of the system |
+
+### E-mail
+
+One plain text message for each notice, to everybody in one go.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `SYNWAVE_NOTICE_SMTP_HOST` | empty | Mail server; empty: off |
+| `SYNWAVE_NOTICE_SMTP_SECURITY` | `tls` | `tls`, `starttls`, or `none` only towards this computer |
+| `SYNWAVE_NOTICE_SMTP_PORT` | 465 or 587 | 465 with `tls`, else 587 |
+| `SYNWAVE_NOTICE_SMTP_CA_FILE` | empty | Authority of the installation; empty: those of the system |
+| `SYNWAVE_NOTICE_SMTP_USERNAME` | empty | With the password, or neither |
+| `SYNWAVE_NOTICE_SMTP_PASSWORD`, `_FILE` | empty | |
+| `SYNWAVE_NOTICE_SMTP_FROM` | empty | Sender; needed |
+| `SYNWAVE_NOTICE_SMTP_TO` | empty | Up to 10 addresses separated by commas; needed |
+| `SYNWAVE_NOTICE_SMTP_ESCALATE_TO` | empty | Told as well when an alarm is escalated |
+
+### Telegram
+
+The bot of the owner of the unit, which only sends. The text passes through a third party: unit, alarm, severity and times, with no reading and no address.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `SYNWAVE_NOTICE_TELEGRAM_CHAT_ID` | empty | Up to 10 chats separated by commas; empty: off |
+| `SYNWAVE_NOTICE_TELEGRAM_TOKEN`, `_FILE` | empty | Token of the bot; needed |
+| `SYNWAVE_NOTICE_TELEGRAM_ESCALATE_CHAT_ID` | empty | Told as well when an alarm is escalated |
+| `SYNWAVE_NOTICE_TELEGRAM_API_URL` | `https://api.telegram.org` | `https`, or `http` to this computer |
+
+### Texts, limit and escalation
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `SYNWAVE_NOTICE_LANGUAGE` | `en` | `en`, `es`, `de`, `fr`, `it`, `ja`, `zh` or `pt`, for e-mail and Telegram |
+| `SYNWAVE_NOTICE_NAME` | `SYNWAVE` | How the unit is called in a notice |
+| `SYNWAVE_NOTICE_PER_MINUTE` | 10 | Most notices a minute by e-mail and by Telegram, the rest waits; 0: no limit |
+| `SYNWAVE_NOTICE_ESCALATE_MINUTES` | 0 | A `CRITICAL` alarm that nobody acknowledges is told again after this time, by every channel but syslog; 0: never |
+| `SYNWAVE_NOTICE_ESCALATE_TIMES` | 3 | Most times one alarm is told again |
 
 ## Updates
 

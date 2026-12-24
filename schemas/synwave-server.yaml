@@ -1162,6 +1162,82 @@ paths:
           $ref: "#/components/responses/InternalFault"
         "503":
           $ref: "#/components/responses/Busy"
+  /api/v1/notifications:
+    get:
+      operationId: getNotifications
+      tags: [system]
+      summary: "The channels that tell of alarms"
+      description: "Webhook, syslog, e-mail and Telegram: whether each one is on, what waits, what was sent and dropped and the status of the last failure. Every channel is off until configured on the unit. No address and no secret is answered."
+      x-synwave-permission: read
+      responses:
+        "200":
+          description: "The channels."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/Notifications"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+  /api/v1/notifications/test:
+    post:
+      operationId: testNotification
+      tags: [system]
+      summary: "Queue a test notice on one channel"
+      description: "parameters carry channel, which is also the target. The notice leaves at the next reading; how it went is read at /api/v1/notifications. INVALID_STATE when the channel is off."
+      x-synwave-permission: administer
+      x-synwave-action: notifications.test
+      x-synwave-target: "{parameters.channel}"
+      x-synwave-parameters:
+        $ref: "#/components/schemas/TestNotificationParameters"
+      requestBody:
+        $ref: "#/components/requestBodies/Command"
+      responses:
+        "200":
+          description: "Queued."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          command:
+                            $ref: "../schemas/command-result.schema.json"
+                          resource:
+                            type: object
+                            properties:
+                              channel:
+                                $ref: "#/components/schemas/NotificationChannelId"
+                              queued:
+                                type: boolean
+        "400":
+          $ref: "#/components/responses/InvalidSchema"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalFault"
   /api/v1/rf/inhibit:
     post:
       operationId: inhibitRf
@@ -2180,6 +2256,56 @@ components:
     SimulatorFault:
       type: string
       enum: [link_lost, sensor_fault, critical_fault, partial_commit, readback_mismatch, mute_lost, mute_command_lost, rf_permit_stuck, armed, incompatible_hardware, unknown_hardware, reference_lost, local_only, over_temperature, fan_failure, psu_failure, high_vswr]
+    NotificationChannelId:
+      type: string
+      enum: [webhook, syslog, email, telegram]
+    NotificationChannel:
+      type: object
+      required: [id, enabled, waiting, sent, dropped, failing, last_sent_at, last_error]
+      properties:
+        id:
+          $ref: "#/components/schemas/NotificationChannelId"
+        enabled:
+          type: boolean
+        waiting:
+          type: integer
+          minimum: 0
+        sent:
+          type: integer
+          minimum: 0
+        dropped:
+          type: integer
+          minimum: 0
+        failing:
+          type: boolean
+          description: "Failing for an hour or more."
+        last_sent_at:
+          type: [string, "null"]
+          format: date-time
+        last_error:
+          type: [string, "null"]
+          description: "The status of the last failure, or no answer."
+    Notifications:
+      type: object
+      required: [min_severity, escalate_minutes, channels]
+      properties:
+        min_severity:
+          type: string
+          enum: [INFO, WARNING, ERROR, CRITICAL]
+        escalate_minutes:
+          type: number
+          minimum: 0
+          description: "A critical alarm that nobody acknowledges is told again after this time; 0: never."
+        channels:
+          type: array
+          items:
+            $ref: "#/components/schemas/NotificationChannel"
+    TestNotificationParameters:
+      type: object
+      required: [channel]
+      properties:
+        channel:
+          $ref: "#/components/schemas/NotificationChannelId"
     CreateTransactionParameters:
       type: object
       description: "The parameters of config.create."

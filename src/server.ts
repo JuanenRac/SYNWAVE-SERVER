@@ -9,6 +9,7 @@ import { loadConfig } from "./config.ts";
 import { LogBook } from "./logbook.ts";
 import { RESTART_EXIT, type Maintenance } from "./maintenance.ts";
 import { startMqtt } from "./mqtt.ts";
+import { anyChannel } from "./noticeConfig.ts";
 import { Notices } from "./notices.ts";
 import { loadSecurity } from "./security.ts";
 import { System } from "./system.ts";
@@ -19,7 +20,7 @@ log.capture(console);
 const config = loadConfig();
 const system = new System(config);
 // Subscribed before the first reading of the loop, so that no new alarm goes untold.
-const notices = config.notices.url === "" ? null : new Notices(system, config.notices);
+const notices = anyChannel(config.notices) ? new Notices(system, config.notices) : null;
 const api = new Api(system, loadSecurity(config.securityFile));
 const maintenance: Maintenance = { log, restart: () => process.exit(RESTART_EXIT) };
 const updates = new UpdateManager(config.update, undefined, undefined, updateHooks(system));
