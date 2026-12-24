@@ -32,6 +32,10 @@ export interface Config {
   auditKept: number;
   /** Ed25519 key that signs audit exports; null: exports are not signed. */
   auditSigningKey: KeyObject | null;
+  /** Backups made by the server itself; off without a folder. */
+  backup: { dir: string; passphraseFile: string; hours: number; keep: number };
+  /** SHA-256 of the token that may read /metrics; empty: there is no such route. */
+  metricsTokenSha256: string;
   /** Lets an authorised user inject faults into the simulator. */
   simulatorControl: boolean;
   /** The simulated readings show a carrier (power, deviation on air). Nothing is emitted; off unless asked for. */
@@ -170,6 +174,19 @@ function signingKeyFrom(path: string): KeyObject | null {
   return key;
 }
 
+/** The scheduled backup needs both the folder and the file with its passphrase. */
+function backupFrom(env: Env): Config["backup"] {
+  const dir = env.SYNWAVE_BACKUP_DIR ?? "";
+  const passphraseFile = env.SYNWAVE_BACKUP_PASSPHRASE_FILE ?? "";
+  if (dir !== "" && passphraseFile === "") throw new Error("SYNWAVE_BACKUP_DIR needs SYNWAVE_BACKUP_PASSPHRASE_FILE");
+  return { dir, passphraseFile, hours: integer(env, "SYNWAVE_BACKUP_HOURS", 24, 1, 720), keep: integer(env, "SYNWAVE_BACKUP_KEEP", 7, 1, 365) };
+}
+
+function metricsDigest(value: string): string {
+  if (value !== "" && !/^[0-9a-f]{64}$/.test(value)) throw new Error("SYNWAVE_METRICS_TOKEN_SHA256 must be 64 lowercase hexadecimal digits");
+  return value;
+}
+
 /** A protection that is on unless it is set to 0. */
 function protection(env: Env, name: string): boolean {
   return (env[name] ?? "") === "" || flag(env, name);
@@ -198,6 +215,8 @@ export function loadConfig(env: Env = process.env): Config {
     sessionTtlMs: integer(env, "SYNWAVE_SESSION_TTL_MS", 43_200_000, 60_000, 604_800_000),
     auditKept: integer(env, "SYNWAVE_AUDIT_KEPT", 1000, 100, 10_000),
     auditSigningKey: signingKeyFrom(env.SYNWAVE_AUDIT_SIGNING_KEY_FILE ?? ""),
+    backup: backupFrom(env),
+    metricsTokenSha256: metricsDigest(env.SYNWAVE_METRICS_TOKEN_SHA256 ?? ""),
     simulatorControl: flag(env, "SYNWAVE_SIMULATOR_CONTROL"),
     simulatorCarrier: flag(env, "SYNWAVE_SIM_CARRIER"),
     samplePeriodMs,

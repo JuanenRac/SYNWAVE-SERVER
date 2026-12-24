@@ -4,6 +4,11 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- Check before putting the unit to work (`GET /api/v1/preflight`): what holds, what blocks and what nobody can tell; it cannot arm.
+- Report of a month (`GET /api/v1/reports/monthly`): hours recorded and with forward power, interruptions, alarms and requests to mute, from simulated readings.
+- Language, theme and units of each user (`/api/v1/preferences`), kept in the data folder and in backups.
+- Scheduled encrypted backup into a mounted folder, read back after writing (`SYNWAVE_BACKUP_DIR`, off by default), and `POST /api/admin/backup/verify` to rehearse a restore. A restore from one of them on an empty server is tested.
+- `GET /metrics` for Prometheus with its own read-only token (`SYNWAVE_METRICS_TOKEN_SHA256`, off by default).
 - Notices of alarms by syslog over TLS (RFC 5424 and 5425), e-mail (SMTP with TLS or STARTTLS) and Telegram, beside the signed webhook; each channel off until configured, with its own queue and retries, texts in eight languages and every notice marked as simulated.
 - Escalation: a critical alarm that nobody acknowledges is told again, to more people if wished (`SYNWAVE_NOTICE_ESCALATE_MINUTES`, off by default); no more than 10 notices a minute by e-mail and Telegram (`SYNWAVE_NOTICE_PER_MINUTE`).
 - `GET /api/v1/notifications` (state of each channel, without addresses or secrets) and `POST /api/v1/notifications/test` (administrator). The webhook body also carries `simulated`. Tried against stand-ins on the same computer only.

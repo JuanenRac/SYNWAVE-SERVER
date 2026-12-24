@@ -10,7 +10,9 @@ import { adminRoutes } from "./admin.ts";
 import { Api } from "./api.ts";
 import { loadConfig } from "./config.ts";
 import { LogBook } from "./logbook.ts";
+import { metricsText } from "./metrics.ts";
 import { maintenanceRoutes, type Maintenance } from "./maintenance.ts";
+import { ApiError } from "./errors.ts";
 import { nodeRoutes } from "./nodeRoutes.ts";
 import { isObject } from "./schema.ts";
 import { authorise, emptySecurity } from "./security.ts";
@@ -61,6 +63,19 @@ export function createSynwaveServer(
   app.get("/api/info", (_request, response) => {
     response.json({ ecosystem: "SYNWAVE", name: "SYNWAVE-SERVER", version: VERSION });
   });
+  // Its own token, which opens nothing else; without one configured there is no such route.
+  if (api.system.config.metricsTokenSha256 !== "") {
+    app.get("/metrics", (request, response) => {
+      try {
+        if (!api.metricsAllowed(api.clientAddress(request), request.headers.authorization)) throw new ApiError("UNAUTHENTICATED");
+      } catch (thrown) {
+        const answer = api.refusal(thrown);
+        response.status(answer.status).set("Cache-Control", "no-store").json(answer.body);
+        return;
+      }
+      response.set("Cache-Control", "no-store").type("text/plain; version=0.0.4").send(metricsText(api.system, api.backups));
+    });
+  }
   // Before the JSON reader: these routes read their own bodies.
   app.use("/api/admin/update", updateRoutes(api, updates));
   app.use("/api/admin/system", maintenanceRoutes(api, maintenance));

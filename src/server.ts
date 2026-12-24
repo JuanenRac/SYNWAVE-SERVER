@@ -31,6 +31,9 @@ setInterval(() => {
   system.tick();
   void notices?.flush();
 }, config.samplePeriodMs);
+// A backup is made when one is due; nothing happens without a folder for them.
+void api.backups.tick();
+setInterval(() => void api.backups.tick().catch((error: unknown) => console.error("backup tick:", (error as Error).message)), 60_000);
 // The RF analyzer, only when an address is configured; a poll that fails is shown, never thrown.
 if (system.analyzer.enabled) {
   void system.analyzer.poll();

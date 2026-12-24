@@ -10,11 +10,14 @@ import type { IncomingMessage } from "node:http";
 import { isIP } from "node:net";
 import { Accounts } from "./accounts.ts";
 import { exportTrail, verifyChain } from "./auditChain.ts";
+import { BackupSchedule } from "./backupSchedule.ts";
 import { quantityCatalog, settingsCatalog } from "./catalog.ts";
 import { API_ERRORS, ApiError, type ApiErrorCode } from "./errors.ts";
 import { POINTS_MAX, rangeOf } from "./history.ts";
 import { CHANNEL_IDS, type ChannelId } from "./noticeConfig.ts";
 import { noticesOff } from "./notices.ts";
+import { preflight } from "./preflight.ts";
+import { monthlyReport } from "./report.ts";
 import { PREVIEW_DAYS_MAX } from "./programme/service.ts";
 import { ACTIONS, authorise, identify, type Action, type Identity, type Security } from "./security.ts";
 import { checkSchema, isObject } from "./schema.ts";
@@ -114,6 +117,8 @@ export class Api {
   readonly security: Security;
   /** The users with a password; the tokens of the security file work beside them. */
   readonly accounts: Accounts;
+  /** The backups the server makes by itself; server.ts asks it at intervals. */
+  readonly backups: BackupSchedule;
   private readonly operations = new Map<string, Operation>();
   private readonly byOperationId = new Map<string, Response>();
   private readonly failures = new Map<string, { count: number; since: number }>();
@@ -122,6 +127,7 @@ export class Api {
     this.system = system;
     this.security = security;
     this.accounts = new Accounts(system.config, system.clock, security.users.map((user) => user.actor));
+    this.backups = new BackupSchedule(system, this.accounts);
   }
 
   private heldBack(address: string): boolean {
@@ -170,6 +176,15 @@ export class Api {
     const identity = identify(this.security, authorization) ??
       this.accounts.session(/^Bearer (\S{1,512})$/.exec(authorization)?.[1] ?? "");
     return identity !== null && this.security.permissions.read.includes(identity.role);
+  }
+
+  /** Whether the header brings the token of /metrics; wrong ones count against the address as any other. */
+  metricsAllowed(address: string, authorization: string | undefined): boolean {
+    const token = /^Bearer (\S{1,512})$/.exec(authorization ?? "")?.[1];
+    if (this.heldBack(address)) throw new ApiError("RATE_LIMITED");
+    const allowed = token !== undefined && createHash("sha256").update(token).digest("hex") === this.system.config.metricsTokenSha256;
+    if (!allowed && authorization !== undefined) this.countFailure(address);
+    return allowed;
   }
 
   private envelope(data: unknown, error?: ApiError): Record<string, unknown> {
@@ -289,6 +304,14 @@ export class Api {
         method: "POST", path: "/api/v1/settings/rollback", permission: "programme", action: "settings.rollback", target: () => "settings",
         run: (command, { identity }) => system.rollbackSettings(identity, this.security.permissions, command.parameters?.base_generation,
           command.parameters?.confirm),
+      },
+      { method: "GET", path: "/api/v1/preflight", permission: "read", run: () => preflight(system, this.backups) },
+      { method: "GET", path: "/api/v1/reports/monthly", permission: "read", run: ({ query }) => monthlyReport(system, query.get("month")) },
+      { method: "GET", path: "/api/v1/preferences", permission: "read", run: ({ identity }) => system.preferences.view(identity.actor) },
+      {
+        // Only ever those of whoever signs the command.
+        method: "POST", path: "/api/v1/preferences", permission: "read", action: "preferences.write", target: () => "preferences",
+        run: (command) => system.preferences.write(command.actor, command.parameters?.changes),
       },
       { method: "GET", path: "/api/v1/alarms", permission: "read", run: () => ({ alarms: [...system.alarms.values()] }) },
       {

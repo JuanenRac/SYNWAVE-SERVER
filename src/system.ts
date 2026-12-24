@@ -21,6 +21,7 @@ import { History } from "./history.ts";
 import { InputsService, SimulatedInputs } from "./inputs.ts";
 import { parseState, type SavedState } from "./state.ts";
 import { JsonFile } from "./store.ts";
+import { PreferencesStore } from "./preferences.ts";
 import { violations } from "./limits.ts";
 import { holdoverRemaining } from "./reference.ts";
 import { factoryValues, settingsCatalog } from "./catalog.ts";
@@ -136,7 +137,7 @@ const CONDITIONS: Record<string, {
   // Notices have not been delivered for a long time: somebody is not being told (see notices.ts).
   NOTIFY_CHANNEL_FAILED: { severity: "WARNING", latched: false, holds: (s) => s.noticesFailing },
   // The disk does not take the state: a restart now would lose the last changes.
-  STATE_NOT_SAVED: { severity: "ERROR", latched: false, holds: (s) => s.saveFailed || s.history.saveFailed || s.programme.saveFailed || s.rds.saveFailed || s.nodes.saveFailed || s.inputs.saveFailed },
+  STATE_NOT_SAVED: { severity: "ERROR", latched: false, holds: (s) => s.saveFailed || s.history.saveFailed || s.programme.saveFailed || s.rds.saveFailed || s.nodes.saveFailed || s.inputs.saveFailed || s.preferences.saveFailed },
 };
 
 /** The level behind an alarm of the limits of a quantity (the first word of its activation condition); null for any other. */
@@ -170,6 +171,8 @@ export class System {
   readonly inputSource = new SimulatedInputs();
   /** Programs, streams, emergency files and input modules; it has no way to the transmitter. */
   readonly inputs: InputsService;
+  /** What each user likes to see. */
+  readonly preferences: PreferencesStore;
   generation = 0;
   settings: Settings = {};
   /** The settings of the catalog that were written, and those before the last change. */
@@ -214,9 +217,10 @@ export class System {
     this.nodes = new NodeRegistry(clock, this.nodeSource, config.freshnessMs, config.dataDir, (type, severity, payload) => this.emit(type, severity, payload));
     this.inputs = new InputsService(clock, this.inputSource, config.dataDir, (type, payload) => this.emit(type, "INFO", payload),
       () => this.programme.view().programme.audio_source ?? null);
+    this.preferences = new PreferencesStore(config.dataDir, () => clock.wall().getTime());
     this.history = new History(clock, config.dataDir, config.historyIntervalMs, () => Number(this.written["system.history_days"] ?? config.historyDays));
     this.tick();
-    if (!restored || this.programme.loadFailed || this.rds.loadFailed || this.nodes.loadFailed || this.inputs.loadFailed) this.raise("STATE_NOT_RESTORED");
+    if (!restored || this.programme.loadFailed || this.rds.loadFailed || this.nodes.loadFailed || this.inputs.loadFailed || this.preferences.loadFailed) this.raise("STATE_NOT_RESTORED");
   }
 
   /** false when there was a saved state and it could not be used; the file is kept aside. */
