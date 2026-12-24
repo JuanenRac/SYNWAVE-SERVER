@@ -9,6 +9,7 @@ import { parseAlarmDelays, type AlarmDelays } from "./alarmTiming.ts";
 import { analyzerConfigFrom, type AnalyzerConfig } from "./analyzer.ts";
 import { parseLimits, type Limits } from "./limits.ts";
 import { dabChainConfigFrom, type DabChainConfig } from "./dabChain.ts";
+import { stationsConfigFrom, type StationsConfig } from "./stations.ts";
 import { mqttSecurityFrom, type MqttSecurity } from "./mqttSecurity.ts";
 import { noticesFrom, type NoticeConfig } from "./noticeConfig.ts";
 import { parseTiming, type Timing } from "./reference.ts";
@@ -109,6 +110,8 @@ export interface Config {
   analyzer: AnalyzerConfig;
   /** The statistics file of the DAB chain service of this computer; off without a file. */
   dabChain: DabChainConfig;
+  /** The DAB+ streaming station service of this computer; off without an address. */
+  stations: StationsConfig;
   /** Updating the programs; every way is off unless switched on. */
   update: UpdateConfig;
 }
@@ -285,6 +288,7 @@ export function loadConfig(env: Env = process.env): Config {
     allowedOrigins: (env.SYNWAVE_ALLOWED_ORIGINS ?? "").split(",").map((origin) => origin.trim()).filter(Boolean),
     analyzer: analyzerConfigFrom(env),
     dabChain: dabChainConfigFrom(env),
+    stations: stationsConfigFrom(env),
     update: {
       upload: flag(env, "SYNWAVE_UPDATE_UPLOAD"),
       github: flag(env, "SYNWAVE_UPDATE_GITHUB"),

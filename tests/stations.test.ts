@@ -1,0 +1,103 @@
+// =============================================================================
+// SYNWAVE - tests/stations.test.ts
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
+// The routes of the streaming stations against a stand-in for the station
+// service on the loopback address: who may look, listen and change, what is
+// passed on and what is audited.
+import assert from "node:assert/strict";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, test } from "node:test";
+import { createSynwaveServer } from "../src/app.ts";
+import type { Role } from "../src/contract.ts";
+import { LogBook } from "../src/logbook.ts";
+import { stationsConfigFrom } from "../src/stations.ts";
+import { build, removeFolder, TOKENS } from "./helpers.ts";
+
+const folder = mkdtempSync(join(tmpdir(), "synwave-stations-"));
+after(() => removeFolder(folder));
+const KEY = ["stand", "in", "for", "the", "stations"].join("-");
+const PICTURE = Buffer.from("89504e470d0a1a0a00", "hex");
+
+async function bench(context: { after: (run: () => void) => void }, enabled = true) {
+  const seen: { method: string; url: string; body: string; authorised: boolean }[] = [];
+  const service = createServer((request, response) => {
+    const pieces: Buffer[] = [];
+    request.on("data", (piece: Buffer) => pieces.push(piece));
+    request.on("end", () => {
+      const url = request.url ?? "";
+      seen.push({ method: request.method ?? "", url, body: Buffer.concat(pieces).toString("latin1"), authorised: request.headers.authorization === `Bearer ${KEY}` });
+      if (url === "/listen/1") return response.writeHead(200, { "content-type": "application/octet-stream" }).end(Buffer.from([1, 2, 3, 4]));
+      if (url === "/stations/1/logo" && request.method === "GET") return response.writeHead(200, { "content-type": "image/png" }).end(PICTURE);
+      if (url === "/stations" && pieces.join("").includes("file:")) {
+        return response.writeHead(400).end(JSON.stringify({ error: "INVALID", field: "url", message: "url: an http or https address" }));
+      }
+      if (url.startsWith("/stations/9")) return response.writeHead(404).end("{}");
+      response.writeHead(200).end(JSON.stringify(url === "/status" ? { on_air_rf: false, stations: [] } : { id: 1 }));
+    });
+  });
+  await new Promise<void>((done) => service.listen(0, "127.0.0.1", done));
+  const tokenFile = join(folder, "key");
+  writeFileSync(tokenFile, `${KEY}\n`);
+  const built = build(enabled ? { SYNWAVE_STATIONS_URL: `http://127.0.0.1:${(service.address() as AddressInfo).port}`, SYNWAVE_STATIONS_TOKEN_FILE: tokenFile } : {});
+  const server = createSynwaveServer(built.api, undefined, { log: new LogBook() });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  context.after(() => {
+    server.closeAllConnections();
+    server.close();
+    service.closeAllConnections();
+    service.close();
+  });
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/stations`;
+  const call = (path: string, role: Role | null, body?: unknown) =>
+    fetch(base + path, {
+      method: body === undefined ? "GET" : "POST",
+      headers: { ...(role === null ? {} : { authorization: `Bearer ${TOKENS[role]}` }), "content-type": body instanceof Buffer ? "image/png" : "application/json" },
+      ...(body === undefined ? {} : { body: body instanceof Buffer ? new Uint8Array(body) : JSON.stringify(body) }),
+    });
+  return { call, seen, built };
+}
+
+test("only a loopback address with a key file is taken", () => {
+  assert.equal(stationsConfigFrom({}).url, "");
+  assert.throws(() => stationsConfigFrom({ SYNWAVE_STATIONS_URL: "http://192.168.1.2:8480", SYNWAVE_STATIONS_TOKEN_FILE: "k" }));
+  assert.throws(() => stationsConfigFrom({ SYNWAVE_STATIONS_URL: "http://127.0.0.1:8480" }));
+});
+
+test("whoever reads looks and listens, whoever configures changes, and each order is audited", async (context) => {
+  const { call, seen, built } = await bench(context);
+  assert.equal((await call("", null)).status, 401);
+  const view = (await (await call("", "viewer")).json()) as any;
+  assert.deepEqual([view.data.enabled, view.data.report.on_air_rf], [true, false]);
+  assert.deepEqual([...new Uint8Array(await (await call("/1/listen", "viewer")).arrayBuffer())], [1, 2, 3, 4]);
+  const logo = await call("/1/logo", "viewer");
+  assert.deepEqual([logo.status, logo.headers.get("content-type")], [200, "image/png"]);
+  assert.equal((await call("", "viewer", { name: "One" })).status, 403);
+  assert.equal((await call("", "engineer", { name: "One" })).status, 200);
+  assert.equal((await call("/1", "engineer", { text: "Hello" })).status, 200);
+  assert.equal((await call("/1/logo", "engineer", PICTURE)).status, 200);
+  assert.equal((await call("/1/logo/delete", "engineer", {})).status, 200);
+  assert.equal((await call("/monitor", "engineer", { station: 1 })).status, 200);
+  assert.equal((await call("/1/delete", "engineer", {})).status, 200);
+  assert.equal((await call("/9/delete", "engineer", {})).status, 404);
+  const bad = (await (await call("", "engineer", { url: "file:///x" })).json()) as any;
+  assert.deepEqual([bad.error.code, bad.error.details.field], ["INVALID_SCHEMA", "url"]);
+  assert.ok(seen.every((entry) => entry.authorised));
+  assert.deepEqual(seen.filter((entry) => entry.method !== "GET").slice(0, 3).map((entry) => `${entry.method} ${entry.url}`),
+    ["POST /stations", "PUT /stations/1", "PUT /stations/1/logo"]);
+  const actions = built.system.audit.filter((entry) => entry.action.startsWith("station."));
+  assert.ok(actions.some((entry) => entry.action === "station.add" && entry.outcome === "PERMISSION_DENIED"));
+  assert.ok(actions.some((entry) => entry.action === "station.remove" && entry.outcome === "ACCEPTED" && entry.target === "station-1"));
+});
+
+test("without the service set up the list says so and orders are refused", async (context) => {
+  const { call } = await bench(context, false);
+  const view = (await (await call("", "viewer")).json()) as any;
+  assert.deepEqual([view.data.enabled, view.data.report], [false, null]);
+  assert.equal((await call("", "engineer", { name: "One" })).status, 409);
+});

@@ -526,3 +526,15 @@ The status and the last will carry `contract`, the version of these topics and m
 - Without `SYNWAVE_DATA_DIR` everything is kept in memory. With it, events, open transactions and known commands are still forgotten on restart.
 - The subsystem is simulated. The freshness limit (`SYNWAVE_FRESHNESS_MS`, 3 s) is a value for the simulator, not a figure from measurement or safety analysis.
 - The server speaks plain HTTP. It listens on this computer only unless `SYNWAVE_ALLOW_PLAINTEXT_REMOTE=1`, which is meant for use behind a TLS proxy.
+
+## Streaming stations (`/api/stations`)
+
+Not part of `/api/v1` nor of the OpenAPI contract yet. Answers have the usual envelope; off unless the station service is set up ([CONFIGURATION.md](CONFIGURATION.md)).
+
+| Request | Permission | What it does |
+|---|---|---|
+| `GET /api/stations` | `read` | `enabled` and the `report` of the service: each station with its source on air, levels, title, state of its multiplexer input and alarms |
+| `POST /api/stations`, `POST /api/stations/{id}`, `POST /api/stations/{id}/delete` | `configure` | add, change, remove |
+| `GET`, `POST /api/stations/{id}/logo`, `POST /api/stations/{id}/logo/delete` | `read` / `configure` | the logo (the body of the upload is the picture, at most 2 MB) |
+| `GET /api/stations/{id}/listen` | `read` | its audio while the session lasts: 16 bit PCM, 48 kHz, stereo |
+| `POST /api/stations/monitor` `{"station": n or null}` | `configure` | play it on the audio output of the computer |

@@ -14,6 +14,7 @@ import { metricsText } from "./metrics.ts";
 import { maintenanceRoutes, type Maintenance } from "./maintenance.ts";
 import { ApiError } from "./errors.ts";
 import { nodeRoutes } from "./nodeRoutes.ts";
+import { stationRoutes } from "./stationRoutes.ts";
 import { isObject } from "./schema.ts";
 import { authorise, emptySecurity } from "./security.ts";
 import { status, VERSION } from "./status.ts";
@@ -80,6 +81,7 @@ export function createSynwaveServer(
   app.use("/api/admin/update", updateRoutes(api, updates));
   app.use("/api/admin/system", maintenanceRoutes(api, maintenance));
   app.use("/api/nodes", nodeRoutes(api));
+  app.use("/api/stations", stationRoutes(api));
   app.use("/api", adminRoutes(api));
   // A whole timetable is larger than any other command; the reader below then finds the body already read.
   app.use("/api/v1/programme/timetable", express.json({ limit: "256kb" }));
