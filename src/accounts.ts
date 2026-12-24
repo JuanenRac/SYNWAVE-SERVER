@@ -29,6 +29,10 @@ const SESSIONS_MAX = 1000;
 const CHECKS_MAX = 4;
 const SCRYPT = { N: 1 << 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
 const NAME = /^[a-z0-9][a-z0-9._-]{0,31}$/;
+const PIN = /^[0-9]{6,12}$/;
+/** Wrong PINs of one user in a minute before it waits, and in a row before the PIN is taken away. */
+const PIN_PER_MINUTE = 5;
+const PIN_IN_A_ROW = 10;
 
 /** A session as it is listed: its identifier closes it and cannot be used to sign in. */
 export interface SessionView {
@@ -47,7 +51,18 @@ interface Session {
   createdAt: string;
   expiresIso: string;
   expiresAt: number;
+  /** Signed in with a PIN from the screen of the equipment. */
+  screen?: boolean;
 }
+
+/** The PIN of a user for the screen of the equipment, as a salted scrypt hash, and the wrong tries in a row. */
+export interface Pin {
+  salt: string;
+  hash: string;
+  failures: number;
+}
+
+const HEX = (value: unknown, digits: number) => typeof value === "string" && value.length === digits && /^[0-9a-f]+$/.test(value);
 
 export const refuse = (code: ApiErrorCode, reason: string): ApiError => new ApiError(code, undefined, { reason });
 
@@ -66,6 +81,7 @@ export interface User {
   totp: Sealed | null;
   /** Digests of the recovery codes not used yet; a file from before them has none. */
   recovery?: string[];
+  pin?: Pin;
 }
 
 /** A user as a backup carries it: the secret of the codes is readable only inside the encrypted backup. */
@@ -93,7 +109,9 @@ export function parseUser(value: unknown): ExportedUser {
     typeof value.hash !== "string" || !/^[0-9a-f]{64}$/.test(value.hash) ||
     !(value.totp_secret === null || (typeof value.totp_secret === "string" && /^[0-9a-f]{40}$/.test(value.totp_secret))) ||
     !(value.recovery === undefined || (Array.isArray(value.recovery) && value.recovery.length <= RECOVERY_CODES &&
-      value.recovery.every((item) => typeof item === "string" && /^[0-9a-f]{64}$/.test(item))))) {
+      value.recovery.every((item) => typeof item === "string" && /^[0-9a-f]{64}$/.test(item)))) ||
+    !(value.pin === undefined || (isObject(value.pin) && HEX(value.pin.salt, 32) && HEX(value.pin.hash, 64) &&
+      Number.isSafeInteger(value.pin.failures) && (value.pin.failures as number) >= 0))) {
     throw refuse("INVALID_SCHEMA", "bad_backup");
   }
   return value as unknown as ExportedUser;
@@ -261,23 +279,89 @@ export class Accounts {
       const own = [...this.sessions].filter(([, session]) => session.name === name);
       for (const [key] of own.slice(0, Math.max(0, own.length - most + 1))) this.sessions.delete(key);
     }
-    if (this.sessions.size >= SESSIONS_MAX) this.sessions.delete(this.sessions.keys().next().value as string);
-    const token = `s.${randomBytes(32).toString("base64url")}`;
-    const wall = this.clock.wall().getTime();
-    const expiresAt = new Date(wall + this.config.sessionTtlMs).toISOString();
-    this.sessions.set(digest(token), {
-      id: randomBytes(8).toString("hex"), name, address, createdAt: new Date(wall).toISOString(), expiresIso: expiresAt,
-      expiresAt: now + this.config.sessionTtlMs,
-    });
+    const { token, expiresAt } = this.open(name, address, this.config.sessionTtlMs, false);
     return { token, identity: { actor: name, role: user.role }, expiresAt, ...(recoveryLeft === undefined ? {} : { recoveryLeft }) };
   }
 
-  /** The user of a session token, with the role it has now. */
+  /**
+   * The user of a session token, with the role it has now. A session signed in with a PIN is not one of these: only
+   * screenSession() knows it, so that what does not ask for it refuses it.
+   */
   session(token: string): Identity | null {
     const session = this.sessions.get(digest(token));
-    if (session === undefined || session.expiresAt <= this.clock.mono()) return null;
+    if (session === undefined || session.screen === true || session.expiresAt <= this.clock.mono()) return null;
     const user = this.users.get(session.name);
     return user === undefined || user.disabled ? null : { actor: user.name, role: user.role };
+  }
+
+  /** The user of a session signed in with a PIN. */
+  screenSession(token: string): Identity | null {
+    const session = this.sessions.get(digest(token));
+    if (!this.config.panelPin || session?.screen !== true || session.expiresAt <= this.clock.mono()) return null;
+    const user = this.users.get(session.name);
+    return user === undefined || user.disabled || user.pin === undefined ? null : { actor: user.name, role: user.role, screen: true };
+  }
+
+  /** A user sets their own PIN, or takes it away with null. It needs the password. */
+  async setPin(name: string, password: unknown, pin: unknown): Promise<void> {
+    this.writable();
+    if (pin !== null) {
+      if (!this.config.panelPin) throw refuse("INVALID_STATE", "panel_pin_off");
+      if (typeof pin !== "string" || !PIN.test(pin)) throw refuse("INVALID_SCHEMA", "bad_pin");
+    }
+    const user = await this.own(name, password);
+    if (pin === null) delete user.pin;
+    else user.pin = { ...(await this.hashed(pin as string)), failures: 0 };
+    this.save();
+    for (const [key, session] of this.sessions) if (session.name === name && session.screen === true) this.sessions.delete(key);
+  }
+
+  /**
+   * A short session for the screen of the equipment. Few tries a minute for each user, whatever the address, and after
+   * too many wrong ones in a row the PIN is taken away: it is set again with the password.
+   */
+  async pinLogin(address: string, name: unknown, pin: unknown): Promise<{ token: string; identity: Identity; expiresAt: string }> {
+    if (!this.config.panelPin) throw refuse("INVALID_STATE", "panel_pin_off");
+    if (typeof name !== "string" || !NAME.test(name)) throw refuse("UNAUTHENTICATED", "bad_credentials");
+    const attempts = this.attempts(`pin ${name}`);
+    if (attempts.count >= PIN_PER_MINUTE) throw refuse("RATE_LIMITED", "too_many_attempts");
+    attempts.count += 1;
+    const user = this.users.get(name);
+    const stored = user?.pin;
+    const given = typeof pin === "string" && PIN.test(pin) ? pin : "";
+    // An unknown name, or a user without a PIN, costs the same as a wrong PIN.
+    const hash = await this.checked(() => derive(given, Buffer.from(stored?.salt ?? "00".repeat(16), "hex")));
+    const good = stored !== undefined && given !== "" && timingSafeEqual(hash, Buffer.from(stored.hash, "hex"));
+    if (user === undefined || user.disabled || stored === undefined || this.users.get(name) !== user || user.pin !== stored) {
+      throw refuse("UNAUTHENTICATED", "bad_credentials");
+    }
+    if (!good) {
+      stored.failures += 1;
+      if (stored.failures >= PIN_IN_A_ROW) delete user.pin;
+      this.save();
+      throw refuse("UNAUTHENTICATED", "bad_credentials");
+    }
+    attempts.count -= 1;
+    if (stored.failures !== 0) {
+      stored.failures = 0;
+      this.save();
+    }
+    // One screen session for each user: the next sign in ends the one before.
+    for (const [key, session] of this.sessions) if (session.name === name && session.screen === true) this.sessions.delete(key);
+    const identity: Identity = { actor: name, role: user.role, screen: true };
+    return { ...this.open(name, address, this.config.panelSessionMs, true), identity };
+  }
+
+  private open(name: string, address: string, ttl: number, screen: boolean): { token: string; expiresAt: string } {
+    if (this.sessions.size >= SESSIONS_MAX) this.sessions.delete(this.sessions.keys().next().value as string);
+    const token = `s.${randomBytes(32).toString("base64url")}`;
+    const wall = this.clock.wall().getTime();
+    const expiresAt = new Date(wall + ttl).toISOString();
+    this.sessions.set(digest(token), {
+      id: randomBytes(8).toString("hex"), name, address, createdAt: new Date(wall).toISOString(), expiresIso: expiresAt,
+      expiresAt: this.clock.mono() + ttl, ...(screen ? { screen } : {}),
+    });
+    return { token, expiresAt };
   }
 
   logout(token: string): void {
@@ -371,7 +455,10 @@ export class Accounts {
     const user = this.user(name);
     if (wanted !== undefined) user.role = wanted;
     if (disabled !== undefined) user.disabled = disabled as boolean;
-    if (secret !== undefined) Object.assign(user, secret);
+    if (secret !== undefined) {
+      Object.assign(user, secret);
+      delete user.pin;  // whoever is given a new password sets a new PIN
+    }
     if (reset === true) {
       user.totp = null;
       delete user.recovery;
@@ -468,6 +555,7 @@ export class Accounts {
         name: user.name, role: user.role, disabled: user.disabled, salt: user.salt, hash: user.hash,
         totp: secret === null ? null : this.seal(Buffer.from(secret, "hex"), user.name),
         ...(recovery === undefined ? {} : { recovery: [...recovery] }),
+        ...(user.pin === undefined ? {} : { pin: { ...user.pin } }),
       });
     }
     if (next.size > USERS_MAX) throw refuse("RESOURCE_EXHAUSTED", "too_many_users");

@@ -18,6 +18,20 @@ export type Permissions = Record<Action, readonly Role[]>;
 export interface Identity {
   actor: string;
   role: Role;
+  /** A session signed in with a PIN on the screen of the equipment: it may do less than the user. */
+  screen?: boolean;
+}
+
+/**
+ * What a PIN session of the screen may do at most, whatever the role: it never arms, transmits, raises the output ceiling,
+ * clears a fault or administers.
+ */
+export const SCREEN_ACTIONS: readonly Action[] = ["read", "acknowledge", "configure", "inhibit", "programme"];
+
+/** The permissions that hold for who is asking: those of the security file, fewer for a PIN session. */
+export function permissionsOf(security: Security, identity: Identity): Permissions {
+  if (identity.screen !== true) return security.permissions;
+  return Object.fromEntries(ACTIONS.map((action) => [action, SCREEN_ACTIONS.includes(action) ? security.permissions[action] : []])) as unknown as Permissions;
 }
 
 export interface Security {
@@ -68,5 +82,5 @@ export function identify(security: Security, authorization: string | undefined):
 }
 
 export function authorise(security: Security, identity: Identity, action: Action): void {
-  if (!security.permissions[action].includes(identity.role)) throw new ApiError("PERMISSION_DENIED");
+  if (!permissionsOf(security, identity)[action].includes(identity.role)) throw new ApiError("PERMISSION_DENIED");
 }

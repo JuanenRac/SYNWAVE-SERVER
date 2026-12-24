@@ -11,7 +11,7 @@ import { refuse } from "./accounts.ts";
 import type { Api } from "./api.ts";
 import { makeBackup, readBackup, restoreBackup } from "./backup.ts";
 import { ApiError } from "./errors.ts";
-import { ACTIONS, type Identity } from "./security.ts";
+import { identify, ACTIONS, type Identity } from "./security.ts";
 import { ROLES } from "./shared.ts";
 
 interface Call {
@@ -52,7 +52,8 @@ export function adminRoutes(api: Api): Router {
     run: (call: Call) => unknown, parser = small) => {
     router[method](path, (request: Request, response: Response) => void send(response, async () => {
       const address = api.clientAddress(request);
-      const identity = api.authenticate(address, request.headers.authorization);
+      // A PIN session of the screen reaches none of these routes except closing itself.
+      const identity = api.authenticate(address, request.headers.authorization, false, action === "auth.logout");
       const token = (request.headers.authorization ?? "").slice("Bearer ".length);
       const param = String(request.params.name ?? "");
       const target = param || "account";
@@ -98,6 +99,30 @@ export function adminRoutes(api: Api): Router {
       throw thrown;
     }
   }));
+
+  /** The screen of the equipment signs a person in: it brings its own token, the person their name and PIN. */
+  router.post("/auth/pin-login", (request: Request, response: Response) => void send(response, async () => {
+    const address = api.clientAddress(request);
+    const screen = api.authenticate(address, request.headers.authorization);
+    if (identify(api.security, request.headers.authorization) === null || !api.security.permissions.read.includes(screen.role)) {
+      throw new ApiError("PERMISSION_DENIED");
+    }
+    const fields = await read(small, request, response);
+    const name = typeof fields.user === "string" && /^[a-z0-9][a-z0-9._-]{0,31}$/.test(fields.user) ? fields.user : "?";
+    try {
+      const session = await accounts.pinLogin(address, fields.user, fields.pin);
+      record(session.identity, "auth.pin_login", screen.actor, "ACCEPTED");
+      return { token: session.token, expires_at: session.expiresAt, actor: session.identity.actor, role: session.identity.role };
+    } catch (thrown) {
+      const reason = String((thrown as ApiError).details?.reason ?? "INTERNAL_FAULT");
+      if (reason !== "too_many_attempts") record({ actor: name, role: "none" }, "auth.pin_login", screen.actor, reason);
+      throw thrown;
+    }
+  }));
+  route("post", "/auth/pin", "auth.pin", "user", async ({ identity, fields }) => {
+    await accounts.setPin(identity.actor, fields.password, fields.pin);
+    return {};
+  });
 
   route("post", "/auth/logout", "auth.logout", "anyone", ({ token }) => {
     accounts.logout(token);
