@@ -21,6 +21,7 @@ export class AuditTrail {
   private readonly db: DatabaseSync | null;
   private readonly waiting: AuditEntry[] = [];
   saveFailed: boolean;
+  private closed = false;
 
   constructor(db: DatabaseSync | null) {
     this.db = db;
@@ -167,8 +168,9 @@ export class AuditTrail {
   }
 
   close(): void {
-    if (this.db === null || !this.db.isOpen) return;
+    if (this.db === null || this.closed) return;
     this.flush();
     this.db.close();
+    this.closed = true;
   }
 }
