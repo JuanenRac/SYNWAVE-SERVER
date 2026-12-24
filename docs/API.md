@@ -502,6 +502,23 @@ Unless the link is `ok`, `reading` is `null`: no old figure stands in for a miss
 
 `GET /api/v1/analyzer` also carries `mask` (`limits`, `exceeded`, `worst_margin_db`, `worst_offset_hz`, `simulated`, `measured_at`). Two different measurements in a row that exceed the DAB mask raise the warning `DAB_MASK_EXCEEDED` (805), and two that pass close it. No answer, an old result or a block without a DAB signal changes nothing, also after a restart. The alarm moves nothing on the transmitter. A receiver adds its own noise, so a failure at the far end of the mask may be the receiver's.
 
+### Limits of the RF analyzer
+
+`GET /api/analyzer/alarms` (every role that reads) answers `enabled`, `features` and `checks`, each with `id`, `code`, `unit`, `settings`, `state` (`off`, `unknown`, `ok`, `exceeded`), `value`, `simulated` and `measured_at`. `POST /api/analyzer/alarms` with `{"checks": {"mer": {"min_db": 20}}}` changes them (configure, administer or service; audited as `analyzer.alarms`). A verdict needs two different measurements in a row that agree; a missing or old value and no answer change nothing.
+
+| Check | Alarm | Settings (factory) |
+|---|---|---|
+| `dab_mask` | `DAB_MASK_EXCEEDED` | `enabled` (on), `mask` (`SYNWAVE_ANALYZER_DAB_MASK`) |
+| `fm_mask` | `RF_FM_MASK_EXCEEDED` | `enabled` (on) |
+| `mer` | `RF_MER_LOW` | `enabled` (on), `min_db` (15) |
+| `echo` | `RF_ECHO_OUTSIDE_GUARD` | `enabled` (on), `max_db` (-15) |
+| `deviation` | `RF_DEVIATION_HIGH` | `enabled` (on), `max_hz` (77000) |
+| `pilot` | `RF_PILOT_OUT_OF_RANGE` | `enabled` (off: mono has no pilot), `min_hz` (6000), `max_hz` (7500) |
+| `frequency` | `RF_FREQUENCY_ERROR_HIGH` | `enabled` (off), `max_hz` (500) |
+| `tii` | `RF_TII_MISMATCH` | `enabled` (off), `expected` (list of `"main:sub"`) |
+
+`POST /api/analyzer/options` with `{"features": {"dab_tii": false}}` switches parts of the report (kept by the server and sent again after a restart of the analyzer) and `{"simulation_fault": "echo"}` puts a SIMULATED fault in the synthetic signal of the analyzer (not kept; refused when what is measured is not synthetic). The answer is `{"options": ...}`, as in `GET /api/v1/analyzer` (`reading.options`).
+
 ### Tuning the receiver
 
 `POST /api/analyzer/tuning` (apart from `/api/v1`, like the routes of the stations) takes one or more of `frequency_hz`, `sample_rate_hz` (the width seen) and `gain_db`, as numbers, and passes them to the analyzer, which checks their ranges. It is **reception only**: nothing of it touches the transmitter. It takes the permission of the stations (`configure` or `administer`: by default the engineer and the administrator) or the role `service`; never a PIN session of the screen. Every order is written to the audit (`analyzer.tune`) and at most 60 per minute are taken from one address. The answer carries `tuning` (`tunable`, `frequency_hz`, `sample_rate_hz`, `gain_db`, `spans_hz`), which is also in the `reading` of `GET /api/v1/analyzer`.

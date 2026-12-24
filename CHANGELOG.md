@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- RF analyzer limits: FM mask, modulation error ratio, echo beyond the guard interval, deviation, pilot, frequency and transmitter identification raise their own warnings, next to the DAB mask; each has its switch and limit (`GET` and `POST /api/analyzer/alarms`), kept and part of the backup. `POST /api/analyzer/options` switches parts of the analyzer's report and chooses a SIMULATED fault of its synthetic signal. They change nothing on the transmitter. Tried against a pretend analyzer and synthetic signals only.
+
 - Network settings of the DAB chain from the server: `POST /api/stations/network` (switch `network`) for the multiplex of the stations, `multiplex.apply` also takes `network`, and the telemetry and the view of the multiplex say `network` and `takes_network`.
 
 - A level written by hand above the licensed limit is now refused with the reason and the limit, instead of being taken and cut at the output.
