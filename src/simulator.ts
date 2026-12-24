@@ -56,6 +56,8 @@ export class Simulator {
 
   /** Kept by the system; only reported here. */
   levelCeiling: number | null = null;
+  /** The most the output level may be now, from the licensed limit and the timetable; null for no cap. */
+  levelCap: number | null = null;
 
   /** Takes one reading; with the link lost the last one just gets older. */
   sample(): void {
@@ -84,7 +86,7 @@ export class Simulator {
     const carrier = this.carrier && this.carrierAllowed();
     return {
       sequence: this.sequence, timestamp: this.sampledWall?.toISOString() ?? null, ageMs: age, freshnessMs: this.freshnessMs,
-      samplePeriodMs: this.samplePeriodMs, faults: this.faults, carrier, values: this.values, sourceId: SOURCE_ID, levelCeiling: this.levelCeiling,
+      samplePeriodMs: this.samplePeriodMs, faults: this.faults, carrier, values: this.values, sourceId: SOURCE_ID, levelCeiling: this.levelCeiling, levelCap: this.levelCap,
     };
   }
 
