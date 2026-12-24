@@ -380,6 +380,127 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalFault"
+  /api/v1/settings:
+    get:
+      operationId: getSettings
+      tags: [read]
+      summary: "The settings in force"
+      description: "Every setting of the catalog with its value, whether RF is confirmed off (null: not known, which blocks what needs it off) and whether there is something to go back to."
+      x-synwave-permission: read
+      responses:
+        "200":
+          description: "The settings."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/SettingsView"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+    post:
+      operationId: writeSettings
+      tags: [configuration]
+      summary: "Change settings"
+      description: "Checked as a whole by the catalog of settings: one wrong setting and nothing is applied, and details.errors says why ({setting, code, reason}). Each setting needs its own permission, so the route is open to who may write programme information. A change of a setting that is not live (live_gap or rf_off) needs confirm true, else INVALID_STATE with details.reason confirmation_required. rf_off settings are refused while RF is not confirmed off. Nothing here arms or starts emission. Each changed setting is written to the audit with the value before and after."
+      x-synwave-permission: programme
+      x-synwave-action: settings.write
+      x-synwave-target: settings
+      x-synwave-parameters:
+        $ref: "#/components/schemas/SettingsWriteParameters"
+      requestBody:
+        $ref: "#/components/requestBodies/Command"
+      responses:
+        "200":
+          description: "Applied; the resource is the settings."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SettingsAnswer"
+        "400":
+          $ref: "#/components/responses/InvalidSchema"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+  /api/v1/settings/catalog:
+    get:
+      operationId: getSettingsCatalog
+      tags: [read]
+      summary: "The catalog of settings"
+      description: "Type, range, factory value, permission, instances, names in eight languages and whether each setting may change while emitting."
+      x-synwave-permission: read
+      responses:
+        "200":
+          description: "The catalog."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/SettingsCatalog"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+  /api/v1/settings/rollback:
+    post:
+      operationId: rollbackSettings
+      tags: [configuration]
+      summary: "Go back to the values before the last change"
+      description: "The same checks as a change; the way back is itself a new generation."
+      x-synwave-permission: programme
+      x-synwave-action: settings.rollback
+      x-synwave-target: settings
+      x-synwave-parameters:
+        $ref: "#/components/schemas/SettingsRollbackParameters"
+      requestBody:
+        $ref: "#/components/requestBodies/Command"
+      responses:
+        "200":
+          description: "Applied; the resource is the settings."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SettingsAnswer"
+        "400":
+          $ref: "#/components/responses/InvalidSchema"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalFault"
   /api/v1/alarms:
     get:
       operationId: listAlarms
@@ -2547,6 +2668,58 @@ components:
           type: boolean
         csv:
           type: string
+    SettingsView:
+      type: object
+      required: [settings_version, generation, rf_off, can_rollback, values]
+      properties:
+        settings_version:
+          type: string
+        generation:
+          type: integer
+          minimum: 0
+        rf_off:
+          type: [boolean, "null"]
+        can_rollback:
+          type: boolean
+        values:
+          type: object
+          description: "Every setting with its value, and the alarm limits of the installation that were written."
+    SettingsCatalog:
+      $ref: "../schemas/settings-catalog.schema.json"
+    SettingsWriteParameters:
+      type: object
+      required: [base_generation, changes]
+      properties:
+        base_generation:
+          type: integer
+          minimum: 0
+        changes:
+          type: object
+          description: "1 to 64 settings and their new values."
+        confirm:
+          type: boolean
+    SettingsRollbackParameters:
+      type: object
+      required: [base_generation]
+      properties:
+        base_generation:
+          type: integer
+          minimum: 0
+        confirm:
+          type: boolean
+    SettingsAnswer:
+      description: "The answer to a change of settings."
+      allOf:
+        - $ref: "#/components/schemas/Envelope"
+        - type: object
+          properties:
+            data:
+              allOf:
+                - $ref: "#/components/schemas/CommandOutcome"
+                - type: object
+                  properties:
+                    resource:
+                      $ref: "#/components/schemas/SettingsView"
     AlarmList:
       type: object
       required: [alarms]

@@ -10,7 +10,7 @@ import type { IncomingMessage } from "node:http";
 import { isIP } from "node:net";
 import { Accounts } from "./accounts.ts";
 import { exportTrail, verifyChain } from "./auditChain.ts";
-import { quantityCatalog } from "./catalog.ts";
+import { quantityCatalog, settingsCatalog } from "./catalog.ts";
 import { API_ERRORS, ApiError, type ApiErrorCode } from "./errors.ts";
 import { POINTS_MAX, rangeOf } from "./history.ts";
 import { PREVIEW_DAYS_MAX } from "./programme/service.ts";
@@ -267,6 +267,19 @@ export class Api {
       {
         method: "GET", path: "/api/v1/history/export", permission: "read",
         run: ({ query }) => system.history.csv(query.get("metric_id"), rangeOf(query.get("from"), query.get("to"), system.clock.wall().getTime())),
+      },
+      { method: "GET", path: "/api/v1/settings", permission: "read", run: () => system.settingsView() },
+      { method: "GET", path: "/api/v1/settings/catalog", permission: "read", run: () => ({ ...settingsCatalog }) },
+      {
+        // Each setting is then checked against its own permission.
+        method: "POST", path: "/api/v1/settings", permission: "programme", action: "settings.write", target: () => "settings",
+        run: (command, { identity }) => system.writeSettings(identity, this.security.permissions, command.parameters?.base_generation,
+          command.parameters?.changes, command.parameters?.confirm),
+      },
+      {
+        method: "POST", path: "/api/v1/settings/rollback", permission: "programme", action: "settings.rollback", target: () => "settings",
+        run: (command, { identity }) => system.rollbackSettings(identity, this.security.permissions, command.parameters?.base_generation,
+          command.parameters?.confirm),
       },
       { method: "GET", path: "/api/v1/alarms", permission: "read", run: () => ({ alarms: [...system.alarms.values()] }) },
       {

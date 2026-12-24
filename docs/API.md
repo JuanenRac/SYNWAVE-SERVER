@@ -132,6 +132,10 @@ A backup is encrypted (AES-256-GCM, key by scrypt from the passphrase) and holds
 | `GET /api/v1/telemetry/catalog` | `read` |
 | `GET /api/v1/history` | `read` |
 | `GET /api/v1/history/export` | `read` |
+| `GET /api/v1/settings` | `read` |
+| `GET /api/v1/settings/catalog` | `read` |
+| `POST /api/v1/settings` | `programme`, and that of each setting |
+| `POST /api/v1/settings/rollback` | `programme`, and that of each setting |
 | `GET /api/v1/alarms` | `read` |
 | `GET /api/v1/events` | `read` |
 | `GET /api/v1/configs` | `read` |
@@ -380,6 +384,12 @@ One line of all the readings is kept every `SYNWAVE_HISTORY_INTERVAL_MS` (10 s),
 `GET /api/v1/history?metric_id=pa.forward_power&instance=1&from=...&to=...&limit=...` answers `{metric_id, instance, unit, origin, from, to, thinned, points: [{t, value, min, max}]}`. `to` is now and `from` one hour before it when not given; the range is at most 31 days; more lines than `limit` (1000, at most 5000) are gathered in equal spans of time, with their mean, minimum and maximum.
 
 `GET /api/v1/history/export?metric_id=pa.forward_power%231,thermal.board_temperature&from=...&to=...` answers `{filename, format, rows, truncated, csv}`, where `csv` is the file: `timestamp_utc,metric_id,instance,value,unit,origin`. Without `metric_id` every quantity is exported; `#instance` (written `%23` in the address) narrows one. At most 100000 rows.
+
+## Settings
+
+`GET /api/v1/settings/catalog` gives every setting of SYNWAVE-CORE: type, range, factory value, permission, instances, names in eight languages and `apply` (`live`, `live_gap` or `rf_off`). `GET /api/v1/settings` answers `{settings_version, generation, rf_off, can_rollback, values}` with every value in force. Alarm limits are written as `alarm.<quantity>.<field>` and appear once written.
+
+`POST /api/v1/settings` is a command (`action` `settings.write`, `target` `settings`) with `parameters` `{base_generation, changes: {"fm.1.frequency_hz": 100500000}, confirm}`. It is all or nothing: a wrong setting refuses the whole change, and `error.details.errors` lists `{setting, code, reason}`. A change of a setting that is not `live` needs `confirm: true` (`details.reason` = `confirmation_required`). An `rf_off` setting is refused while `rf_off` is not true; unknown blocks. A change makes a new generation, the answer's `resource` is the new view, and each changed setting is written to the audit with its value before and after. `POST /api/v1/settings/rollback` (`settings.rollback`, `{base_generation, confirm}`) puts the values before the last change back, with the same checks. No setting arms or starts emission. The settings are kept in the data folder and go into backups; the simulated readings follow them. The configuration transactions do not take a setting of the catalog.
 
 ## WebSocket `/ws`
 
