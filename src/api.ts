@@ -20,7 +20,7 @@ import { noticesOff } from "./notices.ts";
 import { preflight } from "./preflight.ts";
 import { monthlyReport } from "./report.ts";
 import { PREVIEW_DAYS_MAX } from "./programme/service.ts";
-import { ACTIONS, authorise, identify, type Action, type Identity, type Security, permissionsOf } from "./security.ts";
+import { ACTIONS, authorise, identify, type Action, type Identity, type Security, permissionsOf, settingsPermissionsOf } from "./security.ts";
 import { checkSchema, isObject } from "./schema.ts";
 import { FAULTS, type Fault, type Settings } from "./simulator.ts";
 import { SETTINGS_MAX, type System } from "./system.ts";
@@ -254,6 +254,9 @@ export class Api {
         run: ({ identity }) => ({
           actor: identity.actor, role: identity.role,
           permissions: ACTIONS.filter((action) => permissionsOf(this.security, identity)[action].includes(identity.role)),
+          // a PIN session of the screen: which has no configure, and may still write the equipment settings that need it
+          ...(identity.screen === true && settingsPermissionsOf(this.security, identity).configure.includes(identity.role)
+            ? { equipment_settings: true } : {}),
         }),
       },
       {
@@ -321,12 +324,12 @@ export class Api {
       {
         // Each setting is then checked against its own permission.
         method: "POST", path: "/api/v1/settings", permission: "programme", action: "settings.write", target: () => "settings",
-        run: (command, { identity }) => system.writeSettings(identity, permissionsOf(this.security, identity), command.parameters?.base_generation,
+        run: (command, { identity }) => system.writeSettings(identity, settingsPermissionsOf(this.security, identity), command.parameters?.base_generation,
           command.parameters?.changes, command.parameters?.confirm),
       },
       {
         method: "POST", path: "/api/v1/settings/rollback", permission: "programme", action: "settings.rollback", target: () => "settings",
-        run: (command, { identity }) => system.rollbackSettings(identity, permissionsOf(this.security, identity), command.parameters?.base_generation,
+        run: (command, { identity }) => system.rollbackSettings(identity, settingsPermissionsOf(this.security, identity), command.parameters?.base_generation,
           command.parameters?.confirm),
       },
       { method: "GET", path: "/api/v1/transmitter/level-ceiling", permission: "read", run: () => system.levelCeilingView() },

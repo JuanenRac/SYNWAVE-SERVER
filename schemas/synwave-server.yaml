@@ -3409,6 +3409,9 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Action"
+        equipment_settings:
+          type: boolean
+          description: "Only in a PIN session of the screen, which never has configure: it may still write and take back the settings of the equipment that need it (POST /api/v1/settings and /api/v1/settings/rollback), and nothing else that needs it."
     SystemView:
       type: object
       required: [health, transmitter, config_generation, simulated]
