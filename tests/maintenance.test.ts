@@ -6,11 +6,12 @@
 // Information, log, diagnostics and restart of the server program.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
+import { AnalyzerService } from "../src/analyzerService.ts";
 import { createSynwaveServer } from "../src/app.ts";
 import { LINES_KEPT, LogBook, redact } from "../src/logbook.ts";
 import type { Maintenance } from "../src/maintenance.ts";
@@ -138,4 +139,42 @@ test("the log keeps the last lines, without secrets, and the console still write
   assert.equal(book.entries()[0]?.message, "line 5");
   assert.equal(redact('{"token": "abc"} s.0123456789abcdefgh ' + "a".repeat(64)).includes("abc\""), false);
   assert.equal(redact("s.0123456789abcdefgh " + "a".repeat(64)), "[removed] [removed]");
+});
+
+test("a restart is refused for a moment after a start", async () => {
+  let restarts = 0;
+  const bench = await serve({ SYNWAVE_RESTART_ENABLED: "1" }, { restart: () => void (restarts += 1), restartMinUptimeS: 3600 });
+  const answer = await bench.call("/api/admin/system/restart", "administrator", { confirm: true });
+  assert.equal(answer.status, 409);
+  assert.equal(answer.body.error.details.reason, "restart_too_soon");
+  assert.ok(answer.body.error.details.retry_after_s > 0);
+  assert.equal(restarts, 0);
+  bench.close();
+});
+
+test("the analyzer service is switched by leaving a request, confirmed and audited", async () => {
+  const none = await serve({}, {});
+  assert.deepEqual((await none.call("/api/admin/system", "administrator")).body.data.analyzer_service, { available: false });
+  assert.equal((await none.call("/api/admin/system/analyzer", "administrator", { on: true, confirm: true })).body.error.details.reason, "analyzer_unavailable");
+  none.close();
+
+  const work = mkdtempSync(join(tmpdir(), "synwave-control-"));
+  const program = join(work, "analyzer");
+  const service = new AnalyzerService(join(work, "control"), program, join(work, "analyzer.off"), join(work, "report.json"));
+  const bench = await serve({}, { analyzer: service });
+  const order = (body: unknown, role: "administrator" | "operator" = "administrator") => bench.call("/api/admin/system/analyzer", role, body);
+  assert.equal((await order({ on: true, confirm: true })).body.error.details.reason, "analyzer_not_installed");
+  mkdirSync(program);
+  writeFileSync(join(work, "analyzer.off"), "off");
+  assert.equal((await order({ on: true, confirm: true }, "operator")).status, 403);
+  assert.equal((await order({ on: "yes", confirm: true })).body.error.details.reason, "bad_request");
+  assert.equal((await order({ on: true })).body.error.details.reason, "confirmation_missing");
+  assert.equal((await order({ on: true, confirm: true })).status, 200);
+  assert.deepEqual(JSON.parse(readFileSync(join(work, "control", "analyzer.json"), "utf8")), { on: true });
+  writeFileSync(join(work, "report.json"), JSON.stringify({ on: false, ok: true, finished_at: "2030-01-01T00:00:00Z" }));
+  assert.deepEqual((await bench.call("/api/admin/system", "administrator")).body.data.analyzer_service,
+    { available: true, installed: true, on: false, pending: true, last: { on: false, ok: true, finished_at: "2030-01-01T00:00:00Z" } });
+  assert.ok(bench.system.audit.some((entry) => entry.action === "system.analyzer" && entry.outcome === "ACCEPTED"));
+  bench.close();
+  rmSync(work, { recursive: true, force: true });
 });

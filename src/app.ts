@@ -91,7 +91,10 @@ export function createSynwaveServer(
   // Before the JSON reader: these routes read their own bodies.
   app.use("/api/admin/update", updateRoutes(api, updates));
   app.use("/api/admin/system", maintenanceRoutes(api, maintenance));
-  if (settings !== undefined) app.use("/api/admin/settings", serverSettingsRoutes(api, settings));
+  if (settings !== undefined) {
+    api.system.serverSettings = settings;
+    app.use("/api/admin/settings", serverSettingsRoutes(api, settings));
+  }
   app.use("/api/nodes", nodeRoutes(api));
   app.use("/api/stations", stationRoutes(api));
   app.use("/api/analyzer", analyzerRoutes(api));

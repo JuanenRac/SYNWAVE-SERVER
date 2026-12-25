@@ -225,13 +225,18 @@ export function adminRoutes(api: Api): Router {
     return {
       valid: true, config_generation: content.state.generation, users: content.users.length,
       alarms: content.state.alarms.length, audit_entries: content.state.audit.length,
+      server_settings: Object.keys(content.serverSettings ?? {}).length,
     };
   }, large);
   route("post", "/admin/backup/restore", "backup.restore", "administrator", async ({ fields }) => {
     confirmed(fields);
     const tokenAdministrator = api.security.users.some((user) => user.role === "administrator");
-    await restoreBackup(api.system, accounts, fields.passphrase, fields.backup, tokenAdministrator);
-    return { config_generation: api.system.generation };
+    const left = await restoreBackup(api.system, accounts, fields.passphrase, fields.backup, tokenAdministrator);
+    return {
+      config_generation: api.system.generation,
+      restart_pending: api.system.serverSettings?.view().restart_pending ?? false,
+      ...(left.length === 0 ? {} : { settings_left_out: left }),
+    };
   }, large);
 
   return router;

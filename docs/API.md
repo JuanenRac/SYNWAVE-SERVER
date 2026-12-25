@@ -438,12 +438,16 @@ For an administrator only, apart from `/api/v1`. Nothing here touches the transm
 
 | Route | Content |
 |---|---|
-| `GET /api/admin/system` | Version, health, alarm counts, Node, platform, uptime, memory, load, data folder and disk, broker, whether a restart is offered |
+| `GET /api/admin/system` | Version, health, alarm counts, Node, platform, uptime, memory, load, data folder and disk, broker, whether a restart is offered (`restart_available`) and the analyzer service (`analyzer_service`) |
 | `GET /api/admin/system/logs` | The last 500 lines of the console of the server, kept in memory since its start, with secrets removed |
 | `GET /api/admin/system/diagnostics` | One document to hand over when there is a problem: the above, the switches, alarms, events, audit and log. No path, broker address, key, token or password; people by role, settings by name only. Written to the audit |
 | `POST /api/admin/system/restart` | `{"confirm": true}`: the process ends with status 75 and the service manager starts it again. Off unless `SYNWAVE_RESTART_ENABLED=1`. Written to the audit |
 
-A refused restart carries `details.reason`: `restart_disabled`, `restart_unavailable` or `confirmation_missing`.
+| `POST /api/admin/system/analyzer` | `{"on": true, "confirm": true}`: asks the machine to switch its RF analyzer service (simulation) on or off. Answers `{"requested": true, "on": true}`. Written to the audit |
+
+A refused restart is `409 INVALID_STATE` with `details.reason` `restart_disabled`, `restart_unavailable` or `restart_too_soon` (with `details.retry_after_s`), or `400 INVALID_SCHEMA` with `confirmation_missing`. An accepted one answers `{"restarting": true}`, and about half a second later the process ends. Sessions are kept in memory, so everybody signs in again; a client waits for `GET /api/health` (up to a minute) before it does. Both orders are for an administrator, not for the token of the screen.
+
+`analyzer_service` is `{"available": false}` where the installation cannot switch it, else `{"available": true, "installed", "on", "pending", "last"}`, `last` being `null` or `{"on", "ok", "finished_at"}`. The request is done by the machine, which then restarts this server: sessions end as above. A refused order carries `analyzer_unavailable`, `analyzer_not_installed`, `bad_request` or `confirmation_missing`.
 
 ## Server settings
 
@@ -454,9 +458,9 @@ For an administrator only: a PIN session of the screen and the token of the scre
 | `GET /api/admin/settings` | `{"groups": [{"id", "items": [...]}], "restart_pending"}` |
 | `PUT /api/admin/settings` | `{"changes": {"session.duration_s": 3600, "panel.session_s": null}}`; `null` goes back to what the environment or the factory say. Answers the same as `GET` |
 
-The groups are `session`, `network`, `stations`, `analyzer`, `mqtt`, `updates`, `notices` and `system`. Each item has `key`, `type` (`integer`, `boolean`, `text` or `choice`), `value`, `default`, `editable`, `applies` (`now` or `restart`), `source` (`saved`, `environment` or `default`) and, when they apply, `min`, `max`, `choices` and `unit`. `restart_pending` is true while a saved value waits for a restart.
+The groups are `session`, `network`, `stations`, `analyzer`, `mqtt`, `updates`, `notices` and `system`. Each item has `key`, `type` (`integer`, `boolean`, `text` or `choice`), `value`, `default`, `editable`, `applies` (`now` or `restart`), `source` (`saved`, `environment` or `default`) and, when they apply, `min`, `max`, `choices` and `unit`. `restart_pending` is true while a saved value waits for a restart. An address that may hold a secret in its path or query (`mqtt.broker`, `notices.webhook_url`) is answered as scheme, host and port only, with `redacted` true when more is saved: a client sends it again only when the person writes a new one. An empty address switches that link off.
 
-A change is taken whole or not at all. A refusal is `400 INVALID_SCHEMA` with `details.key` and `details.reason`: `unknown_key`, `read_only`, `no_data_folder`, `wrong_type`, `out_of_range`, `not_a_choice` or `conflict` (it does not fit the rest of the configuration). Each change, and each refused one, is in the audit as `server_settings.write`. No token, password, key or path of a key is ever answered. The keys and what may be changed are in [Configuration](CONFIGURATION.md#settings-from-a-client).
+A change is taken whole or not at all. A refusal is `400 INVALID_SCHEMA` with `details.key` and `details.reason`: `unknown_key`, `read_only`, `no_data_folder`, `wrong_type`, `out_of_range`, `not_a_choice`, `bad_address`, `holds_a_secret` (a password or token of the installation would go to another computer) or `conflict` (it does not fit the rest of the configuration). Each change, and each refused one, is in the audit as `server_settings.write`. No token, password, key or path of a key is ever answered. The keys and what may be changed are in [Configuration](CONFIGURATION.md#settings-from-a-client).
 
 ## Nodes
 
