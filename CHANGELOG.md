@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- Updates of every program of the machine: besides the server and Studio, the RF analyzer, the multiplexer and station service, the encoder, the tools, the operating system files and the update agent itself can be searched on GitHub or uploaded as a signed package, installed, restarted and taken back. Parts the machine does not have are refused (`not_installed`).
+
 ## [0.1.3] - Server settings and restart from a client, and backups that keep them
 
 - Stations: the general loudness leveller and the writing of ETI and EDI to files can be changed from a client (`POST /api/stations/leveller` and `/api/stations/files`, audited), and a station takes `leveller`.

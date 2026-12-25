@@ -10,13 +10,38 @@
 import { createHash, createPublicKey, verify } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { gunzipSync } from "node:zlib";
+import { gunzipSync, inflateRawSync } from "node:zlib";
 
+/**
+ * What can be updated on the machine. `link` is the folder of /opt/synwave the programs use (a link into releases/), `required`
+ * a file every package of the component carries, `executables` the files that are written as programs, and `versioned` a file
+ * that has to state the same version as the name. The order is the one a client shows.
+ */
 export const COMPONENTS = {
-  server: { repository: "SYNWAVE-SERVER", required: "dist/server.mjs" },
-  studio: { repository: "SYNWAVE-STUDIO", required: "dist/index.html" },
+  server: { repository: "SYNWAVE-SERVER", link: "server", required: "dist/server.mjs", versioned: "package.json", executables: [] },
+  studio: { repository: "SYNWAVE-STUDIO", link: "studio", required: "dist/index.html", versioned: "", executables: [] },
+  analyzer: { repository: "SYNWAVE-RF-ANALYZER", link: "analyzer", required: "synwave_analyzer/__main__.py", versioned: "", executables: [] },
+  mux: {
+    repository: "SYNWAVE-MUX", link: "dab", required: "synwave_stations.py", versioned: "VERSION",
+    executables: ["synwave-muxd", "libsynwave-leveller.so"],
+  },
+  encoder: {
+    repository: "SYNWAVE-ENCODER", link: "encoder", required: "synwave-encoderd", versioned: "VERSION",
+    executables: ["synwave-encoderd", "synwave-aacenc"],
+  },
+  tools: { repository: "SYNWAVE-TOOLS", link: "dab-tools", required: "synwave_tools/receiver.py", versioned: "VERSION", executables: [] },
+  os: { repository: "SYNWAVE-OS", link: "os", required: "tools/os_apply.py", versioned: "VERSION", executables: [] },
+  agent: { repository: "SYNWAVE-SERVER", link: "update-agent", required: "update-agent.mjs", versioned: "VERSION", executables: [] },
 } as const;
 export type Component = keyof typeof COMPONENTS;
+
+/** The server and Studio can be installed where they are not yet; every other part is only updated, its units come with the machine. */
+export const installable = (component: Component): boolean => component === "server" || component === "studio";
+
+/** The file name of the package of a version; the analyzer is published as a Python wheel. */
+export function packageName(component: Component, version: string): string {
+  return component === "analyzer" ? `synwave_analyzer-${version}-py3-none-any.whl` : `synwave-${component}-${version}.tgz`;
+}
 
 /** Unpacked size no package may exceed, so that a small file cannot fill the disk. */
 export const UNPACKED_MAX = 200 * 1024 * 1024;
@@ -34,9 +59,16 @@ export function isComponent(value: unknown): value is Component {
   return typeof value === "string" && Object.hasOwn(COMPONENTS, value);
 }
 
-/** synwave-<component>-<major.minor.patch>.tgz and nothing else. */
+const VERSION_PATTERN = "((?:[0-9]{1,6}\\.){2,3}[0-9]{1,6})";
+const TGZ_NAME = new RegExp(`^synwave-(${Object.keys(COMPONENTS).filter((id) => id !== "analyzer").join("|")})-${VERSION_PATTERN}\\.tgz$`);
+const WHEEL_NAME = new RegExp(`^synwave_analyzer-${VERSION_PATTERN}-py3-none-any\\.whl$`);
+
+/** synwave-<component>-<major.minor.patch>.tgz, or the wheel of the analyzer, and nothing else. */
 export function parseName(name: unknown): { component: Component; version: string } {
-  const match = typeof name === "string" ? /^synwave-(server|studio)-((?:[0-9]{1,6}\.){2,3}[0-9]{1,6})\.tgz$/.exec(name) : null;
+  const value = typeof name === "string" ? name : "";
+  const wheel = WHEEL_NAME.exec(value);
+  if (wheel !== null) return { component: "analyzer", version: wheel[1] as string };
+  const match = TGZ_NAME.exec(value);
   if (match === null) throw new PackageError("bad_name");
   return { component: match[1] as Component, version: match[2] as string };
 }
@@ -119,6 +151,49 @@ export function readArchive(archive: Buffer): PackedFile[] {
   throw new PackageError("bad_archive");
 }
 
+function safePath(path: string): boolean {
+  return /^[A-Za-z0-9._@+/-]{1,255}$/.test(path) && !path.split("/").some((part) => part === "" || part === "." || part === "..");
+}
+
+/** The files of a wheel (a zip archive: stored or deflated entries only), under the same rules as those of a .tgz. */
+export function readWheel(archive: Buffer): PackedFile[] {
+  const files: PackedFile[] = [];
+  const seen = new Set<string>();
+  let total = 0;
+  try {
+    let end = archive.length - 22;
+    while (end >= 0 && archive.readUInt32LE(end) !== 0x06054b50) end -= 1;
+    if (end < 0) throw new PackageError("bad_archive");
+    const count = archive.readUInt16LE(end + 10);
+    let offset = archive.readUInt32LE(end + 16);
+    for (let index = 0; index < count; index += 1) {
+      if (archive.readUInt32LE(offset) !== 0x02014b50) throw new PackageError("bad_archive");
+      const method = archive.readUInt16LE(offset + 10);
+      const packed = archive.readUInt32LE(offset + 20);
+      const size = archive.readUInt32LE(offset + 24);
+      const nameLength = archive.readUInt16LE(offset + 28);
+      const mode = archive.readUInt32LE(offset + 38) >>> 16;
+      const local = archive.readUInt32LE(offset + 42);
+      const path = archive.toString("utf8", offset + 46, offset + 46 + nameLength);
+      offset += 46 + nameLength + archive.readUInt16LE(offset + 30) + archive.readUInt16LE(offset + 32);
+      if (path.endsWith("/")) continue;
+      if (!safePath(path) || (mode & 0o170000) === 0o120000) throw new PackageError("unsafe_path");
+      total += size;
+      if (seen.has(path) || files.length >= FILES_MAX || total > UNPACKED_MAX) throw new PackageError("bad_archive");
+      seen.add(path);
+      const start = local + 30 + archive.readUInt16LE(local + 26) + archive.readUInt16LE(local + 28);
+      const raw = archive.subarray(start, start + packed);
+      if (raw.length !== packed || (method !== 0 && method !== 8)) throw new PackageError("bad_archive");
+      const data = method === 0 ? raw : inflateRawSync(raw, { maxOutputLength: size + 1 });
+      if (data.length !== size) throw new PackageError("bad_archive");
+      files.push({ path, data });
+    }
+  } catch (error) {
+    throw error instanceof PackageError ? error : new PackageError("bad_archive");
+  }
+  return files;
+}
+
 export interface Verified {
   component: Component;
   version: string;
@@ -132,12 +207,14 @@ export function verifyPackage(name: unknown, archive: Buffer, signature: string,
   if (!isPublicKey(publicKey)) throw new PackageError("no_key");
   const digest = sha256(archive);
   if (!signatureOk(publicKey, signedText(component, version, digest), signature)) throw new PackageError("bad_signature");
-  const files = readArchive(archive);
-  if (!files.some((file) => file.path === COMPONENTS[component].required)) throw new PackageError("wrong_content");
-  if (component === "server") {
+  const files = component === "analyzer" ? readWheel(archive) : readArchive(archive);
+  const spec = COMPONENTS[component];
+  if (!files.some((file) => file.path === spec.required)) throw new PackageError("wrong_content");
+  if (spec.versioned !== "") {
     let stated: unknown;
     try {
-      stated = (JSON.parse(files.find((file) => file.path === "package.json")?.data.toString("utf8") ?? "") as { version?: unknown }).version;
+      const text = files.find((file) => file.path === spec.versioned)?.data.toString("utf8") ?? "";
+      stated = spec.versioned === "VERSION" ? text.trim() : (JSON.parse(text) as { version?: unknown }).version;
     } catch {
       throw new PackageError("wrong_content");
     }
@@ -146,10 +223,10 @@ export function verifyPackage(name: unknown, archive: Buffer, signature: string,
   return { component, version, sha256: digest, files };
 }
 
-export function extract(files: PackedFile[], folder: string): void {
+export function extract(files: PackedFile[], folder: string, executables: readonly string[] = []): void {
   for (const file of files) {
     const target = join(folder, ...file.path.split("/"));
     mkdirSync(dirname(target), { recursive: true });
-    writeFileSync(target, file.data, { flag: "wx", mode: 0o644 });
+    writeFileSync(target, file.data, { flag: "wx", mode: executables.includes(file.path) ? 0o755 : 0o644 });
   }
 }

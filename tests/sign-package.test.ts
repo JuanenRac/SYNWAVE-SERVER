@@ -21,7 +21,7 @@ test("a server package and the wheel of the analyzer are signed with their compo
   const { privateKey, publicKey } = generateKeyPairSync("ed25519");
   const key = join(folder, "key.pem");
   writeFileSync(key, privateKey.export({ format: "pem", type: "pkcs8" }));
-  for (const [name, component] of [["synwave-server-1.2.3.tgz", "server"], ["synwave_analyzer-1.2.3-py3-none-any.whl", "analyzer"]]) {
+  for (const [name, component] of [["synwave-server-1.2.3.tgz", "server"], ["synwave_analyzer-1.2.3-py3-none-any.whl", "analyzer"], ["synwave-mux-1.2.3.tgz", "mux"]]) {
     const file = join(folder, name);
     writeFileSync(file, name);
     execFileSync(process.execPath, [TOOL, "--key", key, file]);

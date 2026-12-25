@@ -94,6 +94,34 @@ jobs:
                           tar.addfile(info, handle)
           print(len(entries), "files packed")
           PY
+      - name: Pack the update agent
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "out/synwave-agent-$VERSION.tgz" <<'PY'
+          import gzip, io, os, sys, tarfile
+          from pathlib import Path
+
+          entries = [("VERSION", (os.environ["VERSION"] + "\n").encode())]
+          for source, name in [('dist/update-agent.mjs', 'update-agent.mjs')]:
+              path = Path(source)
+              if path.is_dir():
+                  entries += [((Path(name) / item.relative_to(path)).as_posix(), item.read_bytes())
+                              for item in sorted(path.rglob("*")) if item.is_file() and "__pycache__" not in item.parts]
+              elif path.is_file():
+                  entries.append((name, path.read_bytes()))
+              else:
+                  raise SystemExit("::error::missing " + source)
+          with open(sys.argv[1], "wb") as raw, gzip.GzipFile(filename="", mode="wb", fileobj=raw, compresslevel=9, mtime=0) as zipped:
+              with tarfile.open(fileobj=zipped, mode="w", format=tarfile.GNU_FORMAT) as tar:
+                  for name, data in entries:
+                      info = tarfile.TarInfo(name)
+                      info.size = len(data)
+                      info.mode = 0o644
+                      info.mtime = int(os.environ["SOURCE_DATE_EPOCH"])
+                      tar.addfile(info, io.BytesIO(data))
+          print(len(entries), "files packed")
+          PY
 
       - name: Write SHA256SUMS
         shell: bash

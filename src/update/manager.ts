@@ -14,7 +14,8 @@ import { ApiError, type ApiErrorCode } from "../errors.ts";
 import { VERSION } from "../status.ts";
 import { readJson, writeWhole } from "./files.ts";
 import { latestPackage } from "./github.ts";
-import { compareVersions, COMPONENTS, isComponent, isPublicKey, PackageError, parseName, verifyPackage, type Component } from "./package.ts";
+import { versionOf } from "./installer.ts";
+import { compareVersions, COMPONENTS, installable, isComponent, isPublicKey, PackageError, parseName, verifyPackage, type Component } from "./package.ts";
 
 export interface UpdateConfig {
   upload: boolean;
@@ -23,6 +24,8 @@ export interface UpdateConfig {
   /** Folder for the request and the package; empty: nothing can be updated (unless simulated). */
   dir: string;
   stateDir: string;
+  /** Where the programs are, to read the version of a part the agent has not installed yet; empty: not read. */
+  prefix?: string;
   publicKey: string;
   maxBytes: number;
   /** Hours between searches for a newer release while the GitHub way is on; 0: only when asked. */
@@ -83,6 +86,7 @@ const REFUSALS: Record<string, ApiErrorCode> = {
   downgrade_unconfirmed: "INVALID_STATE",
   nothing_to_restore: "INVALID_STATE",
   no_key: "INVALID_STATE",
+  not_installed: "INVALID_STATE",
   busy: "BUSY",
   github_unreachable: "BUSY",
 };
@@ -144,7 +148,8 @@ export class UpdateManager {
     if (this.config.simulate) return this.simulated[component]?.version ?? null;
     if (component === "server") return VERSION;
     const entry = readJson(join(this.config.stateDir, "installed.json"))?.[component] as { version?: unknown } | undefined;
-    return typeof entry?.version === "string" ? entry.version : null;
+    if (typeof entry?.version === "string") return entry.version;
+    return this.config.prefix ? versionOf(join(this.config.prefix, COMPONENTS[component].link)) : null;
   }
 
   private canRestore(component: Component): boolean {
@@ -205,6 +210,7 @@ export class UpdateManager {
     }
     const { component, version } = verified;
     const installed = this.installedVersion(component);
+    if (!this.config.simulate && installed === null && !installable(component)) throw updateError("not_installed");
     const order = installed === null ? null : compareVersions(version, installed);
     if (!this.config.simulate) {
       const staged = join(this.config.dir, "staged");
