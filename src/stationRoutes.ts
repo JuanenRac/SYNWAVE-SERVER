@@ -20,8 +20,8 @@ import { askStations, LOGO_MAX, openStations, readAnswer } from "./stations.ts";
 const RECHECK_MS = 5_000;
 /** The channel modes a station may name; which of them a codec takes is for the station service to say. */
 const CHANNEL_MODES = ["stereo", "mono", "joint_stereo", "dual_mono", "parametric_stereo"];
-/** What a station may name as its encoder and its psychoacoustic model; "" leaves it to the service. */
-const CHOICES = { encoder: ["", "synwave", "odr"], psy_model: ["", "improved", "classic", "tuned"] } as const;
+/** What a station may name as its encoder, psychoacoustic model and loudness leveller; "" leaves it to the service. */
+const CHOICES = { encoder: ["", "synwave", "odr"], psy_model: ["", "improved", "classic", "tuned"], leveller: ["", "synwave", "loudnorm"] } as const;
 
 /** An order that only switches ZeroMQ and live changes off or takes every further destination away. */
 const turnsNetworkOff = (body: Record<string, unknown>) => {
@@ -29,6 +29,12 @@ const turnsNetworkOff = (body: Record<string, unknown>) => {
   return entries.length > 0 && entries.every(([name, value]) => (name === "destinations"
     ? Array.isArray(value) && value.length === 0
     : (name === "zmq_enabled" || name === "watch_multiplex") && value === false));
+};
+
+/** An order that only stops writing ETI or EDI to files. */
+const turnsFilesOff = (body: Record<string, unknown>) => {
+  const entries = Object.entries(body);
+  return entries.length > 0 && entries.every(([name, value]) => (name === "eti" || name === "edi") && value === false);
 };
 
 export function stationRoutes(api: Api): Router {
@@ -208,6 +214,10 @@ export function stationRoutes(api: Api): Router {
   // ZeroMQ, live changes of the multiplex and further EDI destinations; the station service checks every value.
   order("/network", "station.network", small,
     offAlways("network", turnsNetworkOff, (request) => askStations(config(), "PUT", "/network", fields(request))));
+  // The general loudness leveller, part of the editing of stations; ETI and EDI written to files, part of the output.
+  order("/leveller", "station.leveller", small, switched("edit", (request) => askStations(config(), "PUT", "/leveller", fields(request))));
+  order("/files", "station.files", small,
+    offAlways("output", turnsFilesOff, (request) => askStations(config(), "PUT", "/files", fields(request))));
   order("/output", "station.output", small, offAlways("output", (body) => body.running === false, post("/output")));
   order("/order", "station.order", small, switched("order", post("/order")));
   order("/setups", setupAction, small, switched("setups", post("/setups")));

@@ -201,6 +201,25 @@ test("the multiplex as a whole is changed by who configures, and levels are read
   }
 });
 
+test("the general leveller and the ETI and EDI files go to the service, and stopping a file is never refused", async (context) => {
+  const { call, seen, built } = await bench(context);
+  for (const [path, body, passed] of [["/leveller", { leveller: "loudnorm" }, "/leveller"], ["/files", { eti: true }, "/files"]] as const) {
+    assert.equal((await call(path, "operator", body)).status, 403, path);
+    assert.equal((await call(path, "engineer", body)).status, 200, path);
+    assert.deepEqual([seen.at(-1)!.method, seen.at(-1)!.url, JSON.parse(seen.at(-1)!.body)], ["PUT", passed, body]);
+  }
+  for (const action of ["station.leveller", "station.files"]) {
+    assert.ok(built.system.audit.some((entry) => entry.action === action && entry.outcome === "ACCEPTED"), action);
+  }
+  const unknown = (await (await call("/1", "engineer", { leveller: "other" })).json()) as any;
+  assert.deepEqual([unknown.error.code, unknown.error.details.field], ["INVALID_SCHEMA", "leveller"]);
+  assert.equal((await call("/1", "engineer", { leveller: "" })).status, 200);
+  assert.equal((await call("/switches", "engineer", { edit: false, output: false })).status, 200);
+  assert.equal((await call("/leveller", "engineer", { leveller: "synwave" })).status, 409);
+  assert.equal((await call("/files", "engineer", { edi: true })).status, 409);
+  assert.equal((await call("/files", "engineer", { eti: false, edi: false })).status, 200);
+});
+
 test("the network settings of the multiplex go to the service, with their switch and in the audit", async (context) => {
   const { call, seen, built } = await bench(context);
   const settings = { zmq_enabled: true, destinations: [{ id: 1, kind: "udp", address: "192.0.2.10", port: 12000, enabled: true }] };

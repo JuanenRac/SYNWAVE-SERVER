@@ -629,6 +629,8 @@ Not part of `/api/v1` nor of the OpenAPI contract yet. Answers have the usual en
 | `POST /api/stations/ensemble` | `configure` or `administer` | `label`, `short_label`, `id` (EId), `ecc` of the multiplex |
 | `POST /api/stations/order` `{"ids": [...]}` | `configure` or `administer` | order of the services |
 | `POST /api/stations/network` | `configure` or `administer` | `zmq_enabled`, `watch_multiplex` and `destinations` of the multiplex of the stations (below); what is not named stays |
+| `POST /api/stations/leveller` `{"leveller": "synwave", "loudnorm" or ""}` | `configure` or `administer` | general loudness leveller of the stations that name none (`""`: the one of the service) |
+| `POST /api/stations/files` `{"eti": bool, "edi": bool}` | `configure` or `administer` | write ETI and EDI to files; off as the service ships them, what is not named stays |
 | `POST /api/stations/output` `{"running": bool}` | `configure` or `administer` | start or stop the multiplexer and the encoders; nothing is transmitted |
 | `POST /api/stations/setups` | `configure` or `administer` | `action` `save`, `load`, `duplicate`, `delete` or `new` of whole saved multiplexes |
 | `POST /api/stations/preview` | `configure` or `administer` | measure (and listen to, as station 0) a stream that is not in the multiplex, or stop with `{}` |
@@ -641,9 +643,11 @@ Not part of `/api/v1` nor of the OpenAPI contract yet. Answers have the usual en
 
 `tls_verify` (true or false) in the body of an add, a change or a preview switches the check of the certificate of the `https` addresses of that station; it is on unless false, and any other value is refused. A station service that offers it says `"tls_switch": true` in its `report`, and in `tls` of each station and of the preview what is checked: `verified`, `address_only` (HLS over https: only the written address is checked, not the ones the playlist names), `off` or `none`. An address whose certificate is bad gives the alarm `CERTIFICATE`.
 
+`leveller` (`""` for the general one, `synwave` or `loudnorm`) in the body of an add or a change is passed to the service; its `loudness` still turns the levelling of the station on or off. The `report` says `leveller`, `levellers` (which can run), `loudness_target`, `files` (ETI and EDI), `leveller` and `leveller_in_use` of each station, and `languages`: every language code of ETSI TS 101 756 with its tag and English name, the number going in `language` of a station.
+
 ### Switches of the editor
 
-Every function of the editor can be turned off: `edit` (add, change, remove, logos), `ensemble`, `order`, `setups` (saved multiplexes), `output` (starting it), `preview`, `listen`, `monitor`, `levels` (the fast level meters) and `network`. All are on as shipped, and work only where the station service is set up. `POST /api/stations/switches` takes one or more of them as true or false; they are kept in the data folder and in the backups, and the order is audited (`station.switches`). An order of a function that is off answers `INVALID_STATE` with `details.reason` `feature_off` and `details.feature`. Stopping the output, the monitor or the stream under test is never refused, and neither is a network order that only switches ZeroMQ or live changes off or takes every destination away. None of them reaches a transmitter.
+Every function of the editor can be turned off: `edit` (add, change, remove, logos), `ensemble`, `order`, `setups` (saved multiplexes), `output` (starting it), `preview`, `listen`, `monitor`, `levels` (the fast level meters) and `network`. All are on as shipped, and work only where the station service is set up. The general leveller belongs to `edit` and the ETI and EDI files to `output`; stopping a file is never refused. `POST /api/stations/switches` takes one or more of them as true or false; they are kept in the data folder and in the backups, and the order is audited (`station.switches`). An order of a function that is off answers `INVALID_STATE` with `details.reason` `feature_off` and `details.feature`. Stopping the output, the monitor or the stream under test is never refused, and neither is a network order that only switches ZeroMQ or live changes off or takes every destination away. None of them reaches a transmitter.
 
 ## Level meters (`/api/levels`)
 
