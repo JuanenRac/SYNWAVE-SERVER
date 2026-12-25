@@ -11,6 +11,7 @@
 import { chmodSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { readDabApply, readBounded, type ChainApply, type ChainLink, type DabChainConfig } from "./dabChain.ts";
+import { sourcesProblem } from "./chainSources.ts";
 import { ApiError } from "./errors.ts";
 import { isObject } from "./schema.ts";
 import type { Clock } from "./simulator.ts";
@@ -34,6 +35,7 @@ export interface MultiplexView {
   can_apply: boolean;
   can_revert: boolean;
   takes_network: boolean;
+  takes_sources: boolean;
 }
 
 /** Why the text is not handed over, or null. The multiplexer makes the real check; this one keeps out what cannot be one. */
@@ -109,7 +111,7 @@ export class DabMultiplex {
   view(): MultiplexView {
     const nothing: MultiplexView = {
       enabled: false, origin: "SIMULATED", link: null, state: null, action: null, request_id: null, detail: null,
-      revision: null, can_apply: false, can_revert: false, takes_network: false,
+      revision: null, can_apply: false, can_revert: false, takes_network: false, takes_sources: false,
     };
     if (this.chain.applyFile === "") return nothing;
     const { link, apply } = readDabApply(this.chain, this.clock);
@@ -125,15 +127,18 @@ export class DabMultiplex {
     view.can_apply = apply !== null && view.state !== "pending" && view.state !== "applying";
     view.can_revert = view.can_apply && apply?.can_revert === true;
     view.takes_network = apply?.takes_network === true;
+    view.takes_sources = apply?.takes_sources === true;
     return view;
   }
 
   /** Writes the request; the answer is the view, pending until the service says otherwise. */
-  send(action: MultiplexAction, confirm: unknown, text?: unknown, network?: unknown): MultiplexView {
+  send(action: MultiplexAction, confirm: unknown, text?: unknown, network?: unknown, sources?: unknown): MultiplexView {
     const refuse = (reason: string, message: string) => new ApiError("INVALID_STATE", message, { reason });
     if (action === "apply") {
-      // With network settings the multiplex may be left out: the one in use stays.
-      const problem = network === undefined ? multiplexProblem(text) : (text === undefined ? null : multiplexProblem(text)) ?? networkProblem(network);
+      // With network settings or sources the multiplex may be left out: the one in use stays.
+      const alone = text === undefined && (network !== undefined || sources !== undefined);
+      const problem = (alone ? null : multiplexProblem(text)) ?? (network === undefined ? null : networkProblem(network))
+        ?? (sources === undefined ? null : sourcesProblem(sources));
       if (problem !== null) throw new ApiError("INVALID_SCHEMA", problem, { reason: "multiplex_not_accepted" });
     }
     if (confirm !== true) throw refuse("confirmation_required", "Applying a multiplex needs a confirmation.");
@@ -142,11 +147,13 @@ export class DabMultiplex {
     if (now.state === "pending" || now.state === "applying") throw refuse("request_pending", "Another configuration is being applied.");
     if (!now.can_apply) throw refuse("chain_not_reporting", "The DAB chain service is not running or does not take configurations.");
     if (action === "apply" && network !== undefined && !now.takes_network) throw refuse("network_not_taken", "The DAB chain service does not take network settings.");
+    if (action === "apply" && sources !== undefined && !now.takes_sources) throw refuse("sources_not_taken", "The DAB chain service does not take audio sources.");
     if (action === "revert" && !now.can_revert) throw refuse("nothing_to_revert", "There is no earlier configuration.");
     const request = {
       service: "synwave-apply", schema_version: "1.0", request_id: randomUUID(), action, created: this.clock.wall().toISOString(),
       ...(action === "apply" && text !== undefined ? { multiplex: text as string } : {}),
       ...(action === "apply" && network !== undefined ? { network } : {}),
+      ...(action === "apply" && sources !== undefined ? { sources } : {}),
     };
     // Whole or not at all: the service never reads half a file.
     const temporary = `${this.chain.applyFile}.tmp`;

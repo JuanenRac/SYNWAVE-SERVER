@@ -11,6 +11,7 @@ import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 import type { Api } from "./api.ts";
 import { ApiError } from "./errors.ts";
 import { isObject } from "./schema.ts";
+import { hideStationDestinations, seesAddresses } from "./privacy.ts";
 import { authorise, permissionsOf, type Identity } from "./security.ts";
 import type { StationSwitch } from "./stationSwitches.ts";
 import { askStations, LOGO_MAX, openStations, readAnswer } from "./stations.ts";
@@ -64,9 +65,10 @@ export function stationRoutes(api: Api): Router {
 
   router.get("/", async (request: Request, response: Response) => {
     try {
-      reader(request);
+      const identity = reader(request);
       const enabled = config().url !== "";
-      const report = enabled ? await askStations(config(), "GET", "/status") : null;
+      const told = enabled ? await askStations(config(), "GET", "/status") : null;
+      const report = seesAddresses(api.security, identity) ? told : hideStationDestinations(told);
       response.status(200).set("Cache-Control", "no-store").json(api.reply({ enabled, report, switches: switches.view() }).body);
     } catch (thrown) {
       refused(response, thrown);

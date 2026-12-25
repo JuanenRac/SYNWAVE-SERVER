@@ -7,6 +7,7 @@
 // read from this computer. Off until a file is named; this module only reads.
 // Old, missing or not understood is unknown: no figure is kept to stand in for it.
 import { closeSync, constants, fstatSync, openSync, readSync } from "node:fs";
+import { CODECS, CHANNEL_MODES, INPUT_MAX, type ChainCodec } from "./chainSources.ts";
 import { isObject } from "./schema.ts";
 import type { Clock } from "./simulator.ts";
 
@@ -30,6 +31,8 @@ const PROCESS_STATES = ["running", "waiting"] as const;
 const SOURCES = ["silence", "external", "file", "none"] as const;
 const INPUT_STATES = ["ok", "silence", "stale", "buffering", "silent", "disabled"] as const;
 const DESTINATION_KINDS = ["udp", "tcp"] as const;
+const INPUT_KINDS = ["file", "sdp", "http", "https", "alsa", "rtp"] as const;
+const AUDIO_STATES = ["waiting", "starting", "ok", "silent", "no_audio"] as const;
 /** destination.1 to destination.16 of synwave-muxd. */
 const DESTINATION_MAX = 16;
 /** The highest sample an encoder reports over ZeroMQ. */
@@ -56,6 +59,31 @@ export interface ChainSubchannel {
   /** Highest sample of each channel, 0 to 32767, as a ZeroMQ encoder reports it; null from any other source. */
   level_left: number | null;
   level_right: number | null;
+  /** The next four only for audio that the chain service codes itself (aac: and mp2:). */
+  codec?: ChainCodec;
+  input_kind?: (typeof INPUT_KINDS)[number];
+  channel_mode?: string | null;
+  audio?: ChainAudio;
+}
+
+export interface ChainAudio {
+  state: (typeof AUDIO_STATES)[number];
+  restarts: number | null;
+  starved_frames: number | null;
+  /** VU meters as synwave-encoderd reports them, left and right. */
+  level: { peak_dbfs: number[]; rms_dbfs: number[]; hold_dbfs: number[]; clip: boolean[]; silent: boolean; silent_s: number } | null;
+}
+
+/** An aac: or mp2: source as it is set; `input` is null for who may only read. */
+export interface ChainAudioSetting {
+  subchannel: number;
+  codec: ChainCodec;
+  input: string | null;
+  channel_mode: string | null;
+  sbr: boolean;
+  silence_after_s: number | null;
+  tls_verify: boolean;
+  chosen: boolean;
 }
 
 /** One further place the EDI is sent to. The multiplexer does not write its address. */
@@ -92,6 +120,8 @@ export interface DabChain {
   destinations: ChainDestination[];
   /** The network settings in use, as the service writes them; null from a service that does not. */
   network: ChainNetworkSettings | null;
+  /** Not there from a service that does not write it. */
+  audio_settings?: ChainAudioSetting[];
 }
 
 export interface ChainNetworkSettings {
@@ -215,6 +245,33 @@ const network = (document: Document): ChainNetworkSettings => ({
   })),
 });
 
+const decibels = (value: unknown): number[] => {
+  if (!Array.isArray(value) || value.length !== 2 || !value.every((item) => typeof item === "number" && Number.isFinite(item))) throw new Invalid();
+  return [...value as number[]];
+};
+const audio = (item: Document): ChainAudio => ({
+  state: oneOf(AUDIO_STATES, item.state),
+  restarts: optional(item.restarts, count),
+  starved_frames: optional(item.starved_frames, count),
+  level: optional(item.level, (given) => {
+    const meter = object(given);
+    if (!Array.isArray(meter.clip) || meter.clip.length !== 2) throw new Invalid();
+    return {
+      peak_dbfs: decibels(meter.peak_dbfs), rms_dbfs: decibels(meter.rms_dbfs), hold_dbfs: decibels(meter.hold_dbfs),
+      clip: meter.clip.map(flag), silent: flag(meter.silent), silent_s: count(meter.silent_s),
+    };
+  }),
+});
+const mode = (codec: ChainCodec, value: unknown): string => oneOf(CHANNEL_MODES[codec] as readonly string[], value);
+const audioSetting = (item: Document): ChainAudioSetting => {
+  const codec = oneOf(CODECS, item.codec);
+  return {
+    subchannel: ident(item.subchannel), codec, input: text(item.input, INPUT_MAX + 256),
+    channel_mode: optional(item.channel_mode, (value) => mode(codec, value)), sbr: flag(item.sbr),
+    silence_after_s: optional(item.silence_after_s, count), tls_verify: flag(item.tls_verify), chosen: flag(item.chosen),
+  };
+};
+
 function figures(document: Document): Omit<DabChain, "link" | "origin" | "age_ms" | "timestamp_utc"> {
   const processes = list(document.processes, PROCESS_MAX).map((item): ChainProcess => ({
     name: text(item.name, 32),
@@ -241,6 +298,13 @@ function figures(document: Document): Omit<DabChain, "link" | "origin" | "age_ms
     const found = subchannel(ident(item.subchannel));
     found.source = oneOf(SOURCES, item.source);
     found.bitrate_kbps = optional(item.bitrate_kbps, count);
+    if (item.codec !== undefined) {
+      const codec = oneOf(CODECS, item.codec);
+      found.codec = codec;
+      found.input_kind = oneOf(INPUT_KINDS, item.input);
+      found.channel_mode = optional(item.channel_mode, (value) => mode(codec, value));
+      found.audio = audio(object(item.audio));
+    }
   }
   // null: the multiplexer has not written its state, or is not running.
   const mux = optional(document.mux, object);
@@ -274,6 +338,7 @@ function figures(document: Document): Omit<DabChain, "link" | "origin" | "age_ms
     multiplex_refused: mux === null ? null : optional(mux.multiplex_refused, reason),
     destinations: mux === null || mux.destinations === undefined ? [] : list(mux.destinations, DESTINATION_MAX).map(destination),
     network: optional(document.network, (value) => network(object(value))),
+    ...(document.audio_settings === undefined ? {} : { audio_settings: list(document.audio_settings, SUBCHANNEL_MAX + 1).map(audioSetting) }),
   };
 }
 
@@ -329,6 +394,7 @@ export interface ChainApply {
   revision: string | null;
   can_revert: boolean;
   takes_network: boolean;
+  takes_sources: boolean;
 }
 
 /** What the service says about configurations handed to it; null when it takes none or nothing can be known. */
@@ -345,6 +411,7 @@ export function readDabApply(config: DabChainConfig, clock: Clock): { link: Chai
       revision: optional(given.revision, (value) => text(value, 64)),
       can_revert: given.can_revert === true,
       takes_network: given.takes_network === true,
+      takes_sources: given.takes_sources === true,
     };
     return { link: "ok", apply };
   } catch {

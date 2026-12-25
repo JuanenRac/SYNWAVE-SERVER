@@ -14,6 +14,7 @@ import { exportTrail } from "./auditChain.ts";
 import { BackupSchedule } from "./backupSchedule.ts";
 import { quantityCatalog, settingsCatalog } from "./catalog.ts";
 import { readDabChain } from "./dabChain.ts";
+import { hideChainAddresses, hideDestinations, hideSettingAddresses, seesAddresses } from "./privacy.ts";
 import { API_ERRORS, ApiError, type ApiErrorCode } from "./errors.ts";
 import { POINTS_MAX, rangeOf } from "./history.ts";
 import { CHANNEL_IDS, type ChannelId } from "./noticeConfig.ts";
@@ -288,15 +289,19 @@ export class Api {
       { method: "GET", path: "/api/v1/telemetry/fm", permission: "read", run: () => ({ channels: system.simulator.fm() }) },
       {
         method: "GET", path: "/api/v1/telemetry/dab", permission: "read",
-        run: () => ({
-          channels: system.simulator.dab(),
-          ...(system.config.dabChain.file === "" ? {} : { chain: readDabChain(system.config.dabChain, system.clock) }),
-        }),
+        run: ({ identity }) => {
+          const shown = seesAddresses(this.security, identity);
+          const chain = system.config.dabChain.file === "" ? null : readDabChain(system.config.dabChain, system.clock);
+          return {
+            channels: shown ? system.simulator.dab() : hideDestinations(system.simulator.dab()),
+            ...(chain === null ? {} : { chain: shown ? chain : hideChainAddresses(chain) }),
+          };
+        },
       },
       { method: "GET", path: "/api/v1/dab/multiplex", permission: "read", run: () => system.multiplexView() },
       {
         method: "POST", path: "/api/v1/dab/multiplex", permission: "configure", action: "multiplex.apply", target: () => "multiplex",
-        run: (command, { identity }) => system.sendMultiplex(identity, "apply", command.parameters?.confirm, command.parameters?.multiplex, command.parameters?.network),
+        run: (command, { identity }) => system.sendMultiplex(identity, "apply", command.parameters?.confirm, command.parameters?.multiplex, command.parameters?.network, command.parameters?.sources),
       },
       {
         method: "POST", path: "/api/v1/dab/multiplex/revert", permission: "configure", action: "multiplex.revert", target: () => "multiplex",
@@ -339,7 +344,13 @@ export class Api {
           return view.reading === null ? view : { ...view, reading: reduceWaterfall(view.reading, rows, cols) };
         },
       },
-      { method: "GET", path: "/api/v1/settings", permission: "read", run: () => system.settingsView() },
+      {
+        method: "GET", path: "/api/v1/settings", permission: "read",
+        run: ({ identity }) => {
+          const view = system.settingsView();
+          return seesAddresses(this.security, identity) ? view : { ...view, values: hideSettingAddresses(view.values) };
+        },
+      },
       { method: "GET", path: "/api/v1/settings/catalog", permission: "read", run: () => ({ ...settingsCatalog }) },
       {
         // Each setting is then checked against its own permission.
@@ -374,7 +385,10 @@ export class Api {
           return system.eventsAfter(query.get("boot_id"), /^[0-9]{1,15}$/.test(raw) ? Number(raw) : null);
         },
       },
-      { method: "GET", path: "/api/v1/configs", permission: "read", run: () => ({ generation: system.generation, settings: system.settings }) },
+      {
+        method: "GET", path: "/api/v1/configs", permission: "read",
+        run: ({ identity }) => ({ generation: system.generation, settings: seesAddresses(this.security, identity) ? system.settings : hideSettingAddresses(system.settings) }),
+      },
       { method: "GET", path: "/api/v1/config-transactions/:id", permission: "read", run: ({ params }) => system.view(params[0] as string) },
       {
         method: "GET", path: "/api/v1/operations/:id", permission: "read",

@@ -89,22 +89,23 @@ export const CHECKS: Record<string, Check> = {
       (v) => `peak deviation ${Math.round(v)} Hz, at most ${s.max_hz as number} Hz`),
   },
   pilot: {
-    // Off from the factory: a station in mono has no pilot.
-    code: "RF_PILOT_OUT_OF_RANGE", unit: "Hz", defaults: { enabled: false, min_hz: 6000, max_hz: 7500 },
+    // A station in mono has no pilot: its operator switches this check off.
+    code: "RF_PILOT_OUT_OF_RANGE", unit: "Hz", defaults: { enabled: true, min_hz: 6000, max_hz: 7500 },
     ranges: { min_hz: [0, 20_000], max_hz: [0, 20_000] },
     measure: (_dab, fm, s) => judged(number(read(fm).pilot_deviation_hz), (v) => v < (s.min_hz as number) || v > (s.max_hz as number),
       (v) => `pilot deviation ${Math.round(v)} Hz, from ${s.min_hz as number} to ${s.max_hz as number} Hz`),
   },
   frequency: {
-    // Off from the factory: the error of the crystal of an uncalibrated receiver is part of the figure.
-    code: "RF_FREQUENCY_ERROR_HIGH", unit: "Hz", defaults: { enabled: false, max_hz: 500 }, ranges: { max_hz: [10, 100_000] },
+    // The error of the crystal of an uncalibrated receiver is part of the figure.
+    code: "RF_FREQUENCY_ERROR_HIGH", unit: "Hz", defaults: { enabled: true, max_hz: 500 }, ranges: { max_hz: [10, 100_000] },
     measure: (dab, fm, s) => {
       const value = number(object(read(dab).sync).frequency_offset_hz) ?? number(read(fm).carrier_offset_hz);
       return judged(value, (v) => Math.abs(v) > (s.max_hz as number), (v) => `frequency off by ${Math.round(v)} Hz, at most ${s.max_hz as number} Hz`);
     },
   },
   tii: {
-    code: "RF_TII_MISMATCH", unit: null, defaults: { enabled: false, expected: [] }, ranges: {},
+    // Until a list of expected transmitters is written there is nothing to compare with, and nothing is raised.
+    code: "RF_TII_MISMATCH", unit: null, defaults: { enabled: true, expected: [] }, ranges: {},
     measure: (dab, _fm, s) => {
       const found = object(read(dab).tii).transmitters;
       const expected = [...(s.expected as string[])].sort();
@@ -242,7 +243,12 @@ export class RfAlarms {
 
   /** false for a check switched off; null while no measurement has decided it. */
   exceeded(id: string): boolean | null {
-    return this.settings(id).enabled ? (this.states.get(id) as State).exceeded : false;
+    return this.settings(id).enabled && !this.nothingToCompare(id) ? (this.states.get(id) as State).exceeded : false;
+  }
+
+  /** TII without a list of expected transmitters: no verdict, and a warning raised before the list was emptied ends. */
+  private nothingToCompare(id: string): boolean {
+    return id === "tii" && (this.settings(id).expected as string[]).length === 0;
   }
 
   condition(id: string): string {
@@ -262,7 +268,7 @@ export class RfAlarms {
       const exceeded = this.exceeded(id);
       return {
         id, code: check.code, unit: check.unit, settings,
-        state: !settings.enabled ? "off" : exceeded === null ? "unknown" : exceeded ? "exceeded" : "ok",
+        state: !settings.enabled ? "off" : exceeded === null || this.nothingToCompare(id) ? "unknown" : exceeded ? "exceeded" : "ok",
         ...this.last(id),
       };
     });

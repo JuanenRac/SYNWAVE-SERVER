@@ -67,6 +67,21 @@ test("each limit is passed after two measurements, and a switch silences it", ()
   assert.equal(rf.exceeded("mer"), false);
 });
 
+test("as shipped every check is on, and identification without an expected list never raises", () => {
+  const rf = new RfAlarms(clock, "", "other_cases");
+  assert.deepEqual(rf.view().filter((check) => !check.settings.enabled), []);
+  const others = { ...good, tii: { transmitters: [{ main_id: 41, sub_id: 9 }] } };
+  for (const sequence of [1, 2, 3]) rf.judge(...measurement(sequence, others));
+  const tii = () => rf.view().find((check) => check.id === "tii");
+  assert.deepEqual([tii()?.state, rf.exceeded("tii")], ["unknown", false]);
+  rf.write({ checks: { tii: { expected: ["12:3"] } } });
+  for (const sequence of [4, 5]) rf.judge(...measurement(sequence, others));
+  assert.deepEqual([tii()?.state, rf.exceeded("tii")], ["exceeded", true]);
+  // Emptying the list ends the warning.
+  rf.write({ checks: { tii: { expected: [] } } });
+  assert.deepEqual([tii()?.state, rf.exceeded("tii")], ["unknown", false]);
+});
+
 test("what is not a limit, or is out of range, is refused; what is chosen is kept", () => {
   const dir = folder();
   const rf = new RfAlarms(clock, dir, "other_cases");

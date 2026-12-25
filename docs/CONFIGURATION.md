@@ -81,7 +81,7 @@ Off unless `SYNWAVE_DAB_CHAIN_FILE` is set. The server reads the statistics file
 |---|---|---|
 | `SYNWAVE_DAB_CHAIN_FILE` | empty | The statistics file, such as `/run/synwave-chain/statistics.json` |
 | `SYNWAVE_DAB_CHAIN_STALE_MS` | 5000 | Older than this it is unknown (1000 to 180000); keep it above the `statistics_interval_ms` of the service |
-| `SYNWAVE_DAB_APPLY_FILE` | empty | Where a multiplex applied from a client is handed to the service: its `apply_file`, such as `/var/lib/synwave-apply/request.json`. Empty: the server writes nothing |
+| `SYNWAVE_DAB_APPLY_FILE` | empty | Where a multiplex applied from a client is handed to the service: its `apply_file`, such as `/var/lib/synwave-apply/request.json`. Empty: the server writes nothing. It also carries the audio sources chosen from a client, which the chain service checks (switch `sources`, see [API.md](API.md)) |
 
 To apply multiplex configurations, make a folder that the user of the server owns and the user of the service can read (mode 0755), name the same file here and in `apply_file` of the chain settings, and give the folder to nobody else: whoever writes there changes the multiplex.
 
