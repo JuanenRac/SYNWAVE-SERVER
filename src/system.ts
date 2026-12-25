@@ -10,6 +10,7 @@
 // nothing here sends either by itself, at start, after a loss or on reconnection.
 // A completed transaction changes parameters only.
 import { AnalyzerLink } from "./analyzer.ts";
+import type { ServerSettings } from "./serverSettings.ts";
 import { CHECKS as RF_CHECKS } from "./rfAlarms.ts";
 import { seal, verifyChain } from "./auditChain.ts";
 import { AuditTrail } from "./auditTrail.ts";
@@ -229,6 +230,8 @@ export class System {
   readonly subsystem: Subsystem;
   /** The read only link to the RF analyzer; it is asked apart from the readings (server.ts). */
   readonly analyzer: AnalyzerLink;
+  /** The settings saved from a client, when the server was started with them; they travel in the backups. */
+  serverSettings: ServerSettings | null = null;
   /** The readings kept over time. */
   readonly history: History;
   /** Labels, texts, audio source and announcements by the timetable; it has no way to the transmitter. */

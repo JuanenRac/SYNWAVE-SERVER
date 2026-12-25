@@ -24,6 +24,8 @@ const folder = () => (folders.push(mkdtempSync(join(tmpdir(), "synwave-settings-
 after(() => folders.forEach(removeFolder));
 
 const PASSWORD = "a-long-enough-password";
+const ADDRESSES = ["stations.url", "analyzer.url", "mqtt.broker", "notices.webhook_url", "notices.syslog_host", "notices.smtp_host",
+  "notices.email_to", "notices.telegram_chats"];
 
 async function serve(env: Record<string, string>) {
   const warnings: string[] = [];
@@ -83,9 +85,12 @@ test("every setting is listed in a group with its value, factory value and where
     editable: true, applies: "now", source: "default",
   });
   assert.deepEqual([(await bench.item("network.ws_max_clients")).source, (await bench.item("network.ws_max_clients")).value], ["environment", 8]);
-  // Nothing that opens the network, lowers a protection or touches the transmitter is changed from here.
-  for (const key of ["network.host", "network.allowed_origins", "panel.pin", "panel.arm", "system.arm_enabled", "system.require_ceiling",
-    "system.restart_enabled", "updates.upload", "updates.github", "mqtt.broker"]) assert.ok(!EDITABLE_KEYS.includes(key), key);
+  // Nothing that opens the network or touches the transmitter is changed from here.
+  for (const key of ["network.host", "network.allowed_origins", "panel.arm", "system.arm_enabled", "system.require_ceiling",
+    "system.restart_enabled", "updates.simulate", "mqtt.authenticated"]) assert.ok(!EDITABLE_KEYS.includes(key), key);
+  for (const key of ["updates.upload", "updates.github", "panel.pin", "security.auth_failures_per_minute", "security.login_failures_per_address",
+    "system.audit_retention_days", "mqtt.broker", "notices.webhook_url", "notices.syslog_host", "notices.smtp_host", "notices.email_to",
+    "notices.telegram_chats", "analyzer.url", "stations.url"]) assert.ok(EDITABLE_KEYS.includes(key), key);
   bench.close();
 });
 
@@ -168,7 +173,9 @@ test("a setting that needs a restart says so until the server starts again", asy
 test("every editable setting takes its limits and comes back after a restart", async () => {
   const env = { SYNWAVE_DATA_DIR: folder() };
   let bench = await serve(env);
-  const items = (await bench.read()).body.data.groups.flatMap((group: any) => group.items).filter((entry: any) => entry.editable);
+  // Addresses have their own shapes and need what goes with them; they are tried apart.
+  const items = (await bench.read()).body.data.groups.flatMap((group: any) => group.items)
+    .filter((entry: any) => entry.editable && !ADDRESSES.includes(entry.key));
   for (const end of ["min", "max"]) {
     const changes = Object.fromEntries(items.map((entry: any) => [entry.key,
       entry.type === "integer" ? entry[end] : entry.type === "boolean" ? end === "max" : entry.type === "choice" ? entry.choices.at(end === "max" ? -1 : 0) : end]));
@@ -233,5 +240,103 @@ test("no secret, key or path of one is in the answer or the saved file", async (
     }
   }
   assert.equal((await bench.item("mqtt.broker")).value, "mqtts://broker.invalid");
+  bench.close();
+});
+
+test("the ways of updating, signing in and the audit days are changed at once", async () => {
+  const env = { SYNWAVE_DATA_DIR: folder() };
+  let bench = await serve(env);
+  const changes = {
+    "updates.upload": true, "updates.github": true, "panel.pin": true, "security.auth_failures_per_minute": 3,
+    "security.login_failures_per_address": 0, "system.audit_retention_days": 30,
+  };
+  const answer = await bench.put(changes);
+  assert.equal(answer.status, 200);
+  assert.equal(answer.body.data.restart_pending, false);
+  const { config } = bench.settings;
+  assert.deepEqual([config.update.upload, config.update.github, config.panelPin, config.authFailuresPerMinute, config.loginFailuresPerAddress, config.auditRetentionDays],
+    [true, true, true, 3, 0, 30]);
+  assert.equal((await bench.call("GET", "/api/auth/panel", TOKENS.administrator)).body.data.pin, true);
+  bench.close();
+  bench = await serve(env);
+  assert.deepEqual([bench.settings.config.update.github, bench.settings.config.panelPin], [true, true]);
+  bench.close();
+});
+
+test("an address is validated, shown without what may be secret, and waits for a restart", async () => {
+  const data = folder();
+  const env = { SYNWAVE_DATA_DIR: data };
+  let bench = await serve(env);
+  const refusals: [string, string, string][] = [
+    ["mqtt.broker", "mqtt://user:pass@127.0.0.1", "bad_address"],
+    ["mqtt.broker", "http://127.0.0.1", "bad_address"],
+    ["mqtt.broker", "mqtt://127.0.0.1/a b", "bad_address"],
+    ["mqtt.broker", "mqtt://broker.invalid:1883", "conflict"],
+    ["analyzer.url", "http://127.0.0.1:8472/?token=1", "bad_address"],
+    ["analyzer.url", "http://analyzer.invalid", "conflict"],
+    ["stations.url", "http://stations.invalid", "bad_address"],
+    ["stations.url", "https://127.0.0.1", "bad_address"],
+    ["notices.webhook_url", "ftp://hooks.invalid", "bad_address"],
+    ["notices.syslog_host", "host/with/path", "bad_address"],
+    ["notices.email_to", "nobody", "bad_address"],
+    ["notices.telegram_chats", "x", "bad_address"],
+  ];
+  for (const [key, value, reason] of refusals) {
+    const answer = await bench.put({ [key]: value });
+    assert.equal(answer.status, 400, value);
+    assert.deepEqual(answer.body.error.details, { key, reason }, value);
+  }
+  const answer = await bench.put({ "analyzer.url": "http://127.0.0.1:8472", "mqtt.broker": "ws://127.0.0.1:9001/secret-path" });
+  assert.equal(answer.status, 200, JSON.stringify(answer.body.error));
+  assert.equal(answer.body.data.restart_pending, true);
+  const broker = await bench.item("mqtt.broker");
+  assert.deepEqual([broker.value, broker.redacted], ["ws://127.0.0.1:9001", true]);
+  assert.ok(!JSON.stringify((await bench.read()).body).includes("secret-path"));
+  assert.ok(!JSON.stringify(bench.system.audit).includes("secret-path"));
+  bench.close();
+  bench = await serve(env);
+  assert.equal(bench.settings.config.mqttUrl, "ws://127.0.0.1:9001/secret-path");
+  assert.equal(bench.settings.config.analyzer.url, "http://127.0.0.1:8472");
+  // Empty switches the link off.
+  assert.equal((await bench.put({ "analyzer.url": "" })).status, 200);
+  bench.settings.forget("analyzer.url", "");
+  assert.equal((await bench.item("analyzer.url")).source, "default");
+  bench.close();
+});
+
+test("a password or token of the installation never goes to another computer", async () => {
+  const data = folder();
+  writeFileSync(join(data, "token"), "t".repeat(32));
+  const bench = await serve({
+    SYNWAVE_DATA_DIR: data, SYNWAVE_ANALYZER_URL: "https://analyzer.invalid", SYNWAVE_ANALYZER_TOKEN_FILE: join(data, "token"),
+    SYNWAVE_MQTT_URL: "mqtts://broker.invalid", SYNWAVE_MQTT_USERNAME: "station", SYNWAVE_MQTT_PASSWORD: "p".repeat(20),
+  });
+  for (const [key, value] of [["analyzer.url", "https://other.invalid"], ["mqtt.broker", "mqtts://other.invalid"]] as const) {
+    assert.deepEqual((await bench.put({ [key]: value })).body.error.details, { key, reason: "holds_a_secret" });
+  }
+  // The same computer on another port, and this computer, are fine.
+  assert.equal((await bench.put({ "analyzer.url": "https://analyzer.invalid:9443", "mqtt.broker": "mqtts://127.0.0.1" })).status, 200);
+  bench.close();
+});
+
+test("the saved settings travel in a backup and come back with it", async () => {
+  const bench = await serve({ SYNWAVE_DATA_DIR: folder() });
+  await bench.api.accounts.create("ana", "administrator", PASSWORD);
+  await bench.put({ "session.duration_s": 900, "system.backup_keep": 3 });
+  const made = await bench.call("POST", "/api/admin/backup", TOKENS.administrator, { passphrase: "a long passphrase" });
+  assert.equal(made.status, 200, JSON.stringify(made.body.error));
+  const backup = made.body.data;
+  await bench.put({ "session.duration_s": 1200, "system.backup_keep": null, "panel.session_s": 90 });
+  const checked = await bench.call("POST", "/api/admin/backup/verify", TOKENS.administrator, { passphrase: "a long passphrase", backup });
+  assert.equal(checked.body.data.server_settings, 2);
+  const restored = await bench.call("POST", "/api/admin/backup/restore", TOKENS.administrator, { passphrase: "a long passphrase", backup, confirm: true });
+  assert.equal(restored.status, 200, JSON.stringify(restored.body.error));
+  assert.equal(restored.body.data.settings_left_out, undefined);
+  assert.equal(bench.settings.config.sessionTtlMs, 900_000);
+  assert.equal(bench.settings.config.backup.keep, 3);
+  assert.equal(bench.settings.config.panelSessionMs, 300_000);
+  assert.deepEqual(bench.settings.document()?.values, { "session.duration_s": 900, "system.backup_keep": 3 });
+  assert.deepEqual(bench.settings.restore({ "network.host": "0.0.0.0", "panel.session_s": 90 }), ["network.host"]);
+  assert.equal(bench.settings.config.panelSessionMs, 90_000);
   bench.close();
 });

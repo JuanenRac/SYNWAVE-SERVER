@@ -6,9 +6,10 @@
 // The settings of the server program that an administrator sees and changes from
 // a client. What is saved goes to a file of the data folder and is laid over the
 // environment at the next start: saved, then environment, then factory. No
-// secret is ever among them: no token, password, key, path of a key or address
-// that may carry one. What opens the network, lowers a protection or touches
-// the transmitter can only be read.
+// secret is ever answered: no token, password, key or path of a key, and an
+// address that may carry one is shown without its path and query. An address
+// never takes a password or token of the installation to another computer.
+// What opens the network or touches the transmitter can only be read.
 import { loadConfig, type Config } from "./config.ts";
 import { ApiError } from "./errors.ts";
 import { SEVERITIES } from "./contract.ts";
@@ -30,6 +31,10 @@ interface Spec {
   /** The variable that gives the same setting; a setting without one can only be read. */
   env?: string;
   get: (config: Config) => Value;
+  /** The whole value, when what is shown leaves part of it out. */
+  raw?: (config: Config) => Value;
+  /** Why a value of the right type cannot be taken in this installation; null when it can. */
+  check?: (value: string, env: Env) => string | null;
   /** Puts the value of another configuration in force; a setting without it waits for a restart. */
   apply?: (running: Config, next: Config) => void;
   editable?: boolean;
@@ -53,11 +58,73 @@ function shown(spec: Omit<Spec, "editable" | "apply">): Spec {
   return { ...spec, editable: false };
 }
 
-/** The address of a broker without its user, password, path or query. */
-function brokerOf(address: string): string {
+/** An address without its user, password, path or query. */
+function originOf(address: string): string {
   if (address === "") return "";
   const found = new URL(address);
   return `${found.protocol}//${found.host}`;
+}
+
+const HERE = new Set(["127.0.0.1", "localhost", "[::1]", "::1"]);
+const HOST = /^[A-Za-z0-9.:_-]{1,253}$/;
+const MAIL = /^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,190}$/;
+const CHAT = /^(-?[0-9]{1,20}|@[A-Za-z0-9_]{5,32})$/;
+
+/** The host of an address or of a bare host name; "" when there is none. */
+function hostIn(value: string): string {
+  if (!value.includes("://")) return value.toLowerCase();
+  try {
+    return new URL(value).hostname.toLowerCase();
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * A secret of the installation goes with the address: from a client it can only stay on the computer the environment
+ * names, or come to this one.
+ */
+function guarded(value: string, env: Env, address: string, secrets: readonly string[]): string | null {
+  if (value === "" || !secrets.some((name) => (env[name] ?? "") !== "")) return null;
+  const host = hostIn(value);
+  return HERE.has(host) || host === hostIn(env[address] ?? "") ? null : "holds_a_secret";
+}
+
+interface Shape {
+  protocols: readonly string[];
+  /** Only this computer. */
+  here?: boolean;
+  /** A query is part of the address (webhooks); never a user, a password or a fragment. */
+  query?: boolean;
+}
+
+function addressProblem(value: string, shape: Shape): string | null {
+  if (value === "") return null;
+  let found: URL;
+  try {
+    found = new URL(value);
+  } catch {
+    return "bad_address";
+  }
+  const fits = shape.protocols.includes(found.protocol) && found.hostname !== "" && value.toLowerCase().startsWith(`${found.protocol}//`) &&
+    found.username === "" && found.password === "" && found.hash === "" && (shape.query === true || found.search === "") &&
+    (shape.here !== true || HERE.has(found.hostname));
+  return fits ? null : "bad_address";
+}
+
+/** Entries separated by commas, each of the given shape. */
+function listProblem(value: string, pattern: RegExp): string | null {
+  const items = value.split(",").map((item) => item.trim()).filter(Boolean);
+  return items.length <= 10 && items.every((item) => pattern.test(item)) ? null : "bad_address";
+}
+
+const hostProblem = (value: string): string | null => (value === "" || HOST.test(value) ? null : "bad_address");
+
+const beyondOrigin = (value: string): boolean => value !== "" && value.replace(/\/$/, "") !== originOf(value);
+
+/** An address a client may change; empty switches that link off. */
+function address(spec: Omit<Spec, "editable" | "type" | "max"> & { env: string; check: NonNullable<Spec["check"]> }): Spec {
+  return { ...spec, type: "text", max: 512, editable: true };
 }
 
 const SPECS: readonly Spec[] = [
@@ -74,10 +141,19 @@ const SPECS: readonly Spec[] = [
     key: "session.per_account", group: "session", type: "integer", env: "SYNWAVE_SESSIONS_PER_ACCOUNT", min: 0, max: 1000,
     get: (c) => c.sessionsPerAccount, apply: (running, next) => { running.sessionsPerAccount = next.sessionsPerAccount; },
   }),
-  shown({ key: "panel.pin", group: "session", type: "boolean", env: "SYNWAVE_PANEL_PIN", get: (c) => c.panelPin }),
+  open({
+    key: "panel.pin", group: "session", type: "boolean", env: "SYNWAVE_PANEL_PIN",
+    get: (c) => c.panelPin, apply: (running, next) => { running.panelPin = next.panelPin; },
+  }),
   shown({ key: "panel.arm", group: "session", type: "boolean", env: "SYNWAVE_PANEL_ARM", get: (c) => c.panelArm }),
-  shown({ key: "security.auth_failures_per_minute", group: "session", type: "integer", env: "SYNWAVE_AUTH_FAILURES_PER_MINUTE", get: (c) => c.authFailuresPerMinute }),
-  shown({ key: "security.login_failures_per_address", group: "session", type: "integer", env: "SYNWAVE_LOGIN_FAILURES_PER_ADDRESS", get: (c) => c.loginFailuresPerAddress }),
+  open({
+    key: "security.auth_failures_per_minute", group: "session", type: "integer", env: "SYNWAVE_AUTH_FAILURES_PER_MINUTE", min: 1, max: 1000,
+    get: (c) => c.authFailuresPerMinute, apply: (running, next) => { running.authFailuresPerMinute = next.authFailuresPerMinute; },
+  }),
+  open({
+    key: "security.login_failures_per_address", group: "session", type: "integer", env: "SYNWAVE_LOGIN_FAILURES_PER_ADDRESS", min: 0, max: 10_000,
+    get: (c) => c.loginFailuresPerAddress, apply: (running, next) => { running.loginFailuresPerAddress = next.loginFailuresPerAddress; },
+  }),
 
   shown({ key: "network.host", group: "network", type: "text", env: "SYNWAVE_HOST", get: (c) => c.host }),
   shown({ key: "network.port", group: "network", type: "integer", env: "SYNWAVE_PORT", get: (c) => c.port }),
@@ -94,14 +170,22 @@ const SPECS: readonly Spec[] = [
   }),
 
   shown({ key: "stations.enabled", group: "stations", type: "boolean", env: "SYNWAVE_STATIONS_URL", get: (c) => c.stations.url !== "" }),
-  shown({ key: "stations.url", group: "stations", type: "text", env: "SYNWAVE_STATIONS_URL", get: (c) => c.stations.url }),
+  address({
+    key: "stations.url", group: "stations", env: "SYNWAVE_STATIONS_URL", get: (c) => c.stations.url,
+    check: (value) => addressProblem(value, { protocols: ["http:"], here: true }),
+    apply: (running, next) => { running.stations = next.stations; },
+  }),
   open({
     key: "stations.orders_per_minute", group: "stations", type: "integer", env: "SYNWAVE_STATION_ORDERS_PER_MINUTE", min: 1, max: 1000,
     get: (c) => c.stationOrdersPerMinute,
   }),
   shown({ key: "stations.reception_url", group: "stations", type: "text", env: "SYNWAVE_RECEPTION_URL", get: (c) => c.reception.url }),
 
-  shown({ key: "analyzer.url", group: "analyzer", type: "text", env: "SYNWAVE_ANALYZER_URL", get: (c) => c.analyzer.url }),
+  address({
+    key: "analyzer.url", group: "analyzer", env: "SYNWAVE_ANALYZER_URL", get: (c) => c.analyzer.url,
+    check: (value, env) => addressProblem(value, { protocols: ["http:", "https:"] }) ??
+      guarded(value, env, "SYNWAVE_ANALYZER_URL", ["SYNWAVE_ANALYZER_TOKEN_FILE"]),
+  }),
   open({
     key: "analyzer.poll_ms", group: "analyzer", type: "integer", env: "SYNWAVE_ANALYZER_POLL_MS", min: 500, max: 60_000, unit: "ms",
     get: (c) => c.analyzer.pollMs,
@@ -116,11 +200,21 @@ const SPECS: readonly Spec[] = [
   }),
 
   shown({ key: "mqtt.enabled", group: "mqtt", type: "boolean", env: "SYNWAVE_MQTT_URL", get: (c) => c.mqttUrl !== "" }),
-  shown({ key: "mqtt.broker", group: "mqtt", type: "text", env: "SYNWAVE_MQTT_URL", get: (c) => brokerOf(c.mqttUrl) }),
+  address({
+    key: "mqtt.broker", group: "mqtt", env: "SYNWAVE_MQTT_URL", get: (c) => originOf(c.mqttUrl), raw: (c) => c.mqttUrl,
+    check: (value, env) => addressProblem(value, { protocols: ["mqtt:", "mqtts:", "ws:", "wss:"] }) ??
+      guarded(value, env, "SYNWAVE_MQTT_URL", ["SYNWAVE_MQTT_USERNAME", "SYNWAVE_MQTT_PASSWORD"]),
+  }),
   shown({ key: "mqtt.authenticated", group: "mqtt", type: "boolean", env: "SYNWAVE_MQTT_USERNAME", get: (c) => c.mqttSecurity.username !== undefined }),
 
-  shown({ key: "updates.upload", group: "updates", type: "boolean", env: "SYNWAVE_UPDATE_UPLOAD", get: (c) => c.update.upload }),
-  shown({ key: "updates.github", group: "updates", type: "boolean", env: "SYNWAVE_UPDATE_GITHUB", get: (c) => c.update.github }),
+  open({
+    key: "updates.upload", group: "updates", type: "boolean", env: "SYNWAVE_UPDATE_UPLOAD",
+    get: (c) => c.update.upload, apply: (running, next) => { running.update.upload = next.update.upload; },
+  }),
+  open({
+    key: "updates.github", group: "updates", type: "boolean", env: "SYNWAVE_UPDATE_GITHUB",
+    get: (c) => c.update.github, apply: (running, next) => { running.update.github = next.update.github; },
+  }),
   shown({ key: "updates.simulate", group: "updates", type: "boolean", env: "SYNWAVE_UPDATE_SIMULATE", get: (c) => c.update.simulate }),
   open({
     key: "updates.check_hours", group: "updates", type: "integer", env: "SYNWAVE_UPDATE_CHECK_HOURS", min: 0, max: 720, unit: "h",
@@ -135,6 +229,28 @@ const SPECS: readonly Spec[] = [
   shown({ key: "notices.syslog_enabled", group: "notices", type: "boolean", env: "SYNWAVE_NOTICE_SYSLOG_HOST", get: (c) => c.notices.syslog !== undefined }),
   shown({ key: "notices.email_enabled", group: "notices", type: "boolean", env: "SYNWAVE_NOTICE_SMTP_HOST", get: (c) => c.notices.email !== undefined }),
   shown({ key: "notices.telegram_enabled", group: "notices", type: "boolean", env: "SYNWAVE_NOTICE_TELEGRAM_CHAT_ID", get: (c) => c.notices.telegram !== undefined }),
+  address({
+    key: "notices.webhook_url", group: "notices", env: "SYNWAVE_NOTICE_WEBHOOK_URL",
+    get: (c) => originOf(c.notices.url), raw: (c) => c.notices.url,
+    check: (value) => addressProblem(value, { protocols: ["http:", "https:"], query: true }),
+  }),
+  address({
+    key: "notices.syslog_host", group: "notices", env: "SYNWAVE_NOTICE_SYSLOG_HOST",
+    get: (c) => c.notices.syslog?.host ?? "", check: hostProblem,
+  }),
+  address({
+    key: "notices.smtp_host", group: "notices", env: "SYNWAVE_NOTICE_SMTP_HOST", get: (c) => c.notices.email?.host ?? "",
+    check: (value, env) => hostProblem(value) ??
+      guarded(value, env, "SYNWAVE_NOTICE_SMTP_HOST", ["SYNWAVE_NOTICE_SMTP_PASSWORD", "SYNWAVE_NOTICE_SMTP_PASSWORD_FILE"]),
+  }),
+  address({
+    key: "notices.email_to", group: "notices", env: "SYNWAVE_NOTICE_SMTP_TO", get: (c) => c.notices.email?.to.join(",") ?? "",
+    check: (value) => listProblem(value, MAIL),
+  }),
+  address({
+    key: "notices.telegram_chats", group: "notices", env: "SYNWAVE_NOTICE_TELEGRAM_CHAT_ID", get: (c) => c.notices.telegram?.chats.join(",") ?? "",
+    check: (value) => listProblem(value, CHAT),
+  }),
   open({
     key: "notices.name", group: "notices", type: "text", env: "SYNWAVE_NOTICE_NAME", max: 64,
     get: (c) => c.notices.name ?? "SYNWAVE",
@@ -189,7 +305,10 @@ const SPECS: readonly Spec[] = [
     key: "system.transaction_auto_revert", group: "system", type: "boolean", env: "SYNWAVE_TXN_AUTO_REVERT",
     get: (c) => c.transactionAutoRevert, apply: (running, next) => { running.transactionAutoRevert = next.transactionAutoRevert; },
   }),
-  shown({ key: "system.audit_retention_days", group: "system", type: "integer", env: "SYNWAVE_AUDIT_RETENTION_DAYS", unit: "d", get: (c) => c.auditRetentionDays }),
+  open({
+    key: "system.audit_retention_days", group: "system", type: "integer", env: "SYNWAVE_AUDIT_RETENTION_DAYS", min: 0, max: 3650, unit: "d",
+    get: (c) => c.auditRetentionDays, apply: (running, next) => { running.auditRetentionDays = next.auditRetentionDays; },
+  }),
   shown({ key: "system.backend", group: "system", type: "choice", env: "SYNWAVE_BACKEND", choices: ["simulator", "supervisor"], get: (c) => c.backend }),
   shown({ key: "system.arm_enabled", group: "system", type: "boolean", env: "SYNWAVE_ARM_ENABLED", get: (c) => c.armEnabled }),
   shown({ key: "system.require_ceiling", group: "system", type: "boolean", env: "SYNWAVE_REQUIRE_CEILING", get: (c) => c.requireCeiling }),
@@ -204,7 +323,7 @@ export const EDITABLE_KEYS = SPECS.filter((spec) => spec.editable).map((spec) =>
 const BY_KEY = new Map(SPECS.map((spec) => [spec.key, spec]));
 
 /** Why a value cannot be taken; null when it can. */
-function problem(spec: Spec, value: unknown): string | null {
+function problem(spec: Spec, value: unknown, env: Env): string | null {
   if (spec.type === "boolean") return typeof value === "boolean" ? null : "wrong_type";
   if (spec.type === "integer") {
     if (typeof value !== "number" || !Number.isInteger(value)) return "wrong_type";
@@ -213,7 +332,10 @@ function problem(spec: Spec, value: unknown): string | null {
   if (typeof value !== "string") return "wrong_type";
   if (spec.type === "choice") return (spec.choices as readonly string[]).includes(value) ? null : "not_a_choice";
   // eslint-disable-next-line no-control-regex
-  return value === "" || value.length > (spec.max ?? 256) || /[\u0000-\u001f\u007f]/.test(value) ? "out_of_range" : null;
+  if (value.length > (spec.max ?? 256) || /[\u0000-\u001f\u007f]/.test(value)) return "out_of_range";
+  // Only an address may be empty, which switches its link off.
+  if (spec.check === undefined) return value === "" ? "out_of_range" : null;
+  return /\s/.test(value) && !value.includes(",") ? "bad_address" : spec.check(value, env);
 }
 
 function refused(key: string, reason: string): ApiError {
@@ -227,6 +349,26 @@ function overlay(env: Env, saved: ReadonlyMap<string, Value>): Env {
     out[spec.env as string] = (spec.write ?? text)(value);
   }
   return out;
+}
+
+/** The values that fit the environment: all of them together, or else one by one, leaving out those that do not. */
+function fitting(env: Env, saved: ReadonlyMap<string, Value>): { config: Config; taken: Map<string, Value>; left: string[] } {
+  try {
+    return { config: loadConfig(overlay(env, saved)), taken: new Map(saved), left: [] };
+  } catch {
+    const taken = new Map<string, Value>();
+    const left: string[] = [];
+    let config = loadConfig(env);
+    for (const [key, value] of saved) {
+      try {
+        config = loadConfig(overlay(env, new Map([...taken, [key, value]])));
+        taken.set(key, value);
+      } catch {
+        left.push(key);
+      }
+    }
+    return { config, taken, left };
+  }
 }
 
 export interface Change {
@@ -265,7 +407,7 @@ export class ServerSettings {
       if (document !== null && !(isObject(document) && isObject(document.values))) throw new Error("not a settings file");
       for (const [key, value] of Object.entries(values)) {
         const spec = BY_KEY.get(key);
-        if (spec?.editable === true && problem(spec, value) === null) saved.set(key, value as Value);
+        if (spec?.editable === true && problem(spec, value, env) === null) saved.set(key, value as Value);
         else warn(`saved setting ${key.slice(0, 64)} is not usable and is left out`);
       }
     } catch {
@@ -276,12 +418,43 @@ export class ServerSettings {
         warn("the saved server settings cannot be set aside");
       }
     }
-    try {
-      return new ServerSettings(env, loadConfig(overlay(env, saved)), file, saved);
-    } catch (error) {
-      warn(`the saved server settings do not fit the environment and are left out: ${(error as Error).message}`);
-      return new ServerSettings(env, plain, file, new Map());
+    const fit = fitting(env, saved);
+    for (const key of fit.left) warn(`saved setting ${key} does not fit the environment and is left out`);
+    return new ServerSettings(env, fit.config, file, fit.taken);
+  }
+
+  /** What a backup carries: the values saved from a client; null without a data folder. */
+  document(): { version: 1; values: Record<string, Value> } | null {
+    return this.file === null ? null : { version: 1, values: Object.fromEntries(this.saved) };
+  }
+
+  /**
+   * Puts back the values of a backup in place of the saved ones. A value this installation cannot take (another
+   * environment, another version) is left out and named; the rest is restored.
+   */
+  restore(values: Readonly<Record<string, unknown>>): string[] {
+    if (this.file === null) return Object.keys(values);
+    const wanted = new Map<string, Value>();
+    const left: string[] = [];
+    for (const [key, value] of Object.entries(values)) {
+      const spec = BY_KEY.get(key);
+      if (spec?.editable === true && problem(spec, value, this.env) === null) wanted.set(key, value as Value);
+      else left.push(key.slice(0, 64));
     }
+    const fit = fitting(this.env, wanted);
+    this.put(fit.taken, fit.config);
+    return [...left, ...fit.left];
+  }
+
+  /** Forgets a saved value, so that the environment speaks again, only when it is the given one. */
+  forget(key: string, value: Value): void {
+    if (this.saved.get(key) === value) this.change({ [key]: null });
+  }
+
+  private put(saved: Map<string, Value>, next: Config): void {
+    this.file?.write({ version: 1, values: Object.fromEntries(saved) });
+    this.saved = saved;
+    for (const spec of SPECS) spec.apply?.(this.config, next);
   }
 
   view(): { groups: { id: string; items: Record<string, unknown>[] }[]; restart_pending: boolean } {
@@ -295,10 +468,14 @@ export class ServerSettings {
     let pending = false;
     const item = (spec: Spec): Record<string, unknown> => {
       // What is shown only is what runs; what may be changed is what has been chosen.
-      const value = spec.get(spec.editable === true ? next : this.config);
-      if (spec.editable === true && spec.apply === undefined && value !== spec.get(this.config)) pending = true;
+      const shownFrom = spec.editable === true ? next : this.config;
+      const value = spec.get(shownFrom);
+      const whole = spec.raw ?? spec.get;
+      if (spec.editable === true && spec.apply === undefined && whole(shownFrom) !== whole(this.config)) pending = true;
       return {
         key: spec.key, type: spec.type, value, default: spec.get(factory),
+        // More is saved than is shown: the path or query of an address, which may hold a secret.
+        ...(spec.raw === undefined ? {} : { redacted: beyondOrigin(spec.raw(shownFrom) as string) }),
         ...(spec.min === undefined ? {} : { min: spec.min }),
         ...(spec.max === undefined || spec.type !== "integer" ? {} : { max: spec.max }),
         ...(spec.choices === undefined ? {} : { choices: spec.choices }),
@@ -325,7 +502,7 @@ export class ServerSettings {
       if (this.file === null) throw refused(key, "no_data_folder");
       if (value === null) saved.delete(key);
       else {
-        const wrong = problem(spec, value);
+        const wrong = problem(spec, value, this.env);
         if (wrong !== null) throw refused(key, wrong);
         saved.set(key, value as Value);
       }

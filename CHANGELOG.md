@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- Server settings from a client: the ways of updating (upload and GitHub), signing in (PIN of the screen, limits of failed sign-ins, days of the audit) and the addresses of the broker, the analyzer, the station service and the notice channels can now be changed. Addresses are checked strictly, a password or token of the installation never goes to another computer, and what may carry a secret is shown without its path and query.
+- The saved server settings (`server-settings.json`) are part of the backups and come back with a restore; `verify` counts them and `restore` names the ones this installation cannot take.
+- Restart from a client: refused to the token of the screen, and refused (`restart_too_soon`) during the first 75 seconds after a start, so that the service manager never takes restarts for a failure.
+- RF analyzer service of the machine: `POST /api/admin/system/analyzer` switches it on or off where the installation allows it (`SYNWAVE_CONTROL_DIR`), with confirmation and audit; `GET /api/admin/system` says how it is.
 - The routes of the server settings limit how many requests one address may send (120 a minute).
 - The result of a multiplex order is no longer missing from the audit when the next order arrives right after it.
 
