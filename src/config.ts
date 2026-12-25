@@ -339,6 +339,7 @@ export function loadConfig(env: Env = process.env): Config {
       simulate: flag(env, "SYNWAVE_UPDATE_SIMULATE"),
       dir: env.SYNWAVE_UPDATE_DIR ?? "",
       stateDir: env.SYNWAVE_UPDATE_STATE_DIR ?? "",
+      prefix: env.SYNWAVE_UPDATE_PREFIX || "/opt/synwave",
       publicKey: env.SYNWAVE_UPDATE_PUBLIC_KEY ?? "",
       maxBytes: integer(env, "SYNWAVE_UPDATE_MAX_MB", 50, 1, 200) * 1024 * 1024,
       checkHours: integer(env, "SYNWAVE_UPDATE_CHECK_HOURS", 0, 0, 720),

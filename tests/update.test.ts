@@ -20,7 +20,7 @@ import { VERSION } from "../src/status.ts";
 import { latestPackage } from "../src/update/github.ts";
 import { Installer, type AgentOptions } from "../src/update/installer.ts";
 import { UpdateManager, type UpdateConfig } from "../src/update/manager.ts";
-import { compareVersions, PackageError, readArchive, sha256, signedText, verifyPackage, type Component } from "../src/update/package.ts";
+import { compareVersions, packageName, PackageError, readArchive, sha256, signedText, verifyPackage, type Component } from "../src/update/package.ts";
 import { build, TOKENS } from "./helpers.ts";
 
 const pair = generateKeyPairSync("ed25519");
@@ -371,4 +371,87 @@ test("the periodic search leaves a newer release waiting for an order and instal
   const off = timed(() => true, { ...env, SYNWAVE_UPDATE_CHECK_HOURS: "0" }, transport);
   await off.manager.tick();
   assert.equal(asked, 2);
+});
+
+function zip(files: [string, string][]): Buffer {
+  const locals: Buffer[] = [];
+  const central: Buffer[] = [];
+  let offset = 0;
+  for (const [name, content] of files) {
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt32LE(content.length, 18);
+    local.writeUInt32LE(content.length, 22);
+    local.writeUInt16LE(name.length, 26);
+    const entry = Buffer.alloc(46);
+    entry.writeUInt32LE(0x02014b50, 0);
+    entry.writeUInt32LE(content.length, 20);
+    entry.writeUInt32LE(content.length, 24);
+    entry.writeUInt16LE(name.length, 28);
+    entry.writeUInt32LE(offset, 42);
+    locals.push(local, Buffer.from(name), Buffer.from(content));
+    central.push(entry, Buffer.from(name));
+    offset += 30 + name.length + content.length;
+  }
+  const directory = Buffer.concat(central);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(files.length, 8);
+  end.writeUInt16LE(files.length, 10);
+  end.writeUInt32LE(directory.length, 12);
+  end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...locals, directory, end]);
+}
+
+function part(component: Component, version: string, files: [string, string][]) {
+  const archive = component === "analyzer" ? zip(files) : tar(files);
+  const signature = sign(null, signedText(component, version, sha256(archive)), pair.privateKey).toString("hex");
+  return { name: packageName(component, version), archive, signature };
+}
+
+const PARTS: [Component, string][] = [
+  ["analyzer", "synwave_analyzer/__main__.py"], ["mux", "synwave_stations.py"], ["encoder", "synwave-encoderd"],
+  ["tools", "synwave_tools/receiver.py"], ["os", "tools/os_apply.py"], ["agent", "update-agent.mjs"],
+];
+
+test("every part of the machine has a package name, its content and its stated version", () => {
+  for (const [component, required] of PARTS) {
+    const good = part(component, "9.0.0", [[required, "x"], ["VERSION", "9.0.0\n"]]);
+    assert.equal(verifyPackage(good.name, good.archive, good.signature, KEY).component, component);
+    const empty = part(component, "9.0.0", [["VERSION", "9.0.0\n"]]);
+    assert.throws(() => verifyPackage(empty.name, empty.archive, empty.signature, KEY), reason("wrong_content"));
+    if (component !== "analyzer") {
+      const other = part(component, "9.0.0", [[required, "x"], ["VERSION", "8.0.0\n"]]);
+      assert.throws(() => verifyPackage(other.name, other.archive, other.signature, KEY), reason("wrong_content"));
+    }
+  }
+  const outside = part("analyzer", "9.0.0", [["../evil", "x"], ["synwave_analyzer/__main__.py", "x"]]);
+  assert.throws(() => verifyPackage(outside.name, outside.archive, outside.signature, KEY), reason("unsafe_path"));
+});
+
+test("a part is updated only where the machine has it, its service restarted, and can be taken back", async () => {
+  const bench = folders();
+  try {
+    const item = part("mux", "9.0.0", [["synwave_stations.py", "# 9"], ["synwave-muxd", "new"], ["VERSION", "9.0.0\n"]]);
+    const config = { ...bench.config, prefix: bench.options.prefix };
+    const manager = new UpdateManager(config, undefined, undefined, QUIET);
+    assert.throws(() => manager.upload(item.name, item.archive, item.signature), (error: { details?: { reason?: string } }) => error.details?.reason === "not_installed");
+    const dab = join(bench.options.prefix, "dab");
+    mkdirSync(dab, { recursive: true });
+    writeFileSync(join(dab, "VERSION"), "1.0.0\n");
+    writeFileSync(join(dab, "synwave_stations.py"), "# 1");
+    const view = manager.upload(item.name, item.archive, item.signature) as { plan: { plan_id: string; installed: string } };
+    assert.equal(view.plan.installed, "1.0.0");
+    confirmed(manager, view.plan.plan_id);
+    assert.equal((await bench.agent(() => true).run())?.state, "done");
+    assert.equal(readFileSync(join(dab, "synwave_stations.py"), "utf8"), "# 9");
+    assert.deepEqual(bench.calls, ["restart"]);
+    const back = new UpdateManager(config, undefined, undefined, QUIET);
+    const asked = back.rollback("mux", { actor: "a" }) as { confirmation: { id: string } };
+    back.rollback("mux", { actor: "a", confirmation: asked.confirmation.id });
+    assert.equal((await bench.agent(() => true).run())?.state, "done");
+    assert.equal(readFileSync(join(dab, "synwave_stations.py"), "utf8"), "# 1");
+  } finally {
+    rmSync(bench.root, { recursive: true, force: true });
+  }
 });

@@ -6,7 +6,7 @@
 // The newest release of a repository: its package, the SHA-256 it publishes and
 // its signature. No token is used and nothing is trusted for coming from here:
 // the signature is checked afterwards like that of an uploaded file.
-import { COMPONENTS, PackageError, sha256, type Component } from "./package.ts";
+import { COMPONENTS, packageName, PackageError, sha256, type Component } from "./package.ts";
 
 const OWNER = "JuanenRac";
 const TEXT_MAX = 1024 * 1024;
@@ -50,7 +50,7 @@ export async function latestPackage(transport: typeof fetch, component: Componen
   }
   const version = typeof release.tag_name === "string" ? /^v?((?:[0-9]{1,6}\.){2,3}[0-9]{1,6})$/.exec(release.tag_name)?.[1] : undefined;
   if (version === undefined) throw new PackageError("no_release");
-  const name = `synwave-${component}-${version}.tgz`;
+  const name = packageName(component, version);
   const assets = Array.isArray(release.assets) ? (release.assets as { name?: unknown; browser_download_url?: unknown }[]) : [];
   // Only addresses of this repository's releases are followed.
   const address = (asset: string): string => {

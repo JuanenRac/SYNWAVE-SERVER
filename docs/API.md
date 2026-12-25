@@ -412,7 +412,7 @@ Only the roles `service` and `administrator`, with the same `Authorization` head
 | Route | What it does |
 |---|---|
 | `GET /api/admin/update` | switches, installed versions, the package waiting for a decision and the last report |
-| `POST /api/admin/update/github` | `{"component": "server" or "studio"}`: downloads the newest release and checks it; installs nothing |
+| `POST /api/admin/update/github` | `{"component": ...}` (one of the components below): downloads the newest release and checks it; installs nothing |
 | `POST /api/admin/update/upload` | the package as `application/octet-stream`, its name in `X-Synwave-File` and its signature in `X-Synwave-Signature`; installs nothing |
 | `POST /api/admin/update/install` | `{"plan_id": ..., "confirm": true}`, with `"downgrade": true` for an older version and `"at"` (ISO 8601 with time zone, up to 30 days ahead) for a later time; two steps |
 | `POST /api/admin/update/cancel` | `{}`: takes a scheduled installation back |
@@ -426,9 +426,22 @@ Only the roles `service` and `administrator`, with the same `Authorization` head
 
 **Periodic search.** While `SYNWAVE_UPDATE_GITHUB=1` the server can look for a newer release every `SYNWAVE_UPDATE_CHECK_HOURS` (0, the default: only when asked), downloads and checks it and leaves it waiting, with the event `UPDATE_AVAILABLE`. It never installs on its own.
 
-A refusal carries the usual error code and `details.reason`: `disabled`, `unavailable`, `no_key`, `busy`, `bad_name`, `bad_signature`, `bad_hash`, `bad_archive`, `unsafe_path`, `wrong_content`, `too_large`, `no_release`, `incomplete_release`, `github_unreachable`, `plan_changed`, `already_installed`, `downgrade_unconfirmed`, `nothing_to_restore`, `confirmation_missing`, `confirmation_expired`, `not_quiet`, `scheduled`, `nothing_scheduled`, `bad_request`.
+A refusal carries the usual error code and `details.reason`: `disabled`, `unavailable`, `no_key`, `not_installed`, `busy`, `bad_name`, `bad_signature`, `bad_hash`, `bad_archive`, `unsafe_path`, `wrong_content`, `too_large`, `no_release`, `incomplete_release`, `github_unreachable`, `plan_changed`, `already_installed`, `downgrade_unconfirmed`, `nothing_to_restore`, `confirmation_missing`, `confirmation_expired`, `not_quiet`, `scheduled`, `nothing_scheduled`, `bad_request`.
 
-A release on GitHub carries `synwave-<component>-<version>.tgz`, `.sha256` and `.sig`. The signature is Ed25519, 128 hexadecimal digits, over `synwave-pkg/1|<component>|<version>|<sha256>`; `tools/sign_package.mjs` writes both files.
+**Components.** `GET /api/admin/update` lists them in `components`, each with `installed` (`null`: not on this machine, or unknown) and `can_restore`:
+
+| Component | Repository of the release | Folder under `/opt/synwave` | Restarted after it |
+|---|---|---|---|
+| `server` | SYNWAVE-SERVER | `server` | `synwave-server` |
+| `studio` | SYNWAVE-STUDIO | `studio` | nothing |
+| `analyzer` | SYNWAVE-RF-ANALYZER (signed wheel) | `analyzer` | `synwave-analyzer`, when it runs |
+| `mux` | SYNWAVE-MUX | `dab` | `synwave-stations`, when it runs |
+| `encoder` | SYNWAVE-ENCODER | `encoder` | `synwave-stations`, when it runs |
+| `tools` | SYNWAVE-TOOLS | `dab-tools` | nothing |
+| `os` | SYNWAVE-OS (units, web front, control scripts) | `os` | `synwave-os-apply`, which restarts what was running |
+| `agent` | SYNWAVE-SERVER (the update agent) | `update-agent` | nothing: the next request runs the new one |
+
+Only `server` and `studio` are installed where they are missing; for the rest the machine must have the part already (`not_installed`). The screen and the nodes have their own firmware and are not updated through these routes. A release carries `synwave-<component>-<version>.tgz` (the analyzer: `synwave_analyzer-<version>-py3-none-any.whl`), `.sha256` and `.sig`. The signature is Ed25519, 128 hexadecimal digits, over `synwave-pkg/1|<component>|<version>|<sha256>`; `tools/sign_package.mjs` writes both files.
 
 The server only receives and checks. The installation is done by the update agent (`dist/update-agent.mjs`), started by systemd when the request file appears, with its own settings in a file only root can write: `SYNWAVE_AGENT_ENABLED=1`, `SYNWAVE_UPDATE_PUBLIC_KEY`, and optionally `SYNWAVE_AGENT_ALLOW_DOWNGRADE=1`, `SYNWAVE_UPDATE_PREFIX` (default `/opt/synwave`), `SYNWAVE_UPDATE_DIR`, `SYNWAVE_UPDATE_STATE_DIR` and `SYNWAVE_AGENT_HEALTH_URL`. It installs into `<prefix>/releases` and switches the link `<prefix>/<component>`; the previous version is kept.
 

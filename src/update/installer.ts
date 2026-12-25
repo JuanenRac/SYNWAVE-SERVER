@@ -11,7 +11,7 @@
 import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, renameSync, rmSync, symlinkSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { readJson, readPlain, writeWhole } from "./files.ts";
-import { compareVersions, extract, isComponent, PackageError, parseName, verifyPackage, type Component } from "./package.ts";
+import { compareVersions, COMPONENTS, extract, installable, isComponent, PackageError, parseName, verifyPackage, type Component } from "./package.ts";
 
 export interface AgentOptions {
   /** Off, every request is refused. */
@@ -23,7 +23,7 @@ export interface AgentOptions {
   spool: string;
   /** Folder of the agent alone, which the server only reads. */
   state: string;
-  /** Where the programs are: <prefix>/server and <prefix>/studio are links into <prefix>/releases. */
+  /** Where the programs are: <prefix>/<link of each component> is a link into <prefix>/releases. */
   prefix: string;
 }
 
@@ -42,6 +42,18 @@ export interface Report {
   version: string | null;
   error?: string;
   finished_at: string;
+}
+
+/** The version a folder of programs states: its VERSION file, else its package.json. */
+export function versionOf(folder: string): string | null {
+  try {
+    const stated = readPlain(join(folder, "VERSION"), 64).toString("utf8").trim();
+    if (/^(?:[0-9]{1,6}\.){2,3}[0-9]{1,6}$/.test(stated)) return stated;
+  } catch {
+    // No VERSION file: the server states it in package.json.
+  }
+  const version = readJson(join(folder, "package.json"))?.version;
+  return typeof version === "string" ? version : null;
 }
 
 interface Installed {
@@ -75,7 +87,7 @@ export class Installer {
   }
 
   private link(component: Component): string {
-    return join(this.options.prefix, component);
+    return join(this.options.prefix, COMPONENTS[component].link);
   }
 
   private release(folder: string): string {
@@ -119,8 +131,7 @@ export class Installer {
   }
 
   private versionIn(folder: string): string {
-    const version = readJson(join(folder, "package.json"))?.version;
-    return typeof version === "string" ? version : "0.0.0";
+    return versionOf(folder) ?? "0.0.0";
   }
 
   /** A run that was cut leaves a journal: the version it started from is put back. */
@@ -130,7 +141,7 @@ export class Installer {
     if (entry === null || !isComponent(entry.component) || typeof entry.folder !== "string" || typeof entry.version !== "string") return false;
     this.point(entry.component, basename(entry.folder));
     this.remember(entry.component, { version: entry.version, folder: basename(entry.folder) });
-    if (entry.component === "server") await this.system.restart(entry.component);
+    await this.system.restart(entry.component);
     rmSync(journal, { force: true });
     this.report({ state: "rolled_back", action: entry.action === "rollback" ? "rollback" : "install", component: entry.component, version: entry.version, error: "interrupted" });
     return true;
@@ -175,6 +186,8 @@ export class Installer {
     rmSync(staged, { force: true });
     const { component, version } = verified;
     const before = this.current(component);
+    // Their units and dependencies come with the installation of the machine, never with a package.
+    if (before === null && !installable(component)) throw new PackageError("not_installed");
     if (before !== null) {
       const order = compareVersions(version, before.version);
       if (order === 0) throw new PackageError("already_installed");
@@ -185,7 +198,7 @@ export class Installer {
     rmSync(target, { recursive: true, force: true });
     mkdirSync(target, { recursive: true });
     try {
-      extract(verified.files, target);
+      extract(verified.files, target, COMPONENTS[component].executables);
       if (component === "server") await this.dependencies(target, before === null ? null : this.release(before.folder));
     } catch (error) {
       rmSync(target, { recursive: true, force: true });
@@ -224,7 +237,7 @@ export class Installer {
     let well = false;
     try {
       this.point(component, next.folder);
-      if (component === "server") await this.system.restart(component);
+      await this.system.restart(component);
       well = await this.system.healthy(component, next.version);
     } catch (error) {
       console.error(error);
@@ -235,7 +248,11 @@ export class Installer {
       rmSync(this.link(component), { force: true, recursive: false });
     } else {
       this.point(component, before.folder);
-      if (component === "server") await this.system.restart(component);
+      try {
+        await this.system.restart(component);
+      } catch (error) {
+        console.error(error);
+      }
     }
     rmSync(journal, { force: true });
     return well;
