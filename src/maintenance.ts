@@ -4,12 +4,13 @@
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
 // The server program itself, for an administrator: information and health, the
-// log, a diagnostics bundle without secrets and a restart. Nothing here touches
-// the transmitter.
+// log, a diagnostics bundle without secrets, a restart and the switch of the RF
+// analyzer service of this computer. Nothing here touches the transmitter.
 import { diskOf } from "./history.ts";
 import express, { type Request, type Response, type Router } from "express";
 import { arch, freemem, loadavg, platform, release, totalmem, uptime } from "node:os";
 import { refuse } from "./accounts.ts";
+import type { AnalyzerService } from "./analyzerService.ts";
 import type { Api } from "./api.ts";
 import { ApiError } from "./errors.ts";
 import { LogBook } from "./logbook.ts";
@@ -18,6 +19,8 @@ import { status, VERSION } from "./status.ts";
 
 /** The exit status of an ordered restart: not zero, so that systemd (Restart=on-failure) starts the service again. */
 export const RESTART_EXIT = 75;
+/** How long the program has to have run before it is restarted again from a client. */
+export const RESTART_MIN_UPTIME_S = 75;
 /** Time for the answer to leave before the process ends. */
 const RESTART_DELAY_MS = 500;
 const DIAGNOSTIC_ENTRIES = 100;
@@ -26,6 +29,10 @@ export interface Maintenance {
   log: LogBook;
   /** Ends the process so that the service manager starts it again; absent when nothing can do that. */
   restart?: () => void;
+  /** No ordered restart before the program has run this long: a service manager stops one that starts too often. */
+  restartMinUptimeS?: number;
+  /** Switches the analyzer service of this computer; absent when the installation cannot. */
+  analyzer?: AnalyzerService;
   /** Whether the broker answers; absent when no broker is configured. */
   mqttConnected?: () => boolean;
 }
@@ -50,6 +57,7 @@ export function systemInfo(api: Api, maintenance: Maintenance): Record<string, u
     data: { persisted: config.dataDir !== "", save_failed: system.saveFailed, disk: diskOf(config.dataDir) },
     mqtt: { configured: config.mqttUrl !== "", connected: maintenance.mqttConnected?.() ?? false },
     restart_available: config.restartEnabled && maintenance.restart !== undefined,
+    analyzer_service: maintenance.analyzer === undefined ? { available: false } : { available: true, ...maintenance.analyzer.view() },
   };
 }
 
@@ -99,6 +107,13 @@ export function diagnostics(api: Api, maintenance: Maintenance): Record<string, 
 export function maintenanceRoutes(api: Api, maintenance: Maintenance): Router {
   const router = express.Router();
   const small = express.json({ limit: "4kb" });
+  const body = (request: Request, response: Response) =>
+    new Promise<void>((done, fail) => small(request, response, (error?: unknown) => (error ? fail(new ApiError("INVALID_SCHEMA")) : done())));
+  const confirmed = (request: Request) => {
+    if ((request.body as { confirm?: unknown } | undefined)?.confirm !== true) throw refuse("INVALID_SCHEMA", "confirmation_missing");
+  };
+  /** The routes that change something: not for the token of the screen. */
+  const orders = new Set(["system.restart", "system.analyzer"]);
 
   const route = (method: "get" | "post", path: string, action: string, audited: boolean,
     run: (request: Request, response: Response) => unknown) => {
@@ -110,7 +125,7 @@ export function maintenanceRoutes(api: Api, maintenance: Maintenance): Router {
       let answer;
       try {
         identity = api.authenticate(api.clientAddress(request), request.headers.authorization);
-        if (identity.role !== "administrator") throw new ApiError("PERMISSION_DENIED");
+        if (identity.role !== "administrator" || (identity.panel === true && orders.has(action))) throw new ApiError("PERMISSION_DENIED");
         answer = api.reply(await run(request, response));
         audit("ACCEPTED");
       } catch (thrown) {
@@ -125,13 +140,28 @@ export function maintenanceRoutes(api: Api, maintenance: Maintenance): Router {
   route("get", "/logs", "system.logs", false, () => ({ entries: maintenance.log.entries() }));
   route("get", "/diagnostics", "system.diagnostics", true, () => diagnostics(api, maintenance));
   route("post", "/restart", "system.restart", true, async (request, response) => {
-    await new Promise<void>((done, fail) => small(request, response, (error?: unknown) => (error ? fail(new ApiError("INVALID_SCHEMA")) : done())));
+    await body(request, response);
     const restart = maintenance.restart;
     if (!api.system.config.restartEnabled) throw refuse("INVALID_STATE", "restart_disabled");
     if (restart === undefined) throw refuse("INVALID_STATE", "restart_unavailable");
-    if ((request.body as { confirm?: unknown } | undefined)?.confirm !== true) throw refuse("INVALID_SCHEMA", "confirmation_missing");
+    confirmed(request);
+    const wait = Math.ceil((maintenance.restartMinUptimeS ?? 0) - process.uptime());
+    if (wait > 0) throw new ApiError("INVALID_STATE", "The server started a moment ago.", { reason: "restart_too_soon", retry_after_s: wait });
     response.once("finish", () => setTimeout(restart, RESTART_DELAY_MS));
     return { restarting: true };
+  });
+  route("post", "/analyzer", "system.analyzer", true, async (request, response) => {
+    await body(request, response);
+    const service = maintenance.analyzer;
+    if (service === undefined) throw refuse("INVALID_STATE", "analyzer_unavailable");
+    const on = (request.body as { on?: unknown } | undefined)?.on;
+    if (typeof on !== "boolean") throw refuse("INVALID_SCHEMA", "bad_request");
+    confirmed(request);
+    if (!service.view().installed) throw refuse("INVALID_STATE", "analyzer_not_installed");
+    // An address saved as "no analyzer" would hide the one that is being switched on.
+    if (on) api.system.serverSettings?.forget("analyzer.url", "");
+    service.request(on);
+    return { requested: true, on };
   });
   return router;
 }

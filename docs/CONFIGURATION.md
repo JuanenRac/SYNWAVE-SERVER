@@ -26,7 +26,7 @@ The server reads the environment; it does not load a file by itself (`.env.examp
 | `SYNWAVE_AUDIT_RETENTION_DAYS` | 365 | Days a line of the audit stays in the database of the data folder, 0 to 3650; 0: never removed |
 | `SYNWAVE_AUDIT_SIGNING_KEY_FILE` | empty | Ed25519 private key (PEM), kept outside the repository, that signs audit exports. Empty: not signed; a wrong file stops the start |
 | `SYNWAVE_COMMAND_MAX_AGE_MS` | 60000 | A command further from the server's time is refused; 1000 to 600000 |
-| `SYNWAVE_RESTART_ENABLED` | 0 | Lets an administrator restart the server; needs a service manager |
+| `SYNWAVE_RESTART_ENABLED` | 0 | Lets an administrator restart the server; needs a service manager that starts it again (on in the installation of SYNWAVE-OS) |
 | `SYNWAVE_MQTT_URL` | empty | Empty: no broker. `mqtts://` encrypts the link; `mqtt://` to another computer needs the switch below |
 | `SYNWAVE_MQTT_USERNAME` | empty | User of the broker |
 | `SYNWAVE_MQTT_PASSWORD` | empty | Password of the broker; needs a user |
@@ -77,8 +77,28 @@ An administrator changes part of this configuration from a client ([API](API.md#
 | `analyzer.poll_ms`, `analyzer.timeout_ms`, `analyzer.dab_mask` | `SYNWAVE_ANALYZER_*` | after a restart |
 | `notices.name`, `notices.language`, `notices.min_severity`, `notices.escalate_minutes`, `notices.escalate_times`, `notices.per_minute` | `SYNWAVE_NOTICE_*` | after a restart |
 | `system.history_interval_ms` | `SYNWAVE_HISTORY_INTERVAL_MS` | after a restart |
+| `updates.upload`, `updates.github` | `SYNWAVE_UPDATE_UPLOAD`, `SYNWAVE_UPDATE_GITHUB` | at once (installing also needs the update agent of the machine) |
+| `panel.pin` | `SYNWAVE_PANEL_PIN` | at once |
+| `security.auth_failures_per_minute`, `security.login_failures_per_address` | `SYNWAVE_AUTH_FAILURES_PER_MINUTE`, `SYNWAVE_LOGIN_FAILURES_PER_ADDRESS` | at once |
+| `system.audit_retention_days` (0: never removed) | `SYNWAVE_AUDIT_RETENTION_DAYS` | at once, at the next daily cut |
+| `stations.url` (plain HTTP on this computer) | `SYNWAVE_STATIONS_URL` | at once |
+| `analyzer.url` | `SYNWAVE_ANALYZER_URL` | after a restart |
+| `mqtt.broker` (`mqtt`, `mqtts`, `ws` or `wss`, without user or password) | `SYNWAVE_MQTT_URL` | after a restart |
+| `notices.webhook_url`, `notices.syslog_host`, `notices.smtp_host`, `notices.email_to`, `notices.telegram_chats` | `SYNWAVE_NOTICE_*` | after a restart |
 
-The rest is shown and not changed from a client: the address and port, the allowed origins and the proxy, signing in with a PIN and arming from the screen, the limits of failed sign-ins, the addresses of the stations, reception, analyzer and broker services (the broker without user, password or path), which notice channels and ways of updating are on, the backend, arming, the output ceiling, the simulator, the restart and the days of the audit. They are set where the server is installed.
+An address is checked like the variable it stands for: a channel also needs what goes with it (key file, sender, token), which is given where the server is installed. Where a password or token is set (analyzer, broker, mail), an address from a client can only stay on the computer the environment names, or come to this one.
+
+The rest is shown and not changed from a client: the address and port, the allowed origins and the proxy, arming from the screen, the reception address, the backend, arming, the output ceiling, the simulator and the restart. They are set where the server is installed. No password, token, key or path of one is ever answered or saved by a client.
+
+## Restart and analyzer service
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `SYNWAVE_RESTART_ENABLED` | 0 | 1 lets an administrator restart the server; a service manager has to start it again. The installation of SYNWAVE-OS sets 1 |
+| `SYNWAVE_CONTROL_DIR` | empty | Folder where the request to switch the analyzer service is left; empty: that order is not offered. The installation of SYNWAVE-OS sets it |
+| `SYNWAVE_CONTROL_STATE_DIR` | `/var/lib/synwave-control` | Where the machine writes how the last request ended |
+| `SYNWAVE_ANALYZER_DIR` | `/opt/synwave/analyzer` | The program of the analyzer; without it the order is refused |
+| `SYNWAVE_ANALYZER_OFF_FILE` | `/etc/synwave/analyzer.off` | There while the analyzer is chosen off |
 
 ## RF analyzer
 
