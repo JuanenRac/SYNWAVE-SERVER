@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- RF analyzer limits: every check is now on as shipped, pilot, frequency and transmitter identification too; identification raises nothing until a list of expected transmitters is written.
 - DAB chain: the audio sources of the chain can be chosen through `multiplex.apply` with `sources` (same permission and confirmation as a multiplex, switch `sources`), and the chain reading carries the codec, input kind, channel mode, audio state, restarts and VU levels of each, and `audio_settings`.
 - Users who may only read are no longer told the EDI destination addresses (telemetry, settings, chain network and station report) nor the addresses of audio inputs.
 - RF analyzer limits: `GET /api/analyzer/alarms` is limited to 600 requests a minute from one address, apart from the orders.

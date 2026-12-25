@@ -519,9 +519,9 @@ Unless the link is `ok`, `reading` is `null`: no old figure stands in for a miss
 | `mer` | `RF_MER_LOW` | `enabled` (on), `min_db` (15) |
 | `echo` | `RF_ECHO_OUTSIDE_GUARD` | `enabled` (on), `max_db` (-15) |
 | `deviation` | `RF_DEVIATION_HIGH` | `enabled` (on), `max_hz` (77000) |
-| `pilot` | `RF_PILOT_OUT_OF_RANGE` | `enabled` (off: mono has no pilot), `min_hz` (6000), `max_hz` (7500) |
-| `frequency` | `RF_FREQUENCY_ERROR_HIGH` | `enabled` (off), `max_hz` (500) |
-| `tii` | `RF_TII_MISMATCH` | `enabled` (off), `expected` (list of `"main:sub"`) |
+| `pilot` | `RF_PILOT_OUT_OF_RANGE` | `enabled` (on; switch it off for a mono station, which has no pilot), `min_hz` (6000), `max_hz` (7500) |
+| `frequency` | `RF_FREQUENCY_ERROR_HIGH` | `enabled` (on; the error of an uncalibrated receiver is part of the figure), `max_hz` (500) |
+| `tii` | `RF_TII_MISMATCH` | `enabled` (on), `expected` (list of `"main:sub"`; empty as shipped, and while it is empty nothing is raised) |
 
 `POST /api/analyzer/options` with `{"features": {"dab_tii": false}}` switches parts of the report (kept by the server and sent again after a restart of the analyzer) and `{"simulation_fault": "echo"}` puts a SIMULATED fault in the synthetic signal of the analyzer (not kept; refused when what is measured is not synthetic). The answer is `{"options": ...}`, as in `GET /api/v1/analyzer` (`reading.options`).
 
