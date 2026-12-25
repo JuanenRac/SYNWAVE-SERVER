@@ -4,6 +4,9 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- The routes of the server settings limit how many requests one address may send (120 a minute).
+- The result of a multiplex order is no longer missing from the audit when the next order arrives right after it.
+
 ## [0.1.2] - Encoder choice of each station
 
 - Settings of the server from a client: `GET` and `PUT /api/admin/settings` (administrator only, audited) list them in groups and change those that open no network, lower no protection and do not touch the transmitter. What is saved goes to `server-settings.json` of the data folder, lies over the environment and survives a restart.

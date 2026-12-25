@@ -785,6 +785,8 @@ export class System {
     const number = this.multiplexChannel(channel);
     // An empty list only takes the chosen sources away, which is never refused.
     if (sources !== undefined && !(Array.isArray(sources) && sources.length === 0)) this.stationSwitches.need("sources");
+    // The result of the order before is written first: a new order takes its place.
+    this.watchMultiplex();
     const view = (this.dabMultiplexes[number - 1] as DabMultiplex).send(action, confirm, text, network, sources);
     this.multiplexOrders.set(number, { request_id: view.request_id as string, actor: who.actor, role: who.role, since: this.clock.mono() });
     this.emit("DAB_MULTIPLEX_ORDERED", "WARNING", { actor: who.actor, action, ...(number === 1 ? {} : { channel: number }) });
