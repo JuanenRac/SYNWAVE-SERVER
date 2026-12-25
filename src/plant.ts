@@ -123,8 +123,8 @@ function figure(state: PlantState, id: string, instance: string): number | null 
     case "fm.pilot_deviation": return values[`fm.${channel}.stereo`] === true ? Number(values[`fm.${channel}.pilot_deviation_hz`]) + wobble(state, 20, 24) : 0;
     case "fm.rds_deviation": return values[`fm.${channel}.rds_enabled`] === true ? Number(values[`fm.${channel}.rds_deviation_hz`]) : 0;
     case "fm.mpx_power": return -1.5 + wobble(state, 0.2, 25);
-    case "fm.audio_level_left": return -12 + wobble(state, 3, 26);
-    case "fm.audio_level_right": return -12.5 + wobble(state, 3, 27);
+    case "fm.audio_level_left": return -18 + wobble(state, 1.5, 26);
+    case "fm.audio_level_right": return -18.5 + wobble(state, 1.5, 27);
     case "dab.capacity_used": return SUBCHANNELS.reduce((total, item) => total + item.size_cu, 0);
     case "dab.lost_frames": return 0;
     case "dab.edi_lost_packets": return values[`dab.${channel}.edi_enabled`] === true ? 0 : null;
@@ -213,8 +213,8 @@ export function fmOf(state: PlantState): Record<string, unknown>[] {
     const rds = value("rds_enabled") === true;
     const text = (name: string) => (rds ? String(value(name)) : null);
     const flag = (name: string) => (rds ? value(name) === true : null);
-    const left = round(-12 + wobble(state, 3, 26 + channel - 1), 1);
-    const right = round(-12.5 + wobble(state, 3, 27 + channel - 1), 1);
+    const left = round(-18 + wobble(state, 1.5, 26 + channel - 1), 1);
+    const right = round(-18.5 + wobble(state, 1.5, 27 + channel - 1), 1);
     const alternatives = String(value("rds_af_mhz")).split(",").map((item) => Math.round(Number(item) * 10) * 100_000)
       .filter((hz) => hz >= 87_500_000 && hz <= 108_000_000);
     return {

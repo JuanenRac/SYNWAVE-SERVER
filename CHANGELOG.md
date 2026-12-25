@@ -9,7 +9,8 @@ All notable changes to this project are documented here.
 - EDI reception: `GET /api/reception` and its switches (service multicast, announcement, labels, format, each service), off until the address of the reception page of SYNWAVE-TOOLS is written.
 - RF analyzer: level calibration from a client (`/api/analyzer/calibration`), a saved profile spans 5 MHz unless said.
 - Audio sources of the DAB chain: `psy_model`, `resample` and `input_rate`, passed on only to a chain service that says it takes them.
-- Pairing a phone by QR and discovery on the local network (UDP 18546), both off from the factory and switched by an administrator.
+- Pairing a phone by QR and discovery on the local network (UDP 18546): pairing is off and discovery is on from the factory, and an administrator switches either.
+- Simulated audio is quieter, so that level meters have room: programme level around -18 dBFS and peaks of the level stream never above -9 dBFS.
 
 ## [0.0.9] - Stricter certificate switch of streaming stations
 

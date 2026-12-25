@@ -96,7 +96,7 @@ To apply multiplex configurations, make a folder that the user of the server own
 | `SYNWAVE_OUTPUT_FILES` | empty | ETI and EDI files to watch besides those the station service names, by their whole path |
 | `SYNWAVE_RECEPTION_URL` | empty | The reception page of SYNWAVE-TOOLS on this computer, such as `http://127.0.0.1:8080`; empty: off |
 | `SYNWAVE_RECEPTION_PASSWORD_FILE` | empty | File with the password of that page |
-| `SYNWAVE_PAIRING`, `SYNWAVE_DISCOVERY` | 0, 0 | What is in place until an administrator chooses |
+| `SYNWAVE_PAIRING`, `SYNWAVE_DISCOVERY` | 0, 1 | What is in place until an administrator chooses; `SYNWAVE_DISCOVERY=0` keeps the server from answering |
 | `SYNWAVE_DISCOVERY_PORT` | 18546 | UDP port of discovery; a firewall has to let it in |
 | `SYNWAVE_PUBLIC_PORT` | 443 | The HTTPS port the apps connect to |
 | `SYNWAVE_CERT_FILE` | empty | Public certificate of that port; its fingerprint goes in the QR and in the discovery answer |

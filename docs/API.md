@@ -674,7 +674,7 @@ Off unless `SYNWAVE_RECEPTION_URL` names the page of `python -m synwave_tools.re
 
 ## Pairing by QR and discovery (`/api/pairing`)
 
-Two switches, both **off from the factory**, kept in the data folder. Neither gives anybody access: signing in is still needed.
+Two switches kept in the data folder: pairing is **off** and discovery is **on from the factory**; an administrator switches either. Neither gives anybody access: signing in is still needed.
 
 | Request | Permission | What it does |
 |---|---|---|
