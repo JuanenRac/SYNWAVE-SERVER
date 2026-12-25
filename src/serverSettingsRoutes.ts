@@ -7,6 +7,7 @@
 // the screen and the token of the screen do not reach them. Every change, and
 // every refused one, is written to the audit.
 import express, { type Request, type Response, type Router } from "express";
+import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 import type { Api } from "./api.ts";
 import { ApiError } from "./errors.ts";
 import type { Identity } from "./security.ts";
@@ -44,7 +45,15 @@ export function serverSettingsRoutes(api: Api, settings: ServerSettings): Router
     response.status(answer.status).set("Cache-Control", "no-store").json(answer.body);
   };
 
-  router.get("/", handle(false));
-  router.put("/", handle(true));
+  const limiter = rateLimit({
+    windowMs: 60_000, limit: 120, standardHeaders: false, legacyHeaders: false,
+    keyGenerator: (request) => ipKeyGenerator(api.clientAddress(request)),
+    handler: (_request, response) => {
+      const answer = api.refusal(new ApiError("RATE_LIMITED"));
+      response.status(answer.status).set("Cache-Control", "no-store").json(answer.body);
+    },
+  });
+  router.get("/", limiter, handle(false));
+  router.put("/", limiter, handle(true));
   return router;
 }
