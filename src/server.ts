@@ -6,7 +6,6 @@
 import { hostname } from "node:os";
 import { Api } from "./api.ts";
 import { createSynwaveServer, updateHooks } from "./app.ts";
-import { loadConfig } from "./config.ts";
 import { DiscoveryResponder } from "./discovery.ts";
 import { VERSION } from "./status.ts";
 import { LogBook } from "./logbook.ts";
@@ -15,19 +14,22 @@ import { startMqtt } from "./mqtt.ts";
 import { anyChannel } from "./noticeConfig.ts";
 import { Notices } from "./notices.ts";
 import { loadSecurity } from "./security.ts";
+import { ServerSettings } from "./serverSettings.ts";
 import { System } from "./system.ts";
 import { UpdateManager } from "./update/manager.ts";
 
 const log = new LogBook();
 log.capture(console);
-const config = loadConfig();
+// The environment, with what an administrator saved from a client laid over it.
+const settings = ServerSettings.load();
+const config = settings.config;
 const system = new System(config);
 // Subscribed before the first reading of the loop, so that no new alarm goes untold.
 const notices = anyChannel(config.notices) ? new Notices(system, config.notices) : null;
 const api = new Api(system, loadSecurity(config.securityFile));
 const maintenance: Maintenance = { log, restart: () => process.exit(RESTART_EXIT) };
 const updates = new UpdateManager(config.update, undefined, undefined, updateHooks(system));
-createSynwaveServer(api, updates, maintenance).listen(config.port, config.host, () => {
+createSynwaveServer(api, updates, maintenance, settings).listen(config.port, config.host, () => {
   console.log(`SYNWAVE-SERVER listening on http://${config.host}:${config.port} (simulated ${config.backend === "supervisor" ? "subsystem, supervisor link" : "subsystem"}, transmit inhibited)`);
 });
 // Answering the apps that look for the server: only while its switch is on.

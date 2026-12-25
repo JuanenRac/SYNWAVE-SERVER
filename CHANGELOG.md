@@ -4,6 +4,9 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- Settings of the server from a client: `GET` and `PUT /api/admin/settings` (administrator only, audited) list them in groups and change those that open no network, lower no protection and do not touch the transmitter. What is saved goes to `server-settings.json` of the data folder, lies over the environment and survives a restart.
+- Length of a session (`session.duration_s`, 300 to 604800 s, 43200 from the factory) and of a PIN session of the screen (`panel.session_s`) can be changed there and hold at once for new sessions.
+
 ## [0.1.1] - Encoder choice of each station
 
 - Streaming stations: the encoder of a station (`encoder`) and its psychoacoustic model (`psy_model`) are accepted and passed to the station service, only with known values; what each encoder can do reaches the clients as the service publishes it.

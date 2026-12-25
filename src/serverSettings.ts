@@ -1,0 +1,348 @@
+// =============================================================================
+// SYNWAVE - src/serverSettings.ts
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
+// The settings of the server program that an administrator sees and changes from
+// a client. What is saved goes to a file of the data folder and is laid over the
+// environment at the next start: saved, then environment, then factory. No
+// secret is ever among them: no token, password, key, path of a key or address
+// that may carry one. What opens the network, lowers a protection or touches
+// the transmitter can only be read.
+import { loadConfig, type Config } from "./config.ts";
+import { ApiError } from "./errors.ts";
+import { SEVERITIES } from "./contract.ts";
+import { LANGUAGES } from "./noticeConfig.ts";
+import { isObject } from "./schema.ts";
+import { JsonFile } from "./store.ts";
+
+export const SETTINGS_FILE = "server-settings.json";
+export const GROUPS = ["session", "network", "stations", "analyzer", "mqtt", "updates", "notices", "system"] as const;
+
+type Env = Record<string, string | undefined>;
+type Value = number | boolean | string;
+type Kind = "integer" | "boolean" | "text" | "choice";
+
+interface Spec {
+  key: string;
+  group: (typeof GROUPS)[number];
+  type: Kind;
+  /** The variable that gives the same setting; a setting without one can only be read. */
+  env?: string;
+  get: (config: Config) => Value;
+  /** Puts the value of another configuration in force; a setting without it waits for a restart. */
+  apply?: (running: Config, next: Config) => void;
+  editable?: boolean;
+  min?: number;
+  max?: number;
+  choices?: readonly string[];
+  unit?: string;
+  /** The text of the variable for a value; plain numbers, texts and 0 or 1 unless said. */
+  write?: (value: Value) => string;
+}
+
+const text = (value: Value): string => (typeof value === "boolean" ? (value ? "1" : "0") : String(value));
+
+/** A setting that a client may change. */
+function open(spec: Omit<Spec, "editable"> & { env: string }): Spec {
+  return { ...spec, editable: true };
+}
+
+/** A setting that is only shown: it is changed where the server is installed. */
+function shown(spec: Omit<Spec, "editable" | "apply">): Spec {
+  return { ...spec, editable: false };
+}
+
+/** The address of a broker without its user, password, path or query. */
+function brokerOf(address: string): string {
+  if (address === "") return "";
+  const found = new URL(address);
+  return `${found.protocol}//${found.host}`;
+}
+
+const SPECS: readonly Spec[] = [
+  open({
+    key: "session.duration_s", group: "session", type: "integer", env: "SYNWAVE_SESSION_TTL_MS", min: 300, max: 604_800, unit: "s",
+    get: (c) => Math.floor(c.sessionTtlMs / 1000), write: (value) => String(Number(value) * 1000),
+    apply: (running, next) => { running.sessionTtlMs = next.sessionTtlMs; },
+  }),
+  open({
+    key: "panel.session_s", group: "session", type: "integer", env: "SYNWAVE_PANEL_SESSION_S", min: 60, max: 1800, unit: "s",
+    get: (c) => c.panelSessionMs / 1000, apply: (running, next) => { running.panelSessionMs = next.panelSessionMs; },
+  }),
+  open({
+    key: "session.per_account", group: "session", type: "integer", env: "SYNWAVE_SESSIONS_PER_ACCOUNT", min: 0, max: 1000,
+    get: (c) => c.sessionsPerAccount, apply: (running, next) => { running.sessionsPerAccount = next.sessionsPerAccount; },
+  }),
+  shown({ key: "panel.pin", group: "session", type: "boolean", env: "SYNWAVE_PANEL_PIN", get: (c) => c.panelPin }),
+  shown({ key: "panel.arm", group: "session", type: "boolean", env: "SYNWAVE_PANEL_ARM", get: (c) => c.panelArm }),
+  shown({ key: "security.auth_failures_per_minute", group: "session", type: "integer", env: "SYNWAVE_AUTH_FAILURES_PER_MINUTE", get: (c) => c.authFailuresPerMinute }),
+  shown({ key: "security.login_failures_per_address", group: "session", type: "integer", env: "SYNWAVE_LOGIN_FAILURES_PER_ADDRESS", get: (c) => c.loginFailuresPerAddress }),
+
+  shown({ key: "network.host", group: "network", type: "text", env: "SYNWAVE_HOST", get: (c) => c.host }),
+  shown({ key: "network.port", group: "network", type: "integer", env: "SYNWAVE_PORT", get: (c) => c.port }),
+  shown({ key: "network.trust_proxy", group: "network", type: "boolean", env: "SYNWAVE_TRUST_PROXY", get: (c) => c.trustProxy }),
+  shown({ key: "network.allowed_origins", group: "network", type: "text", env: "SYNWAVE_ALLOWED_ORIGINS", get: (c) => c.allowedOrigins.join(", ") }),
+  shown({ key: "network.public_port", group: "network", type: "integer", env: "SYNWAVE_PUBLIC_PORT", get: (c) => c.pairing.publicPort }),
+  open({
+    key: "network.ws_max_clients", group: "network", type: "integer", env: "SYNWAVE_WS_MAX_CLIENTS", min: 0, max: 10_000,
+    get: (c) => c.wsMaxClients, apply: (running, next) => { running.wsMaxClients = next.wsMaxClients; },
+  }),
+  open({
+    key: "network.level_streams", group: "network", type: "integer", env: "SYNWAVE_LEVEL_STREAMS", min: 0, max: 256,
+    get: (c) => c.levelStreams, apply: (running, next) => { running.levelStreams = next.levelStreams; },
+  }),
+
+  shown({ key: "stations.enabled", group: "stations", type: "boolean", env: "SYNWAVE_STATIONS_URL", get: (c) => c.stations.url !== "" }),
+  shown({ key: "stations.url", group: "stations", type: "text", env: "SYNWAVE_STATIONS_URL", get: (c) => c.stations.url }),
+  open({
+    key: "stations.orders_per_minute", group: "stations", type: "integer", env: "SYNWAVE_STATION_ORDERS_PER_MINUTE", min: 1, max: 1000,
+    get: (c) => c.stationOrdersPerMinute,
+  }),
+  shown({ key: "stations.reception_url", group: "stations", type: "text", env: "SYNWAVE_RECEPTION_URL", get: (c) => c.reception.url }),
+
+  shown({ key: "analyzer.url", group: "analyzer", type: "text", env: "SYNWAVE_ANALYZER_URL", get: (c) => c.analyzer.url }),
+  open({
+    key: "analyzer.poll_ms", group: "analyzer", type: "integer", env: "SYNWAVE_ANALYZER_POLL_MS", min: 500, max: 60_000, unit: "ms",
+    get: (c) => c.analyzer.pollMs,
+  }),
+  open({
+    key: "analyzer.timeout_ms", group: "analyzer", type: "integer", env: "SYNWAVE_ANALYZER_TIMEOUT_MS", min: 100, max: 60_000, unit: "ms",
+    get: (c) => c.analyzer.timeoutMs,
+  }),
+  open({
+    key: "analyzer.dab_mask", group: "analyzer", type: "choice", env: "SYNWAVE_ANALYZER_DAB_MASK", choices: ["other_cases", "critical_area"],
+    get: (c) => c.analyzer.mask,
+  }),
+
+  shown({ key: "mqtt.enabled", group: "mqtt", type: "boolean", env: "SYNWAVE_MQTT_URL", get: (c) => c.mqttUrl !== "" }),
+  shown({ key: "mqtt.broker", group: "mqtt", type: "text", env: "SYNWAVE_MQTT_URL", get: (c) => brokerOf(c.mqttUrl) }),
+  shown({ key: "mqtt.authenticated", group: "mqtt", type: "boolean", env: "SYNWAVE_MQTT_USERNAME", get: (c) => c.mqttSecurity.username !== undefined }),
+
+  shown({ key: "updates.upload", group: "updates", type: "boolean", env: "SYNWAVE_UPDATE_UPLOAD", get: (c) => c.update.upload }),
+  shown({ key: "updates.github", group: "updates", type: "boolean", env: "SYNWAVE_UPDATE_GITHUB", get: (c) => c.update.github }),
+  shown({ key: "updates.simulate", group: "updates", type: "boolean", env: "SYNWAVE_UPDATE_SIMULATE", get: (c) => c.update.simulate }),
+  open({
+    key: "updates.check_hours", group: "updates", type: "integer", env: "SYNWAVE_UPDATE_CHECK_HOURS", min: 0, max: 720, unit: "h",
+    get: (c) => c.update.checkHours, apply: (running, next) => { running.update.checkHours = next.update.checkHours; },
+  }),
+  open({
+    key: "updates.max_mb", group: "updates", type: "integer", env: "SYNWAVE_UPDATE_MAX_MB", min: 1, max: 200, unit: "MB",
+    get: (c) => c.update.maxBytes / (1024 * 1024), apply: (running, next) => { running.update.maxBytes = next.update.maxBytes; },
+  }),
+
+  shown({ key: "notices.webhook_enabled", group: "notices", type: "boolean", env: "SYNWAVE_NOTICE_WEBHOOK_URL", get: (c) => c.notices.url !== "" }),
+  shown({ key: "notices.syslog_enabled", group: "notices", type: "boolean", env: "SYNWAVE_NOTICE_SYSLOG_HOST", get: (c) => c.notices.syslog !== undefined }),
+  shown({ key: "notices.email_enabled", group: "notices", type: "boolean", env: "SYNWAVE_NOTICE_SMTP_HOST", get: (c) => c.notices.email !== undefined }),
+  shown({ key: "notices.telegram_enabled", group: "notices", type: "boolean", env: "SYNWAVE_NOTICE_TELEGRAM_CHAT_ID", get: (c) => c.notices.telegram !== undefined }),
+  open({
+    key: "notices.name", group: "notices", type: "text", env: "SYNWAVE_NOTICE_NAME", max: 64,
+    get: (c) => c.notices.name ?? "SYNWAVE",
+  }),
+  open({
+    key: "notices.language", group: "notices", type: "choice", env: "SYNWAVE_NOTICE_LANGUAGE", choices: LANGUAGES,
+    get: (c) => c.notices.language ?? "en",
+  }),
+  open({
+    key: "notices.min_severity", group: "notices", type: "choice", env: "SYNWAVE_NOTICE_MIN_SEVERITY", choices: SEVERITIES,
+    get: (c) => c.notices.minSeverity,
+  }),
+  open({
+    key: "notices.escalate_minutes", group: "notices", type: "integer", env: "SYNWAVE_NOTICE_ESCALATE_MINUTES", min: 0, max: 1440, unit: "min",
+    get: (c) => (c.notices.escalateMs ?? 0) / 60_000,
+  }),
+  open({
+    key: "notices.escalate_times", group: "notices", type: "integer", env: "SYNWAVE_NOTICE_ESCALATE_TIMES", min: 1, max: 100,
+    get: (c) => c.notices.escalateTimes ?? 3,
+  }),
+  open({
+    key: "notices.per_minute", group: "notices", type: "integer", env: "SYNWAVE_NOTICE_PER_MINUTE", min: 0, max: 1000,
+    get: (c) => c.notices.perMinute ?? 10,
+  }),
+
+  open({
+    key: "system.backup_hours", group: "system", type: "integer", env: "SYNWAVE_BACKUP_HOURS", min: 1, max: 720, unit: "h",
+    get: (c) => c.backup.hours, apply: (running, next) => { running.backup.hours = next.backup.hours; },
+  }),
+  open({
+    key: "system.backup_keep", group: "system", type: "integer", env: "SYNWAVE_BACKUP_KEEP", min: 1, max: 365,
+    get: (c) => c.backup.keep, apply: (running, next) => { running.backup.keep = next.backup.keep; },
+  }),
+  shown({ key: "system.backup_enabled", group: "system", type: "boolean", env: "SYNWAVE_BACKUP_DIR", get: (c) => c.backup.dir !== "" }),
+  open({
+    key: "system.history_interval_ms", group: "system", type: "integer", env: "SYNWAVE_HISTORY_INTERVAL_MS", min: 1000, max: 3_600_000, unit: "ms",
+    get: (c) => c.historyIntervalMs,
+  }),
+  open({
+    key: "system.transactions", group: "system", type: "boolean", env: "SYNWAVE_TXN_ENABLED",
+    get: (c) => c.transactionsEnabled, apply: (running, next) => { running.transactionsEnabled = next.transactionsEnabled; },
+  }),
+  open({
+    key: "system.transaction_ttl_ms", group: "system", type: "integer", env: "SYNWAVE_TXN_TTL_MS", min: 1000, max: 3_600_000, unit: "ms",
+    get: (c) => c.transactionTtlMs, apply: (running, next) => { running.transactionTtlMs = next.transactionTtlMs; },
+  }),
+  open({
+    key: "system.transaction_max_open", group: "system", type: "integer", env: "SYNWAVE_TXN_MAX_OPEN", min: 1, max: 1000,
+    get: (c) => c.transactionMaxOpen, apply: (running, next) => { running.transactionMaxOpen = next.transactionMaxOpen; },
+  }),
+  open({
+    key: "system.transaction_auto_revert", group: "system", type: "boolean", env: "SYNWAVE_TXN_AUTO_REVERT",
+    get: (c) => c.transactionAutoRevert, apply: (running, next) => { running.transactionAutoRevert = next.transactionAutoRevert; },
+  }),
+  shown({ key: "system.audit_retention_days", group: "system", type: "integer", env: "SYNWAVE_AUDIT_RETENTION_DAYS", unit: "d", get: (c) => c.auditRetentionDays }),
+  shown({ key: "system.backend", group: "system", type: "choice", env: "SYNWAVE_BACKEND", choices: ["simulator", "supervisor"], get: (c) => c.backend }),
+  shown({ key: "system.arm_enabled", group: "system", type: "boolean", env: "SYNWAVE_ARM_ENABLED", get: (c) => c.armEnabled }),
+  shown({ key: "system.require_ceiling", group: "system", type: "boolean", env: "SYNWAVE_REQUIRE_CEILING", get: (c) => c.requireCeiling }),
+  shown({ key: "system.simulator_control", group: "system", type: "boolean", env: "SYNWAVE_SIMULATOR_CONTROL", get: (c) => c.simulatorControl }),
+  shown({ key: "system.simulator_carrier", group: "system", type: "boolean", env: "SYNWAVE_SIM_CARRIER", get: (c) => c.simulatorCarrier }),
+  shown({ key: "system.restart_enabled", group: "system", type: "boolean", env: "SYNWAVE_RESTART_ENABLED", get: (c) => c.restartEnabled }),
+];
+
+export const SETTING_KEYS = SPECS.map((spec) => spec.key);
+export const EDITABLE_KEYS = SPECS.filter((spec) => spec.editable).map((spec) => spec.key);
+
+const BY_KEY = new Map(SPECS.map((spec) => [spec.key, spec]));
+
+/** Why a value cannot be taken; null when it can. */
+function problem(spec: Spec, value: unknown): string | null {
+  if (spec.type === "boolean") return typeof value === "boolean" ? null : "wrong_type";
+  if (spec.type === "integer") {
+    if (typeof value !== "number" || !Number.isInteger(value)) return "wrong_type";
+    return value < (spec.min as number) || value > (spec.max as number) ? "out_of_range" : null;
+  }
+  if (typeof value !== "string") return "wrong_type";
+  if (spec.type === "choice") return (spec.choices as readonly string[]).includes(value) ? null : "not_a_choice";
+  // eslint-disable-next-line no-control-regex
+  return value === "" || value.length > (spec.max ?? 256) || /[\u0000-\u001f\u007f]/.test(value) ? "out_of_range" : null;
+}
+
+function refused(key: string, reason: string): ApiError {
+  return new ApiError("INVALID_SCHEMA", "The setting was refused.", { key, reason });
+}
+
+function overlay(env: Env, saved: ReadonlyMap<string, Value>): Env {
+  const out: Env = { ...env };
+  for (const [key, value] of saved) {
+    const spec = BY_KEY.get(key) as Spec;
+    out[spec.env as string] = (spec.write ?? text)(value);
+  }
+  return out;
+}
+
+export interface Change {
+  key: string;
+  from: Value;
+  to: Value;
+}
+
+export class ServerSettings {
+  /** The configuration in force; a setting that applies at once is changed in it. */
+  readonly config: Config;
+  private readonly env: Env;
+  private readonly file: JsonFile | null;
+  private saved: Map<string, Value>;
+
+  private constructor(env: Env, config: Config, file: JsonFile | null, saved: Map<string, Value>) {
+    this.env = env;
+    this.config = config;
+    this.file = file;
+    this.saved = saved;
+  }
+
+  /**
+   * The configuration of a start: what was saved over the environment. A saved file that cannot be used never stops the
+   * server: it starts with the environment alone and says so.
+   */
+  static load(env: Env = process.env, warn: (message: string) => void = console.warn): ServerSettings {
+    const folder = env.SYNWAVE_DATA_DIR ?? "";
+    const plain = loadConfig(env);
+    if (folder === "") return new ServerSettings(env, plain, null, new Map());
+    const file = new JsonFile(folder, SETTINGS_FILE);
+    const saved = new Map<string, Value>();
+    try {
+      const document = file.read();
+      const values = isObject(document) && isObject(document.values) ? document.values : {};
+      if (document !== null && !(isObject(document) && isObject(document.values))) throw new Error("not a settings file");
+      for (const [key, value] of Object.entries(values)) {
+        const spec = BY_KEY.get(key);
+        if (spec?.editable === true && problem(spec, value) === null) saved.set(key, value as Value);
+        else warn(`saved setting ${key.slice(0, 64)} is not usable and is left out`);
+      }
+    } catch {
+      warn("the saved server settings cannot be read; they are set aside");
+      try {
+        file.setAside(Date.now());
+      } catch {
+        warn("the saved server settings cannot be set aside");
+      }
+    }
+    try {
+      return new ServerSettings(env, loadConfig(overlay(env, saved)), file, saved);
+    } catch (error) {
+      warn(`the saved server settings do not fit the environment and are left out: ${(error as Error).message}`);
+      return new ServerSettings(env, plain, file, new Map());
+    }
+  }
+
+  view(): { groups: { id: string; items: Record<string, unknown>[] }[]; restart_pending: boolean } {
+    let next = this.config;
+    try {
+      next = loadConfig(overlay(this.env, this.saved));
+    } catch {
+      // A file of the environment that went away since the start: show what runs.
+    }
+    const factory = loadConfig({});
+    let pending = false;
+    const item = (spec: Spec): Record<string, unknown> => {
+      // What is shown only is what runs; what may be changed is what has been chosen.
+      const value = spec.get(spec.editable === true ? next : this.config);
+      if (spec.editable === true && spec.apply === undefined && value !== spec.get(this.config)) pending = true;
+      return {
+        key: spec.key, type: spec.type, value, default: spec.get(factory),
+        ...(spec.min === undefined ? {} : { min: spec.min }),
+        ...(spec.max === undefined || spec.type !== "integer" ? {} : { max: spec.max }),
+        ...(spec.choices === undefined ? {} : { choices: spec.choices }),
+        ...(spec.unit === undefined ? {} : { unit: spec.unit }),
+        editable: spec.editable === true && this.file !== null,
+        applies: spec.apply === undefined ? "restart" : "now",
+        source: this.saved.has(spec.key) ? "saved" : (this.env[spec.env as string] ?? "") !== "" ? "environment" : "default",
+      };
+    };
+    const groups = GROUPS.map((id) => ({ id, items: SPECS.filter((spec) => spec.group === id).map(item) }));
+    return { groups, restart_pending: pending };
+  }
+
+  /** All of the changes or none; null takes a setting back to what the environment or the factory say. */
+  change(changes: unknown): Change[] {
+    if (!isObject(changes) || Object.keys(changes).length === 0 || Object.keys(changes).length > SPECS.length) {
+      throw refused("changes", "wrong_type");
+    }
+    const saved = new Map(this.saved);
+    for (const [key, value] of Object.entries(changes)) {
+      const spec = BY_KEY.get(key);
+      if (spec === undefined) throw refused(key.slice(0, 64), "unknown_key");
+      if (spec.editable !== true) throw refused(key, "read_only");
+      if (this.file === null) throw refused(key, "no_data_folder");
+      if (value === null) saved.delete(key);
+      else {
+        const wrong = problem(spec, value);
+        if (wrong !== null) throw refused(key, wrong);
+        saved.set(key, value as Value);
+      }
+    }
+    let next: Config;
+    try {
+      next = loadConfig(overlay(this.env, saved));
+    } catch {
+      throw refused(Object.keys(changes)[0] as string, "conflict");
+    }
+    const before = loadConfig(overlay(this.env, this.saved));
+    this.file?.write({ version: 1, values: Object.fromEntries(saved) });
+    this.saved = saved;
+    return Object.keys(changes).map((key) => {
+      const spec = BY_KEY.get(key) as Spec;
+      spec.apply?.(this.config, next);
+      return { key, from: spec.get(before), to: spec.get(next) };
+    });
+  }
+}
