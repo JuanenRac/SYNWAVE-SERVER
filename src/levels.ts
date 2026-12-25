@@ -47,6 +47,8 @@ const STATION_STALE_MS = 1000;
 const NAMES_MS = 5000;
 const CHAIN_MS = 200;
 const DEVIATION_LIMIT_HZ = 75_000;
+/** The highest peak of the pretend audio, so that a meter keeps headroom. */
+export const SIMULATED_PEAK_MAX_DBFS = -9;
 
 const decibels = (value: unknown): number | null => (typeof value === "number" && Number.isFinite(value) ? value : null);
 const round = (value: number) => Math.round(value * 10) / 10;
@@ -141,12 +143,13 @@ export class Levels {
       const label = typeof item.frequency_hz === "number" ? `FM ${(item.frequency_hz / 1e6).toFixed(1)} MHz` : `FM ${channel}`;
       const common = { label, simulated: true };
       const sides = [decibels(input.level_left_dbfs), decibels(input.level_right_dbfs)];
-      const rms = sides.map((value, side) => (value === null ? null : Math.min(0, round(value + movement(now, channel * 2 + side)))));
-      const peak = rms.map((value, side) => (value === null ? null : Math.min(0, round(value + 6 + Math.abs(movement(now * 2.3, channel * 2 + side))))));
+      const rms = sides.map((value, side) => (value === null ? null : round(value + 0.5 * movement(now, channel * 2 + side))));
+      const peak = rms.map((value, side) => (value === null ? null :
+        Math.min(SIMULATED_PEAK_MAX_DBFS, round(value + 4 + 0.3 * Math.abs(movement(now * 2.3, channel * 2 + side))))));
       return [
         {
           ...common, id: `fm:${channel}:audio`, kind: "fm_audio", source_interval_ms: 33,
-          peak_dbfs: peak, rms_dbfs: rms, hold_dbfs: null, clip: peak.map((value) => value !== null && value >= 0), silent: input.silence === true,
+          peak_dbfs: peak, rms_dbfs: rms, hold_dbfs: null, clip: peak.map((value) => value === null ? false : value >= 0), silent: input.silence === true,
         },
         {
           ...common, id: `fm:${channel}:mpx`, kind: "mpx", source_interval_ms: 33,

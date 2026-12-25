@@ -4,8 +4,8 @@
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
 // Pairing a phone by QR and being found on the network: the two switches and the
-// one-use codes. Both are off from the factory. A code carries no password or
-// token and opens no session: the person still signs in.
+// one-use codes. Pairing is off and discovery is on from the factory. A code
+// carries no password or token and opens no session: the person still signs in.
 import { randomBytes, X509Certificate } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { ApiError } from "./errors.ts";

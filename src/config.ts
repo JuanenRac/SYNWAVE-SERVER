@@ -127,7 +127,7 @@ export interface Config {
   stations: StationsConfig;
   /** The EDI reception page of SYNWAVE-TOOLS of this computer; off without an address. */
   reception: ReceptionConfig;
-  /** Pairing by QR and discovery on the network; both off unless switched on. */
+  /** Pairing by QR, off unless switched on, and discovery on the network, on unless switched off. */
   pairing: PairingConfig;
   /** Level streams for meters open at once; 0: there is no stream. */
   levelStreams: number;
@@ -324,7 +324,7 @@ export function loadConfig(env: Env = process.env): Config {
     reception: receptionConfigFrom(env),
     pairing: {
       pairing: flag(env, "SYNWAVE_PAIRING"),
-      discovery: flag(env, "SYNWAVE_DISCOVERY"),
+      discovery: protection(env, "SYNWAVE_DISCOVERY"),
       publicPort: integer(env, "SYNWAVE_PUBLIC_PORT", 443, 1, 65535),
       discoveryPort: integer(env, "SYNWAVE_DISCOVERY_PORT", 18546, 1, 65535),
       certFile: env.SYNWAVE_CERT_FILE ?? "",

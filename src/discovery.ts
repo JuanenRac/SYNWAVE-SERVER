@@ -4,7 +4,7 @@
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
 // Answering the apps that look for the server on the local network (UDP, a
-// protocol of SYNWAVE, docs/API.md). Off unless switched on; only addresses of
+// protocol of SYNWAVE, docs/API.md). On unless switched off; only addresses of
 // the local network are answered; nothing secret is in an answer.
 import { createSocket, type Socket } from "node:dgram";
 

@@ -17,6 +17,7 @@ import { after, test, type TestContext } from "node:test";
 import { createSynwaveServer } from "../src/app.ts";
 import { sourcesProblem } from "../src/chainSources.ts";
 import { DiscoveryResponder, localAddress, parseQuestion } from "../src/discovery.ts";
+import { Levels } from "../src/levels.ts";
 import { LogBook } from "../src/logbook.ts";
 import { MuxStatus, stationSound } from "../src/muxStatus.ts";
 import { cleanOrigin, PAIRING_CODE_TTL_MS } from "../src/pairing.ts";
@@ -66,16 +67,18 @@ async function bench(context: TestContext, env: Record<string, string> = {}) {
   return { ...built, port, call, audit };
 }
 
-test("pairing is off from the factory; an administrator switches it and a code works once", async (context) => {
+test("pairing is off and discovery on from the factory; an administrator switches them and a code works once", async (context) => {
   const data = join(folder, "pairing");
   const { call, system, advance, audit } = await bench(context, { SYNWAVE_DATA_DIR: data });
   const settings = await call("GET", "/api/pairing/settings", "administrator");
-  assert.deepEqual([settings.body.data.pairing, settings.body.data.discovery, settings.body.data.discovery_port], [false, false, 18546]);
+  assert.deepEqual([settings.body.data.pairing, settings.body.data.discovery, settings.body.data.discovery_port], [false, true, 18546]);
+  assert.equal(build({ SYNWAVE_DISCOVERY: "0" }).system.pairing.state.discovery, false);
   assert.equal((await call("GET", "/api/pairing/settings", "engineer")).status, 403);
   assert.equal((await call("POST", "/api/pairing/code", "administrator", {})).status, 404);
   assert.equal((await call("POST", "/api/pairing/settings", "engineer", { pairing: true })).status, 403);
   assert.equal((await call("POST", "/api/pairing/settings", "administrator", { pairing: "yes" })).status, 400);
   assert.equal((await call("POST", "/api/pairing/settings", "administrator", { pairing: true })).body.data.pairing, true);
+  assert.equal((await call("POST", "/api/pairing/settings", "administrator", { discovery: false })).body.data.discovery, false);
   assert.equal((await call("POST", "/api/pairing/code", "administrator", { origin: "http://unit.local" })).status, 400);
   const made = (await call("POST", "/api/pairing/code", "administrator", { origin: "https://unit.local" })).body.data;
   assert.equal(made.origin, "https://unit.local");
@@ -87,7 +90,7 @@ test("pairing is off from the factory; an administrator switches it and a code w
   assert.equal((await call("GET", `/api/pairing/${late.code}`, null)).status, 404);
   assert.ok(audit().includes("pairing.settings ACCEPTED") && audit().includes("pairing.used ACCEPTED"));
   // Kept: a server started again on the same folder has it on.
-  assert.equal(build({ SYNWAVE_DATA_DIR: data }).system.pairing.state.pairing, true);
+  assert.deepEqual(build({ SYNWAVE_DATA_DIR: data }).system.pairing.state, { pairing: true, discovery: false });
   system.closeDatabase();
 });
 
@@ -238,6 +241,23 @@ test("the multiplex at a glance: sound, levels and the growth of the files", asy
   assert.equal((await call("GET", "/api/mux-status", "viewer")).status, 200);
   assert.equal((await call("GET", "/api/mux-status", "auditor")).status, 403);
   assert.deepEqual(stationSound({ on_air: "external", levels: null }), { sound: null, rms_dbfs: null });
+});
+
+test("the pretend audio leaves headroom: around -18 dBFS and no peak above -9", () => {
+  const { system, advance } = build();
+  const levels = new Levels(system);
+  const peaks: number[] = [];
+  const rms: number[] = [];
+  for (let step = 0; step < 1500; step++) {
+    advance(40);
+    for (const meter of levels.frame().meters.filter((item) => item.kind === "fm_audio")) {
+      peaks.push(...(meter.peak_dbfs as number[]));
+      rms.push(...(meter.rms_dbfs as number[]));
+    }
+  }
+  assert.ok(peaks.length > 0 && Math.max(...peaks) <= -9);
+  const mean = rms.reduce((total, value) => total + value, 0) / rms.length;
+  assert.ok(mean > -19.5 && mean < -16.5, String(mean));
 });
 
 test("levels for meters: one look and a stream, simulated readings marked", async (context) => {
