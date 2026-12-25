@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- Screenshots of the README taken again from the current programs.
 - Server settings from a client: the ways of updating (upload and GitHub), signing in (PIN of the screen, limits of failed sign-ins, days of the audit) and the addresses of the broker, the analyzer, the station service and the notice channels can now be changed. Addresses are checked strictly, a password or token of the installation never goes to another computer, and what may carry a secret is shown without its path and query.
 - The saved server settings (`server-settings.json`) are part of the backups and come back with a restore; `verify` counts them and `restore` names the ones this installation cannot take.
 - Restart from a client: refused to the token of the screen, and refused (`restart_too_soon`) during the first 75 seconds after a start, so that the service manager never takes restarts for a failure.
