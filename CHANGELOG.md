@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- Screenshots of the README taken again from the current programs.
+
 - The routes of the server settings limit how many requests one address may send (120 a minute).
 - The result of a multiplex order is no longer missing from the audit when the next order arrives right after it.
 
