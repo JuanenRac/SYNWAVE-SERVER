@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- README (eight languages): discovery on the local network on from the factory, level meters, multiplex status, EDI reception page and calibration of the RF analyzer; test count.
+
 ## [0.1.0] - Level meters, multiplex and reception status, network discovery and analyzer calibration
 
 - Level meters: `GET /api/levels` and the event stream `GET /api/levels/stream` (1 to 30 a second) give peak, RMS, held peak and clipping of the streaming stations, the DAB chain and the simulated FM audio and MPX, each marked when simulated; `SYNWAVE_LEVEL_STREAMS=0` switches the stream off.
