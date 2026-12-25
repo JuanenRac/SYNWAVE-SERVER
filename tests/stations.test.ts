@@ -160,6 +160,17 @@ test("a channel mode is one of the known ones, and passed on as written", async 
   assert.deepEqual(seen.map((entry) => JSON.parse(entry.body)), [{ name: "One", channel_mode: "mono" }]);
 });
 
+test("the encoder and the psychoacoustic model of a station are known ones, and passed on as written", async (context) => {
+  const { call, seen } = await bench(context);
+  assert.equal((await call("", "engineer", { name: "One", encoder: "odr", psy_model: "" })).status, 200);
+  assert.equal((await call("/1", "engineer", { encoder: "", psy_model: "tuned" })).status, 200);
+  for (const [field, value] of [["encoder", "custom"], ["encoder", 1], ["psy_model", "other"]] as const) {
+    const refused = (await (await call("/1", "engineer", { [field]: value })).json()) as any;
+    assert.deepEqual([refused.error.code, refused.error.details.field], ["INVALID_SCHEMA", field]);
+  }
+  assert.deepEqual(seen.map((entry) => JSON.parse(entry.body)), [{ name: "One", encoder: "odr", psy_model: "" }, { encoder: "", psy_model: "tuned" }]);
+});
+
 test("orders are limited per address; reading is not", async (context) => {
   const { call } = await bench(context, true, { SYNWAVE_STATION_ORDERS_PER_MINUTE: "2" });
   assert.equal((await call("", "engineer", { name: "One" })).status, 200);
