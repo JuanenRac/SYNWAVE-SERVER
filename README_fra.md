@@ -26,7 +26,7 @@ GPL-3.0-or-later - see LICENSE
 <p align="center">
   <img src="https://img.shields.io/badge/License-GPL%203.0--or--later-D90429.svg" alt="GPL-3.0-or-later">
   <img src="https://img.shields.io/badge/Language-TypeScript-5E656E.svg" alt="Language: TypeScript">
-  <img src="https://img.shields.io/badge/Version-0.0.8-D90429.svg" alt="Version: 0.0.8">
+  <img src="https://img.shields.io/badge/Version-0.0.9-D90429.svg" alt="Version: 0.0.9">
   <img src="https://img.shields.io/badge/Maturity-scaffolding-0B0B0D.svg" alt="Maturity: scaffolding">
 </p>
 
@@ -40,7 +40,7 @@ GPL-3.0-or-later - see LICENSE
 
 | | |
 |---|---|
-| Version | `0.0.8` |
+| Version | `0.0.9` |
 | Maturité | Phase initiale |
 | Technologies | Node.js 22.13+, TypeScript |
 | Cible | Linux sur le module de calcul |
@@ -69,7 +69,7 @@ Les paquets d'une version sont signés avec Ed25519. La clé publique est [`synw
 
 Un premier serveur TypeScript sur un sous-système simulé : état, télémétrie avec qualité et fraîcheur, alarmes, événements, transactions de configuration et six rôles d'utilisateur, avec des tests. Il indique à chaque appelant qui il est et ce que son rôle permet, et les tests échouent quand une route, une permission, un code d'erreur ou un message diffère des contrats OpenAPI et AsyncAPI de SYNWAVE-CORE. Personne ne peut se connecter sans fichier d'utilisateurs, il n'écoute que sur la machine locale et aucune requête ne peut le faire émettre. L'API, à l'état de brouillon, est décrite dans docs/API.md. Une demande de coupure RF n'est tenue pour faite que lorsque trois mesures simulées concordent ; jusque-là elle est demandée, puis, passé un délai, non confirmée, avec une alarme critique. Un administrateur peut mettre à jour les programmes depuis la dernière release GitHub ou depuis un paquet téléversé, seul ce qui est signé étant accepté ; les deux voies sont désactivées par défaut et rien n'a été essayé sur une machine réelle. Avec un dossier de données configuré, la configuration, les alarmes, l'audit et la dernière demande de coupure survivent à un redémarrage ; un administrateur gère des utilisateurs avec mot de passe et codes à usage unique facultatifs (désactivés tant que l'utilisateur ne les active pas) et fait des sauvegardes chiffrées. La vue de l'émetteur montre la référence de temps avec la durée restante sans elle et un verrou « local uniquement ». Une mise à jour des programmes exige aussi une seconde confirmation, la coupure confirmée et l'émetteur désarmé, et peut être planifiée. Un administrateur peut lire les informations, le journal et un diagnostic du serveur et le redémarrer, et les codes à usage unique ont des codes de récupération. Il gère aussi les réglages RDS et l'annonce trafic et écrit le texte de réglages de SYNWAVE-MUX ; aucun codeur ne les reçoit. Le journal d'audit est chaîné par empreintes et lisible par un rôle d'auditeur, et il tient un registre de nœuds simulés. Il fournit aussi des mesures FM et DAB simulées avec leur historique et leur export, permet de modifier et d'annuler des réglages, propose les valeurs de SYNWAVE-RF-ANALYZER en lecture seule (désactivé tant que son adresse n'est pas définie) et peut signaler les alarmes par webhook signé, syslog, courriel et Telegram, avec escalade ; chaque canal est désactivé tant qu'il n'est pas configuré et n'a été essayé qu'avec des substituts.
 
-Les réglages RDS conservent aussi des façons d'afficher le nom de la station, des textes à tour de rôle, des sources de données, une grille hebdomadaire et des préréglages ; ce que SYNWAVE-MUX ne sait pas encore envoyer est signalé comme tel. Il a aussi une programmation du niveau de sortie sous une limite de licence (désactivée en usine ; elle ne fait que baisser le niveau, sur une sortie simulée ; un niveau saisi au-dessus de la limite est refusé) et il sert l'éditeur du multiplex des stations de radio par internet, avec un interrupteur par fonction : du logiciel avec un son réel, sans RF. Il permet aussi de régler les entrées et sorties réseau d'un multiplex (encodeurs ZeroMQ, changements en direct, autres destinations EDI) ; tout est désactivé tant qu'on ne le choisit pas. Les limites de l'analyseur RF déclenchent leurs propres avertissements, chacun avec son interrupteur.
+Les réglages RDS conservent aussi des façons d'afficher le nom de la station, des textes à tour de rôle, des sources de données, une grille hebdomadaire et des préréglages ; ce que SYNWAVE-MUX ne sait pas encore envoyer est signalé comme tel. Il a aussi une programmation du niveau de sortie sous une limite de licence (désactivée en usine ; elle ne fait que baisser le niveau, sur une sortie simulée ; un niveau saisi au-dessus de la limite est refusé) et il sert l'éditeur du multiplex des stations de radio par internet, avec un interrupteur par fonction : du logiciel avec un son réel, sans RF. Il permet aussi de régler les entrées et sorties réseau d'un multiplex (encodeurs ZeroMQ, changements en direct, autres destinations EDI) ; tout est désactivé tant qu'on ne le choisit pas. Les limites de l'analyseur RF déclenchent leurs propres avertissements, chacun avec son interrupteur. Il gère jusqu'à 8 sorties FM et 4 DAB à la fois (`GET /api/v1/outputs`), toutes simulées.
 
 ## 📸 Captures d'écran
 

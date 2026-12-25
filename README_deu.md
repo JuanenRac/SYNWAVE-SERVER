@@ -26,7 +26,7 @@ GPL-3.0-or-later - see LICENSE
 <p align="center">
   <img src="https://img.shields.io/badge/License-GPL%203.0--or--later-D90429.svg" alt="GPL-3.0-or-later">
   <img src="https://img.shields.io/badge/Language-TypeScript-5E656E.svg" alt="Language: TypeScript">
-  <img src="https://img.shields.io/badge/Version-0.0.8-D90429.svg" alt="Version: 0.0.8">
+  <img src="https://img.shields.io/badge/Version-0.0.9-D90429.svg" alt="Version: 0.0.9">
   <img src="https://img.shields.io/badge/Maturity-scaffolding-0B0B0D.svg" alt="Maturity: scaffolding">
 </p>
 
@@ -40,7 +40,7 @@ GPL-3.0-or-later - see LICENSE
 
 | | |
 |---|---|
-| Version | `0.0.8` |
+| Version | `0.0.9` |
 | Reifegrad | Frühe Phase |
 | Technik | Node.js 22.13+, TypeScript |
 | Ziel | Linux auf dem Rechenmodul |
@@ -69,7 +69,7 @@ Die Pakete einer Version sind mit Ed25519 signiert. Der öffentliche Schlüssel 
 
 Ein erster TypeScript-Server über einem simulierten Teilsystem: Zustand, Telemetrie mit Qualität und Aktualität, Alarme, Ereignisse, Konfigurationstransaktionen und sechs Benutzerrollen, mit Tests. Er sagt jedem Aufrufer, wer er ist und was seine Rolle erlaubt, und Tests schlagen fehl, wenn eine Route, eine Berechtigung, ein Fehlercode oder eine Nachricht von den OpenAPI- und AsyncAPI-Verträgen von SYNWAVE-CORE abweicht. Ohne Benutzerdatei kann sich niemand anmelden, er lauscht nur auf dem eigenen Rechner, und keine Anfrage kann ihn zum Senden bringen. Der API-Entwurf steht in docs/API.md. Eine Anforderung zur HF-Stummschaltung gilt erst als erledigt, wenn drei simulierte Messwerte übereinstimmen; bis dahin ist sie angefordert und nach Ablauf einer Frist unbestätigt, mit kritischem Alarm. Ein Administrator kann die Programme aus dem neuesten GitHub-Release oder aus einem hochgeladenen Paket aktualisieren, angenommen wird nur Signiertes; beide Wege sind standardmäßig abgeschaltet, und nichts davon wurde auf einer echten Maschine erprobt. Mit eingestelltem Datenordner überstehen Konfiguration, Alarme, Audit und die letzte Stummschaltanforderung einen Neustart; ein Administrator verwaltet Benutzer mit Passwort und optionalen Einmalcodes (aus, bis ein Benutzer sie einschaltet) und erstellt verschlüsselte Sicherungen. Die Senderansicht zeigt die Zeitreferenz mit der ohne sie verbleibenden Zeit und eine Sperre „nur lokal“. Ein Programm-Update verlangt zudem eine zweite Bestätigung, bestätigte Stummschaltung und einen entschärften Sender und kann zeitlich geplant werden. Ein Administrator kann Informationen, Protokoll und einen Diagnosebericht des Servers lesen und ihn neu starten, und zu den Einmalcodes gibt es Wiederherstellungscodes. Er verwaltet außerdem die RDS-Einstellungen und die Verkehrsdurchsage und schreibt den Einstellungstext von SYNWAVE-MUX; kein Encoder empfängt sie. Das Audit ist mit Hashes verkettet und von einer Auditor-Rolle lesbar, und er führt ein Verzeichnis simulierter Knoten. Außerdem liefert er simulierte FM- und DAB-Messwerte mit Verlauf und Export, lässt Einstellungen ändern und zurücksetzen, bietet die Werte von SYNWAVE-RF-ANALYZER nur lesend an (aus, bis dessen Adresse gesetzt ist) und kann Alarme per signiertem Webhook, Syslog, E-Mail und Telegram melden, mit Eskalation; jeder Kanal ist aus, bis er konfiguriert wird, und wurde nur gegen Attrappen erprobt.
 
-Die RDS-Einstellungen enthalten außerdem Darstellungsarten des Sendernamens, abwechselnde Texte, Datenquellen, einen Wochenplan und gespeicherte Voreinstellungen; was SYNWAVE-MUX noch nicht senden kann, wird so benannt. Dazu kommt ein Zeitplan des Ausgangspegels unter einer lizenzierten Grenze (ab Werk aus; er senkt den Pegel nur, an einem simulierten Ausgang; ein Pegel über der Grenze wird abgelehnt), und der Server bedient den Multiplex-Editor für Internetradio-Streams, mit einem Schalter für jede Funktion: Software mit echtem Audio, ohne HF. Darüber lassen sich auch die Netzwerkein- und -ausgänge eines Multiplex einstellen (ZeroMQ-Encoder, Änderungen im Betrieb, weitere EDI-Ziele); alles aus, bis es gewählt wird. Die Grenzwerte des HF-Analysators lösen eigene Warnungen aus, jede mit ihrem Schalter.
+Die RDS-Einstellungen enthalten außerdem Darstellungsarten des Sendernamens, abwechselnde Texte, Datenquellen, einen Wochenplan und gespeicherte Voreinstellungen; was SYNWAVE-MUX noch nicht senden kann, wird so benannt. Dazu kommt ein Zeitplan des Ausgangspegels unter einer lizenzierten Grenze (ab Werk aus; er senkt den Pegel nur, an einem simulierten Ausgang; ein Pegel über der Grenze wird abgelehnt), und der Server bedient den Multiplex-Editor für Internetradio-Streams, mit einem Schalter für jede Funktion: Software mit echtem Audio, ohne HF. Darüber lassen sich auch die Netzwerkein- und -ausgänge eines Multiplex einstellen (ZeroMQ-Encoder, Änderungen im Betrieb, weitere EDI-Ziele); alles aus, bis es gewählt wird. Die Grenzwerte des HF-Analysators lösen eigene Warnungen aus, jede mit ihrem Schalter. Er verwaltet bis zu 8 UKW- und 4 DAB-Ausgänge gleichzeitig (`GET /api/v1/outputs`), alle simuliert.
 
 ## 📸 Bildschirmfotos
 
