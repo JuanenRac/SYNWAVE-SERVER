@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- Streaming stations: `tls_verify` of a station is passed to the station service only as true or false; the certificate check of `https` addresses, its states (`tls`, with the HLS warning) and the alarm `CERTIFICATE` are documented.
+
 ## [0.0.8] - 8 FM and 4 DAB outputs, RDS and level timetables, audio sources of the DAB chain
 
 - Up to 8 FM and 4 DAB outputs at once: `GET /api/v1/outputs` lists all of them; each multiplex may have a chain service of its own (`SYNWAVE_DAB_CHAIN_FILE_2` to `_4`, `SYNWAVE_DAB_APPLY_FILE_2` to `_4`), named with `channel` in the multiplex routes and listed in `chains` of the DAB telemetry; the simulated readings cover every channel in use. A unit with one multiplex answers as before.
