@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.0.9] - Stricter certificate switch of streaming stations
+
 - Streaming stations: `tls_verify` of a station is passed to the station service only as true or false; the certificate check of `https` addresses, its states (`tls`, with the HLS warning) and the alarm `CERTIFICATE` are documented.
 
 ## [0.0.8] - 8 FM and 4 DAB outputs, RDS and level timetables, audio sources of the DAB chain
