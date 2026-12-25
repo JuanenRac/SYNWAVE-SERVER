@@ -16,4 +16,6 @@ A first TypeScript server over a simulated subsystem: state, telemetry with qual
 
 Its RDS settings also hold ways of showing the station name, texts in turns, data sources, a weekly timetable and saved presets; what SYNWAVE-MUX cannot send yet is named as such. It also has an output level timetable under a licensed limit (off from the factory; it only lowers the level, on a simulated output; a level written above the limit is refused), and it serves the multiplex editor of internet radio streaming stations, with a switch for every function: software with real audio, no RF. The network inputs and outputs of a multiplex (ZeroMQ encoders, live changes, further EDI destinations) can also be set through it; all are off until chosen. The limits of the RF analyzer raise their own warnings, each with its switch. It handles up to 8 FM and 4 DAB outputs at once (`GET /api/v1/outputs`), all of them simulated.
 
+An app can find the server on the local network (UDP 18546): discovery is on from the factory and pairing by QR is off, an administrator switches either, and signing in is still needed. It also has level meters, the status of the multiplex at a glance, the EDI reception page of SYNWAVE-TOOLS (off until its address is set) and the calibration of the RF analyzer.
+
 ![Architecture](../images/architecture.svg)
