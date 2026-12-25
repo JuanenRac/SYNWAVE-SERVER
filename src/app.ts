@@ -12,9 +12,13 @@ import { Api } from "./api.ts";
 import { loadConfig } from "./config.ts";
 import { LogBook } from "./logbook.ts";
 import { metricsText } from "./metrics.ts";
+import { levelsRoutes } from "./levelsRoutes.ts";
 import { maintenanceRoutes, type Maintenance } from "./maintenance.ts";
 import { ApiError } from "./errors.ts";
+import { muxStatusRoutes } from "./muxStatusRoutes.ts";
 import { nodeRoutes } from "./nodeRoutes.ts";
+import { pairingRoutes } from "./pairingRoutes.ts";
+import { receptionRoutes } from "./receptionRoutes.ts";
 import { powerRoutes } from "./powerRoutes.ts";
 import { rdsSourceRoutes } from "./rdsSourceRoutes.ts";
 import { stationRoutes } from "./stationRoutes.ts";
@@ -89,6 +93,10 @@ export function createSynwaveServer(
   app.use("/api/analyzer", analyzerRoutes(api));
   app.use("/api/rds/sources", rdsSourceRoutes(api));
   app.use("/api/power", powerRoutes(api));
+  app.use("/api/pairing", pairingRoutes(api));
+  app.use("/api/reception", receptionRoutes(api));
+  app.use("/api/levels", levelsRoutes(api));
+  app.use("/api/mux-status", muxStatusRoutes(api));
   app.use("/api", adminRoutes(api));
   // A whole timetable is larger than any other command; the reader below then finds the body already read.
   app.use("/api/v1/programme/timetable", express.json({ limit: "256kb" }));

@@ -16,7 +16,12 @@ export const CHANNEL_MODES: Record<ChainCodec, readonly string[]> = {
   aac: ["auto", "mono", "stereo", "joint_stereo", "parametric_stereo"],
   mp2: ["auto", "mono", "stereo", "joint_stereo", "dual_mono"],
 };
-const FIELDS = ["subchannel", "codec", "input", "channel_mode", "sbr", "silence_after_s", "tls_verify"];
+/** Fields a chain service takes only when it says so (`source_fields` of its apply report). */
+export const OPTIONAL_FIELDS = ["psy_model", "resample", "input_rate"] as const;
+export const PSY_MODELS = ["improved", "classic", "tuned"] as const;
+export const RATE_MIN = 8000;
+export const RATE_MAX = 192_000;
+const FIELDS = ["subchannel", "codec", "input", "channel_mode", "sbr", "silence_after_s", "tls_verify", ...OPTIONAL_FIELDS];
 const SCHEMES = /^(file:|sdp:|http:\/\/|https:\/\/|alsa:|rtp:)./;
 
 const whole = (value: unknown, max: number) => typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= max;
@@ -57,6 +62,15 @@ export function sourcesProblem(value: unknown): string | null {
     if (item.sbr !== undefined && (codec !== "aac" || typeof item.sbr !== "boolean")) return `${where}sbr is true or false, with aac.`;
     if (item.tls_verify !== undefined && (!/^https?:/.test(item.input as string) || typeof item.tls_verify !== "boolean")) {
       return `${where}tls_verify is true or false, with an http:// or https:// address.`;
+    }
+    if (item.psy_model !== undefined && !(PSY_MODELS as readonly unknown[]).includes(item.psy_model)) {
+      return `${where}psy_model is one of ${PSY_MODELS.join(", ")}.`;
+    }
+    if (item.resample !== undefined && (typeof item.resample !== "boolean" || !(item.input as string).startsWith("file:"))) {
+      return `${where}resample is true or false, with a file: input.`;
+    }
+    if (item.input_rate !== undefined && (item.resample !== true || !whole(item.input_rate, RATE_MAX) || (item.input_rate as number) < RATE_MIN)) {
+      return `${where}input_rate is a number from ${RATE_MIN} to ${RATE_MAX}, for a raw file with resample on.`;
     }
     if (item.silence_after_s !== undefined && !whole(item.silence_after_s, 3600)) return `${where}silence_after_s is a number from 0 to 3600.`;
   }

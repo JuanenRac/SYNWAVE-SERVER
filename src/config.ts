@@ -13,6 +13,9 @@ import { stationsConfigFrom, type StationsConfig } from "./stations.ts";
 import { mqttSecurityFrom, type MqttSecurity } from "./mqttSecurity.ts";
 import { noticesFrom, type NoticeConfig } from "./noticeConfig.ts";
 import { parseTiming, type Timing } from "./reference.ts";
+import type { PairingConfig } from "./pairing.ts";
+import { receptionConfigFrom, type ReceptionConfig } from "./reception.ts";
+import { serviceUnitsFrom } from "./serviceStats.ts";
 import type { UpdateConfig } from "./update/manager.ts";
 
 export interface Config {
@@ -122,6 +125,17 @@ export interface Config {
   dabChains: DabChainConfig[];
   /** The DAB+ streaming station service of this computer; off without an address. */
   stations: StationsConfig;
+  /** The EDI reception page of SYNWAVE-TOOLS of this computer; off without an address. */
+  reception: ReceptionConfig;
+  /** Pairing by QR and discovery on the network; both off unless switched on. */
+  pairing: PairingConfig;
+  /** Level streams for meters open at once; 0: there is no stream. */
+  levelStreams: number;
+  /** ETI and EDI files to look at besides those the station service names. */
+  outputFiles: string[];
+  /** The services whose processor and memory are shown, and where the control groups are. */
+  serviceUnits: string[];
+  cgroupRoot: string;
   /** Updating the programs; every way is off unless switched on. */
   update: UpdateConfig;
 }
@@ -307,6 +321,18 @@ export function loadConfig(env: Env = process.env): Config {
     dabChain: dabChainsConfigFrom(env)[0] as DabChainConfig,
     dabChains: dabChainsConfigFrom(env),
     stations: stationsConfigFrom(env),
+    reception: receptionConfigFrom(env),
+    pairing: {
+      pairing: flag(env, "SYNWAVE_PAIRING"),
+      discovery: flag(env, "SYNWAVE_DISCOVERY"),
+      publicPort: integer(env, "SYNWAVE_PUBLIC_PORT", 443, 1, 65535),
+      discoveryPort: integer(env, "SYNWAVE_DISCOVERY_PORT", 18546, 1, 65535),
+      certFile: env.SYNWAVE_CERT_FILE ?? "",
+    },
+    levelStreams: integer(env, "SYNWAVE_LEVEL_STREAMS", 16, 0, 256),
+    outputFiles: (env.SYNWAVE_OUTPUT_FILES ?? "").split(",").map((path) => path.trim()).filter(Boolean),
+    serviceUnits: serviceUnitsFrom(env.SYNWAVE_SERVICE_UNITS ?? ""),
+    cgroupRoot: env.SYNWAVE_CGROUP_ROOT || "/sys/fs/cgroup",
     update: {
       upload: flag(env, "SYNWAVE_UPDATE_UPLOAD"),
       github: flag(env, "SYNWAVE_UPDATE_GITHUB"),

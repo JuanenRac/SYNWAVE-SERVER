@@ -626,6 +626,81 @@ Not part of `/api/v1` nor of the OpenAPI contract yet. Answers have the usual en
 
 Every function of the editor can be turned off: `edit` (add, change, remove, logos), `ensemble`, `order`, `setups` (saved multiplexes), `output` (starting it), `preview`, `listen`, `monitor`, `levels` (the fast level meters) and `network`. All are on as shipped, and work only where the station service is set up. `POST /api/stations/switches` takes one or more of them as true or false; they are kept in the data folder and in the backups, and the order is audited (`station.switches`). An order of a function that is off answers `INVALID_STATE` with `details.reason` `feature_off` and `details.feature`. Stopping the output, the monitor or the stream under test is never refused, and neither is a network order that only switches ZeroMQ or live changes off or takes every destination away. None of them reaches a transmitter.
 
+## Level meters (`/api/levels`)
+
+Levels often enough for a meter to move smoothly. Permission `read`. Not part of `/api/v1` nor of the OpenAPI contract yet.
+
+| Request | What it does |
+|---|---|
+| `GET /api/levels?kinds=&ids=` | one look, in the usual envelope: `{"seq", "at", "meters": [...]}` |
+| `GET /api/levels/stream?rate=25&kinds=&ids=` | server-sent events (`text/event-stream`), 1 to 30 looks a second (25 unless said) |
+
+`kinds` and `ids` are lists separated by commas; without them everything comes. The token goes in `Authorization`, so a browser reads the stream with `fetch`, not with `EventSource`. The stream starts with `retry: 2000` and `event: hello` (`{"rate_hz"}`), then one `event: levels` each time, its `data` the same object as above without the envelope. It ends when the session ends; a client that does not read misses frames. At most `SYNWAVE_LEVEL_STREAMS` (16) are open at once; 0 switches the stream off (`UNSUPPORTED_CAPABILITY`, `level_stream_off`; when full `RESOURCE_EXHAUSTED`, `level_streams_full`).
+
+Each meter:
+
+| Field | Meaning |
+|---|---|
+| `id` | stable: `station:3`, `chain:1:0` (multiplex, sub-channel), `fm:1:audio`, `fm:1:mpx` |
+| `kind` | `station`, `chain`, `fm_audio` or `mpx` |
+| `label` | name to show, or null |
+| `simulated` | true: a made up or software-chain figure, to be marked on screen. `station` levels are measured on the decoded audio (false); nothing is on air either way |
+| `source_interval_ms` | how often the source measures anew (24 station, 500 chain, 33 simulated) |
+| `peak_dbfs`, `rms_dbfs`, `hold_dbfs` | left and right, dBFS; null without a measurement |
+| `clip` | left and right; null without a measurement |
+| `silent` | true, false or null |
+| `deviation_peak_hz`, `deviation_limit_hz`, `power_dbr` | `mpx` only |
+
+A client draws at its own frame rate and moves between readings with a ballistics of its own (fast attack, slow release); a source of 500 ms stays coarse whatever the rate. The station meters follow the switch `levels` of the editor.
+
+## Multiplex at a glance (`GET /api/mux-status`)
+
+Permission `read`; read only. `{"origin": "SIMULATED", "measured_at", "stations", "chains", "outputs", "services", "host"}`.
+
+- `stations`: `enabled`, `link` (`off`, `ok`, `unreachable`), `output`, `channel`, `chain_state`, `total` and `with_sound` (enabled stations), and `list` of `id`, `name`, `enabled`, `on_air`, `bitrate_kbps`, `sound` (true, false, null: not known), `rms_dbfs`, `alarms` (codes).
+- `chains`: for each multiplex with a statistics file: `channel`, `link`, `state`, `ensemble`, `frames`, `alarms`, `total`, `with_sound`, `list` of `id`, `bitrate_kbps`, `sound`, `rms_dbfs`, and `edi_destinations` (`id`, `kind`, `packets`, `connected`).
+- `outputs`: the ETI and EDI files the station service names and those of `SYNWAVE_OUTPUT_FILES`: `kind`, `name`, `bytes`, `bytes_per_s` (null until two readings), `age_ms`. An ETI(NI) file grows by 256 000 bytes a second.
+- `services`: `unit`, `state` (`running`, `not_running`, `unknown`), `memory_bytes`, `cpu_percent` (100 is one core; null until two readings), from the control groups of systemd.
+- `host`: `cpus`, `load_1m`, `memory_free_bytes`, `memory_total_bytes`.
+
+## EDI reception (`/api/reception`)
+
+Off unless `SYNWAVE_RECEPTION_URL` names the page of `python -m synwave_tools.reception --web` (SYNWAVE-TOOLS) on this computer.
+
+| Request | Permission | What it does |
+|---|---|---|
+| `GET /api/reception` | `read` | `{"enabled", "link", "reading"}`; `link` is `off`, `ok`, `unreachable`, `refused` or `invalid`. `reading` holds `status`, `control`, `ensemble`, `frames`, `switches`, `services`, `issues`; the groups of the services are left out for who may only read |
+| `POST /api/reception/switch` `{"name", "value", "sid"}` | `configure` or `administer` | `multicast`, `announce`, `read_labels` (true or false), `format` (`coded`, `pcm`), `send` (true or false, with the `sid` of a service). Needs the page started with `--web-control` (`reception_read_only` otherwise) |
+
+## Pairing by QR and discovery (`/api/pairing`)
+
+Two switches, both **off from the factory**, kept in the data folder. Neither gives anybody access: signing in is still needed.
+
+| Request | Permission | What it does |
+|---|---|---|
+| `GET /api/pairing/settings` | administrator | `pairing`, `discovery`, `kept`, `cert_fingerprint`, `discovery_port`, `public_port` |
+| `POST /api/pairing/settings` `{"pairing", "discovery"}` | administrator | switches one or both |
+| `POST /api/pairing/code` `{"origin": "https://host:port"}` | administrator | `{"code", "expires_at", "origin", "cert_fingerprint"}`; a code works once and lives 5 minutes, 20 at most; `NOT_FOUND` while pairing is off |
+| `GET /api/pairing/{code}` | none | `{"origin", "cert_fingerprint"}`, once; 10 tries a minute |
+
+The QR holds this text, keys in alphabetical order; `cert` is 64 hex digits or empty:
+
+```
+synwave-pair:{"cert":"<sha256>","code":"<code>","origin":"https://host:port","v":1}
+```
+
+The app reads `GET /api/pairing/{code}` over HTTPS, pinned to `cert` when there is one, checks the answer agrees with the QR, keeps address and fingerprint and then signs in as always.
+
+**Discovery.** While on, the server listens on UDP `SYNWAVE_DISCOVERY_PORT` (18546) and answers only addresses of the local network, at most 20 times a second. An app broadcasts `{"service":"synwave","v":1,"discover":"<16 to 32 lower-case hex digits>"}`; the answer to the sender is `{"service":"synwave","v":1,"reply":"<the digits>","name":"<host name>","port":443,"version":"x.y.z","cert":"<sha256 or empty>"}`; the address is the one it comes from. The answer is not proof of identity: the app shows the fingerprint or uses the QR.
+
+## Level calibration of the RF analyzer
+
+`GET /api/analyzer/calibration` (permission `read`) gives `{"calibration_profiles": {"enabled", "profile", "profiles", "draft", "status"}}` as SYNWAVE-RF-ANALYZER does. `POST /api/analyzer/calibration` (who tunes the receiver) takes one `action`: `enable` (`enabled`), `measure_level` (`reference_hz`, `reference_dbm`), `measure_frequency` (`reference_hz`, `method`), `save` (`name`, `antenna`, `attenuator_db`, `span_hz`; 5 000 000 unless said), `discard`, `select` (`profile` or null), `delete` (`name`). Refusals carry `details.reason`: `calibration_not_accepted`, `not_measured`, `calibration_not_saved`, `analyzer_without_calibration`. Off as the analyzer comes; readings in dBm appear beside dBFS only while a profile applies. Reception only.
+
+## Encoder options of an audio source
+
+A source of `multiplex.apply` also takes `psy_model` (`improved`, `classic`, `tuned`), `resample` (true or false, `file:` inputs) and `input_rate` (8000 to 192000, a raw file with `resample`), **only** when the chain service lists them in `source_fields` of its `apply` report; `GET /api/v1/dab/multiplex` repeats that list, and a field not listed is refused with `source_field_not_taken`. `audio_settings` of the chain reading carries them when the service writes them.
+
 ## Output level timetable
 
 The output level of `fm.1` by time of day. It only lowers: the level in force is the least of the level setting `fm.1.level_db`, the licensed limit of the
