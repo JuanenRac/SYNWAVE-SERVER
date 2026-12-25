@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.1.0] - Level meters, multiplex and reception status, network discovery and analyzer calibration
+
 - Level meters: `GET /api/levels` and the event stream `GET /api/levels/stream` (1 to 30 a second) give peak, RMS, held peak and clipping of the streaming stations, the DAB chain and the simulated FM audio and MPX, each marked when simulated; `SYNWAVE_LEVEL_STREAMS=0` switches the stream off.
 - Multiplex at a glance: `GET /api/mux-status` says which stations have sound and their level, the size and growth of the ETI and EDI files and the processor and memory of the services.
 - EDI reception: `GET /api/reception` and its switches (service multicast, announcement, labels, format, each service), off until the address of the reception page of SYNWAVE-TOOLS is written.
