@@ -30,7 +30,9 @@ import { InputsService, SimulatedInputs } from "./inputs.ts";
 import { CEILING_MAX_DBM, CEILING_MIN_DBM, parseState, type LevelCeiling, type SavedState } from "./state.ts";
 import { VERSION } from "./status.ts";
 import { JsonFile, keepCopy } from "./store.ts";
+import { Pairing } from "./pairing.ts";
 import { PreferencesStore } from "./preferences.ts";
+import { ReceptionLinkage } from "./reception.ts";
 import { StationSwitchStore } from "./stationSwitches.ts";
 import { violations } from "./limits.ts";
 import { holdoverRemaining } from "./reference.ts";
@@ -246,6 +248,10 @@ export class System {
   readonly inputs: InputsService;
   /** What each user likes to see. */
   readonly preferences: PreferencesStore;
+  /** The switches of pairing by QR and discovery, and the codes of the QR. */
+  readonly pairing: Pairing;
+  /** The EDI reception page of this computer. */
+  readonly reception: ReceptionLinkage;
   readonly stationSwitches: StationSwitchStore;
   /** Handing a multiplex to the DAB chain service; off unless both its files are named. */
   /** One for each multiplex, by channel. */
@@ -330,6 +336,8 @@ export class System {
     this.inputs = new InputsService(clock, this.inputSource, config.dataDir, (type, payload) => this.emit(type, "INFO", payload),
       () => this.programme.view().programme.audio_source ?? null);
     this.preferences = new PreferencesStore(config.dataDir, () => clock.wall().getTime());
+    this.pairing = new Pairing(config.pairing, clock, config.dataDir);
+    this.reception = new ReceptionLinkage(config.reception);
     this.stationSwitches = new StationSwitchStore(config.dataDir, () => clock.wall().getTime());
     this.history = new History(clock, config.dataDir, config.historyIntervalMs, () => Number(this.written["system.history_days"] ?? config.historyDays));
     // Up to 0.0.7 the factory value was 30 days. More than two days of files with nothing chosen is such an installation:

@@ -191,6 +191,40 @@ export class AnalyzerLink {
     return document.options;
   }
 
+  /** The calibration profiles of the analyzer and whether the one selected holds now; null when nothing answers. */
+  async calibration(): Promise<Document> {
+    if (!this.enabled) throw new ApiError("UNSUPPORTED_CAPABILITY", "No analyzer is configured.", { reason: "no_analyzer" });
+    let answer: Response;
+    let document: unknown = null;
+    try {
+      answer = await fetch(`${this.config.url}${PATHS.summary}/calibration`, {
+        redirect: "error", signal: AbortSignal.timeout(this.config.timeoutMs),
+        ...(this.config.token === "" ? {} : { headers: { authorization: `Bearer ${this.config.token}` } }),
+      });
+      if (answer.status === 200) document = await answer.json();
+      else await answer.body?.cancel();
+    } catch {
+      throw new ApiError("BUSY", "The analyzer is not answering.", { reason: "analyzer_unreachable" });
+    }
+    if (answer.status === 404) throw new ApiError("UNSUPPORTED_CAPABILITY", "This analyzer has no calibration.", { reason: "analyzer_without_calibration" });
+    if (!isObject(document) || !isObject(document.calibration_profiles)) throw new ApiError("BUSY", "The analyzer did not answer.", { reason: "analyzer_refused" });
+    return document.calibration_profiles;
+  }
+
+  /** One step of the calibration (calibrationOrder.ts). It only changes how received figures are read. */
+  async calibrate(order: Document): Promise<Document> {
+    if (!this.enabled) throw new ApiError("UNSUPPORTED_CAPABILITY", "No analyzer is configured.", { reason: "no_analyzer" });
+    const { status, document } = await this.order("calibration", order);
+    if (status === 400) throw new ApiError("INVALID_SCHEMA", "The analyzer does not take these figures.", { reason: "calibration_not_accepted" });
+    if (status === 404) throw new ApiError("UNSUPPORTED_CAPABILITY", "This analyzer has no calibration.", { reason: "analyzer_without_calibration" });
+    if (status === 409) throw new ApiError("INVALID_STATE", "No usable signal to measure.", { reason: "not_measured" });
+    if (status !== 200 || !isObject(document) || !isObject(document.calibration_profiles)) {
+      throw new ApiError("BUSY", "The analyzer did not take the order.", { reason: status === 500 ? "calibration_not_saved" : "analyzer_refused" });
+    }
+    void this.poll();
+    return document.calibration_profiles;
+  }
+
   /**
    * Passes on where the receiver should listen and gives back what the analyzer says is set. Reception only: there is
    * nothing here that could make anything transmit. The analyzer checks the ranges.
@@ -209,7 +243,7 @@ export class AnalyzerLink {
     return document.tuning;
   }
 
-  private async order(what: "tuning" | "options", changes: Document): Promise<{ status: number; document: unknown }> {
+  private async order(what: "tuning" | "options" | "calibration", changes: Document): Promise<{ status: number; document: unknown }> {
     let status = 0;
     let document: unknown;
     try {

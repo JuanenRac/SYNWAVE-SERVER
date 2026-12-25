@@ -7,7 +7,7 @@
 // read from this computer. Off until a file is named; this module only reads.
 // Old, missing or not understood is unknown: no figure is kept to stand in for it.
 import { closeSync, constants, fstatSync, openSync, readSync } from "node:fs";
-import { CODECS, CHANNEL_MODES, INPUT_MAX, type ChainCodec } from "./chainSources.ts";
+import { CODECS, CHANNEL_MODES, INPUT_MAX, OPTIONAL_FIELDS, PSY_MODELS, type ChainCodec } from "./chainSources.ts";
 import { isObject } from "./schema.ts";
 import type { Clock } from "./simulator.ts";
 
@@ -84,6 +84,10 @@ export interface ChainAudioSetting {
   silence_after_s: number | null;
   tls_verify: boolean;
   chosen: boolean;
+  /** The next three only from a service that writes them. */
+  psy_model?: (typeof PSY_MODELS)[number];
+  resample?: boolean;
+  input_rate?: number;
 }
 
 /** One further place the EDI is sent to. The multiplexer does not write its address. */
@@ -281,6 +285,9 @@ const audioSetting = (item: Document): ChainAudioSetting => {
     subchannel: ident(item.subchannel), codec, input: text(item.input, INPUT_MAX + 256),
     channel_mode: optional(item.channel_mode, (value) => mode(codec, value)), sbr: flag(item.sbr),
     silence_after_s: optional(item.silence_after_s, count), tls_verify: flag(item.tls_verify), chosen: flag(item.chosen),
+    ...(item.psy_model === undefined || item.psy_model === null ? {} : { psy_model: oneOf(PSY_MODELS, item.psy_model) }),
+    ...(item.resample === undefined || item.resample === null ? {} : { resample: flag(item.resample) }),
+    ...(item.input_rate === undefined || item.input_rate === null ? {} : { input_rate: count(item.input_rate) }),
   };
 };
 
@@ -407,6 +414,8 @@ export interface ChainApply {
   can_revert: boolean;
   takes_network: boolean;
   takes_sources: boolean;
+  /** The optional fields of a source this service takes. */
+  source_fields: string[];
 }
 
 /** What the service says about configurations handed to it; null when it takes none or nothing can be known. */
@@ -424,6 +433,7 @@ export function readDabApply(config: DabChainConfig, clock: Clock): { link: Chai
       can_revert: given.can_revert === true,
       takes_network: given.takes_network === true,
       takes_sources: given.takes_sources === true,
+      source_fields: Array.isArray(given.source_fields) ? OPTIONAL_FIELDS.filter((name) => (given.source_fields as unknown[]).includes(name)) : [],
     };
     return { link: "ok", apply };
   } catch {

@@ -87,6 +87,20 @@ Off unless `SYNWAVE_DAB_CHAIN_FILE` is set. The server reads the statistics file
 
 To apply multiplex configurations, make a folder that the user of the server owns and the user of the service can read (mode 0755), name the same file here and in `apply_file` of the chain settings, and give the folder to nobody else: whoever writes there changes the multiplex.
 
+## Screens: levels, multiplex status, reception and pairing
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `SYNWAVE_LEVEL_STREAMS` | 16 | Level streams open at once; 0: no stream |
+| `SYNWAVE_SERVICE_UNITS` | `synwave-server`, `synwave-stations` and `synwave-chain` | Units (`name.service`, separated by commas) whose processor and memory are shown; `none`: none |
+| `SYNWAVE_OUTPUT_FILES` | empty | ETI and EDI files to watch besides those the station service names, by their whole path |
+| `SYNWAVE_RECEPTION_URL` | empty | The reception page of SYNWAVE-TOOLS on this computer, such as `http://127.0.0.1:8080`; empty: off |
+| `SYNWAVE_RECEPTION_PASSWORD_FILE` | empty | File with the password of that page |
+| `SYNWAVE_PAIRING`, `SYNWAVE_DISCOVERY` | 0, 0 | What is in place until an administrator chooses |
+| `SYNWAVE_DISCOVERY_PORT` | 18546 | UDP port of discovery; a firewall has to let it in |
+| `SYNWAVE_PUBLIC_PORT` | 443 | The HTTPS port the apps connect to |
+| `SYNWAVE_CERT_FILE` | empty | Public certificate of that port; its fingerprint goes in the QR and in the discovery answer |
+
 ## Alarm delays
 
 The file is a JSON object from alarm code to `raise_ms` (how long the cause has to last before the alarm is raised) and `clear_ms` (how long it has to be gone before it is closed), whole milliseconds from 0 to 3600000. Only `SIM_SENSOR_FAULT`, `TELEMETRY_STALE`, `STATE_NOT_SAVED` and `NOTIFY_CHANNEL_FAILED` may be named: the critical and the latched alarms never wait. The times are looked at at each reading (`SYNWAVE_SAMPLE_PERIOD_MS`), and a delay that was running starts again after a restart. No figure is given here: choose them from what is measured.

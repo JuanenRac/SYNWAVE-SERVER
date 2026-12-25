@@ -11,6 +11,7 @@
 import express, { type Request, type Response, type Router } from "express";
 import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 import type { Api } from "./api.ts";
+import { calibrationOrder } from "./calibrationOrder.ts";
 import { ApiError } from "./errors.ts";
 import { isObject } from "./schema.ts";
 import { authorise, permissionsOf, type Identity } from "./security.ts";
@@ -90,6 +91,15 @@ export function analyzerRoutes(api: Api): Router {
       refused(response, thrown);
     }
   });
+  router.get("/calibration", reads, async (request: Request, response: Response) => {
+    try {
+      authorise(api.security, api.authenticate(api.clientAddress(request), request.headers.authorization), "read");
+      response.status(200).set("Cache-Control", "no-store").json(api.reply({ calibration_profiles: await api.system.analyzer.calibration() }).body);
+    } catch (thrown) {
+      refused(response, thrown);
+    }
+  });
+  order("/calibration", "analyzer.calibration", small, async (sent) => ({ calibration_profiles: await api.system.analyzer.calibrate(calibrationOrder(sent)) }));
   order("/tuning", "analyzer.tune", small, async (sent) => ({ tuning: await api.system.analyzer.tune(changesOf(sent)) }));
   order("/alarms", "analyzer.alarms", express.json({ limit: "4kb" }), (sent) => {
     if (!isObject(sent) || Object.keys(sent).some((key) => key !== "checks")) throw new ApiError("INVALID_SCHEMA", "checks, and nothing else.");

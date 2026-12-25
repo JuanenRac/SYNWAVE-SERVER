@@ -11,7 +11,7 @@
 import { chmodSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { readDabApply, readBounded, type ChainApply, type ChainLink, type DabChainConfig } from "./dabChain.ts";
-import { sourcesProblem } from "./chainSources.ts";
+import { OPTIONAL_FIELDS, sourcesProblem } from "./chainSources.ts";
 import { ApiError } from "./errors.ts";
 import { isObject } from "./schema.ts";
 import type { Clock } from "./simulator.ts";
@@ -36,6 +36,8 @@ export interface MultiplexView {
   can_revert: boolean;
   takes_network: boolean;
   takes_sources: boolean;
+  /** Optional fields of a source the service takes (psy_model, resample, input_rate); left out when it takes none. */
+  source_fields?: string[];
 }
 
 /** Why the text is not handed over, or null. The multiplexer makes the real check; this one keeps out what cannot be one. */
@@ -128,6 +130,7 @@ export class DabMultiplex {
     view.can_revert = view.can_apply && apply?.can_revert === true;
     view.takes_network = apply?.takes_network === true;
     view.takes_sources = apply?.takes_sources === true;
+    if (apply !== null && apply.source_fields.length > 0) view.source_fields = apply.source_fields;
     return view;
   }
 
@@ -148,6 +151,10 @@ export class DabMultiplex {
     if (!now.can_apply) throw refuse("chain_not_reporting", "The DAB chain service is not running or does not take configurations.");
     if (action === "apply" && network !== undefined && !now.takes_network) throw refuse("network_not_taken", "The DAB chain service does not take network settings.");
     if (action === "apply" && sources !== undefined && !now.takes_sources) throw refuse("sources_not_taken", "The DAB chain service does not take audio sources.");
+    for (const item of action === "apply" && Array.isArray(sources) ? sources as Record<string, unknown>[] : []) {
+      const field = OPTIONAL_FIELDS.find((name) => item[name] !== undefined && !now.source_fields?.includes(name));
+      if (field !== undefined) throw new ApiError("INVALID_STATE", `The DAB chain service does not take ${field}.`, { reason: "source_field_not_taken", field });
+    }
     if (action === "revert" && !now.can_revert) throw refuse("nothing_to_revert", "There is no earlier configuration.");
     const request = {
       service: "synwave-apply", schema_version: "1.0", request_id: randomUUID(), action, created: this.clock.wall().toISOString(),

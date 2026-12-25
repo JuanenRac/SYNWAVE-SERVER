@@ -4,6 +4,13 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- Level meters: `GET /api/levels` and the event stream `GET /api/levels/stream` (1 to 30 a second) give peak, RMS, held peak and clipping of the streaming stations, the DAB chain and the simulated FM audio and MPX, each marked when simulated; `SYNWAVE_LEVEL_STREAMS=0` switches the stream off.
+- Multiplex at a glance: `GET /api/mux-status` says which stations have sound and their level, the size and growth of the ETI and EDI files and the processor and memory of the services.
+- EDI reception: `GET /api/reception` and its switches (service multicast, announcement, labels, format, each service), off until the address of the reception page of SYNWAVE-TOOLS is written.
+- RF analyzer: level calibration from a client (`/api/analyzer/calibration`), a saved profile spans 5 MHz unless said.
+- Audio sources of the DAB chain: `psy_model`, `resample` and `input_rate`, passed on only to a chain service that says it takes them.
+- Pairing a phone by QR and discovery on the local network (UDP 18546), both off from the factory and switched by an administrator.
+
 ## [0.0.9] - Stricter certificate switch of streaming stations
 
 - Streaming stations: `tls_verify` of a station is passed to the station service only as true or false; the certificate check of `https` addresses, its states (`tls`, with the HLS warning) and the alarm `CERTIFICATE` are documented.

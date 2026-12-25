@@ -3,9 +3,12 @@
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
+import { hostname } from "node:os";
 import { Api } from "./api.ts";
 import { createSynwaveServer, updateHooks } from "./app.ts";
 import { loadConfig } from "./config.ts";
+import { DiscoveryResponder } from "./discovery.ts";
+import { VERSION } from "./status.ts";
 import { LogBook } from "./logbook.ts";
 import { RESTART_EXIT, type Maintenance } from "./maintenance.ts";
 import { startMqtt } from "./mqtt.ts";
@@ -27,6 +30,11 @@ const updates = new UpdateManager(config.update, undefined, undefined, updateHoo
 createSynwaveServer(api, updates, maintenance).listen(config.port, config.host, () => {
   console.log(`SYNWAVE-SERVER listening on http://${config.host}:${config.port} (simulated ${config.backend === "supervisor" ? "subsystem, supervisor link" : "subsystem"}, transmit inhibited)`);
 });
+// Answering the apps that look for the server: only while its switch is on.
+const discovery = new DiscoveryResponder(system.pairing.discoveryPort, () => ({
+  name: hostname(), port: system.pairing.publicPort, version: VERSION, cert: system.pairing.fingerprint(),
+}));
+system.pairing.watch((switches) => discovery.set(switches.discovery));
 setInterval(() => {
   system.tick();
   void notices?.flush();
