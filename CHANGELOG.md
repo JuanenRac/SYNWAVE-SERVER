@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- Up to 8 FM and 4 DAB outputs at once: `GET /api/v1/outputs` lists all of them; each multiplex may have a chain service of its own (`SYNWAVE_DAB_CHAIN_FILE_2` to `_4`, `SYNWAVE_DAB_APPLY_FILE_2` to `_4`), named with `channel` in the multiplex routes and listed in `chains` of the DAB telemetry; the simulated readings cover every channel in use. A unit with one multiplex answers as before.
 - RF analyzer limits: every check is now on as shipped, pilot, frequency and transmitter identification too; identification raises nothing until a list of expected transmitters is written.
 - DAB chain: the audio sources of the chain can be chosen through `multiplex.apply` with `sources` (same permission and confirmation as a multiplex, switch `sources`), and the chain reading carries the codec, input kind, channel mode, audio state, restarts and VU levels of each, and `audio_settings`.
 - Users who may only read are no longer told the EDI destination addresses (telemetry, settings, chain network and station report) nor the addresses of audio inputs.

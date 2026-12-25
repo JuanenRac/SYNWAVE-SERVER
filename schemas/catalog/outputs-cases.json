@@ -1,0 +1,147 @@
+{
+  "instances": [
+    {
+      "channel": 1,
+      "settings": "/etc/synwave/chain.conf",
+      "unit": "synwave-chain.service",
+      "data_dir": "/var/lib/synwave-chain",
+      "statistics_file": "/run/synwave-chain/statistics.json",
+      "encoder_port_base": 9500,
+      "edi_port": 9410,
+      "eti_port": 9411
+    },
+    {
+      "channel": 2,
+      "settings": "/etc/synwave/chain-2.conf",
+      "unit": "synwave-chain@2.service",
+      "data_dir": "/var/lib/synwave-chain-2",
+      "statistics_file": "/run/synwave-chain-2/statistics.json",
+      "encoder_port_base": 9600,
+      "edi_port": 9412,
+      "eti_port": 9413
+    },
+    {
+      "channel": 3,
+      "settings": "/etc/synwave/chain-3.conf",
+      "unit": "synwave-chain@3.service",
+      "data_dir": "/var/lib/synwave-chain-3",
+      "statistics_file": "/run/synwave-chain-3/statistics.json",
+      "encoder_port_base": 9700,
+      "edi_port": 9414,
+      "eti_port": 9415
+    },
+    {
+      "channel": 4,
+      "settings": "/etc/synwave/chain-4.conf",
+      "unit": "synwave-chain@4.service",
+      "data_dir": "/var/lib/synwave-chain-4",
+      "statistics_file": "/run/synwave-chain-4/statistics.json",
+      "encoder_port_base": 9800,
+      "edi_port": 9416,
+      "eti_port": 9417
+    }
+  ],
+  "affinity": [
+    {
+      "name": "one kind of core: nothing is restricted",
+      "setting": "auto",
+      "capacities": {
+        "0": 1024,
+        "1": 1024,
+        "2": 1024,
+        "3": 1024
+      },
+      "cpus": []
+    },
+    {
+      "name": "four big and four little cores by capacity",
+      "setting": "auto",
+      "capacities": {
+        "0": 414,
+        "1": 414,
+        "2": 414,
+        "3": 414,
+        "4": 1024,
+        "5": 1024,
+        "6": 1024,
+        "7": 1024
+      },
+      "cpus": [
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "name": "two clocks of big cores by highest frequency",
+      "setting": "auto",
+      "capacities": {
+        "0": 1800000,
+        "1": 1800000,
+        "2": 1800000,
+        "3": 1800000,
+        "4": 2400000,
+        "5": 2400000,
+        "6": 2304000,
+        "7": 2304000
+      },
+      "cpus": [
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "name": "topology not known",
+      "setting": "auto",
+      "capacities": {},
+      "cpus": []
+    },
+    {
+      "name": "off",
+      "setting": "off",
+      "capacities": {
+        "0": 414,
+        "1": 414,
+        "2": 414,
+        "3": 414,
+        "4": 1024,
+        "5": 1024,
+        "6": 1024,
+        "7": 1024
+      },
+      "cpus": []
+    },
+    {
+      "name": "a list written by hand",
+      "setting": "1,4-6",
+      "capacities": {
+        "0": 414,
+        "1": 414,
+        "2": 414,
+        "3": 414,
+        "4": 1024,
+        "5": 1024,
+        "6": 1024,
+        "7": 1024
+      },
+      "cpus": [
+        1,
+        4,
+        5,
+        6
+      ]
+    }
+  ],
+  "refused_settings": [
+    "",
+    "on",
+    "4-",
+    "-1",
+    "7-4",
+    "0,,1",
+    "1024"
+  ]
+}

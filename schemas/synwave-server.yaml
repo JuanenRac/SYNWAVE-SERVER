@@ -307,6 +307,33 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalFault"
+  /api/v1/outputs:
+    get:
+      operationId: getOutputs
+      tags: [read]
+      summary: "Every FM and DAB output at once"
+      description: "The 8 FM and 4 DAB outputs of the unit, each with whether it is switched on and what is known of it. An output is switched with its setting fm.N.enabled or dab.N.enabled. Nothing is transmitted and every figure is simulated."
+      x-synwave-permission: read
+      responses:
+        "200":
+          description: "The outputs, always all of them and in order."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/Outputs"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalFault"
   /api/v1/telemetry/catalog:
     get:
       operationId: getQuantityCatalog
@@ -1969,8 +1996,17 @@ paths:
       operationId: getDabMultiplex
       tags: [read]
       summary: "The last multiplex configuration applied to the DAB chain"
-      description: "Whether a configuration can be applied to the DAB chain service of this computer (simulation), and what became of the last one."
+      description: "Whether a configuration can be applied to the DAB chain service of this computer (simulation), and what became of the last one. The query parameter channel (1 to 4, 1 when left out) names the multiplex; each has a chain service of its own. INVALID_SCHEMA for another value."
       x-synwave-permission: read
+      parameters:
+        - name: channel
+          in: query
+          required: false
+          description: "The multiplex: the DAB channel of the settings and of the telemetry."
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 4
       responses:
         "200":
           description: "The state."
@@ -1983,6 +2019,8 @@ paths:
                     properties:
                       data:
                         $ref: "#/components/schemas/DabMultiplexView"
+        "400":
+          $ref: "#/components/responses/InvalidSchema"
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
@@ -1995,7 +2033,7 @@ paths:
       operationId: applyDabMultiplex
       tags: [commands]
       summary: "Apply a multiplex configuration to the DAB chain"
-      description: "parameters carry multiplex, the whole text of multiplex.conf (at most 65536 bytes; this route takes a body of up to 160 kB), network, the network settings of the chain as one object (ChainNetworkSettings), or both, and confirm true. With network alone the multiplex in use stays; without it the network settings in use stay. network is refused with details.reason network_not_taken while the chain service does not say that it takes it. The server checks its shape and hands it to the chain service, which checks it with the multiplexer, starts it again and keeps the one before when the new one does not run. INVALID_SCHEMA with details.reason for a text that is not accepted; INVALID_STATE with details.reason confirmation_required, apply_not_enabled, chain_not_reporting or request_pending. Accepted and refused orders are written to the audit, and so is the result. Simulation: nothing is transmitted."
+      description: "parameters carry multiplex, the whole text of multiplex.conf (at most 65536 bytes; this route takes a body of up to 160 kB), network, the network settings of the chain as one object (ChainNetworkSettings), or both, and confirm true. With network alone the multiplex in use stays; without it the network settings in use stay. channel (1 to 4, 1 when left out) names the multiplex; one that is not set up is refused with details.reason apply_not_enabled. network is refused with details.reason network_not_taken while the chain service does not say that it takes it. The server checks its shape and hands it to the chain service, which checks it with the multiplexer, starts it again and keeps the one before when the new one does not run. INVALID_SCHEMA with details.reason for a text that is not accepted; INVALID_STATE with details.reason confirmation_required, apply_not_enabled, chain_not_reporting or request_pending. Accepted and refused orders are written to the audit, and so is the result. Simulation: nothing is transmitted."
       x-synwave-permission: configure
       x-synwave-action: multiplex.apply
       x-synwave-target: multiplex
@@ -2029,7 +2067,7 @@ paths:
       operationId: revertDabMultiplex
       tags: [commands]
       summary: "Go back to the multiplex configuration that ran before"
-      description: "parameters carry confirm true. The chain service goes back to the configuration that ran before the last one kept, with the same check and trial. Refused as apply, and with details.reason nothing_to_revert."
+      description: "parameters carry confirm true and, for another multiplex than the first, channel. The chain service goes back to the configuration that ran before the last one kept, with the same check and trial. Refused as apply, and with details.reason nothing_to_revert."
       x-synwave-permission: configure
       x-synwave-action: multiplex.revert
       x-synwave-target: multiplex
@@ -2943,6 +2981,11 @@ components:
       required: [confirm]
       description: "The parameters of multiplex.apply. multiplex, network or both are given."
       properties:
+        channel:
+          type: integer
+          minimum: 1
+          maximum: 4
+          description: "The multiplex the order is for; 1 when left out."
         network:
           $ref: "#/components/schemas/ChainNetworkSettings"
         multiplex:
@@ -2958,6 +3001,11 @@ components:
       description: "The parameters of multiplex.revert."
       required: [confirm]
       properties:
+        channel:
+          type: integer
+          minimum: 1
+          maximum: 4
+          description: "The multiplex the order is for; 1 when left out."
         confirm:
           type: boolean
           description: "true: the person confirmed it."
@@ -2966,6 +3014,11 @@ components:
       description: "Applying a multiplex configuration to the DAB chain service of this computer. Unknown is null. Off unless the server and the service are both told to."
       required: [enabled, origin, link, state, action, request_id, detail, revision, can_apply, can_revert, takes_network]
       properties:
+        channel:
+          type: integer
+          minimum: 1
+          maximum: 4
+          description: "The multiplex this is about."
         takes_network:
           type: boolean
           description: "The chain service says that it takes network settings with an apply."
@@ -3914,6 +3967,92 @@ components:
             $ref: "../schemas/dab-telemetry.schema.json"
         chain:
           $ref: "#/components/schemas/DabChain"
+        chains:
+          type: array
+          maxItems: 4
+          description: "The chain service of each multiplex the server is told about, by channel; chain is that of channel 1. Present only when there is one for another channel than 1."
+          items:
+            allOf:
+              - $ref: "#/components/schemas/DabChain"
+              - type: object
+                required: [channel]
+                properties:
+                  channel:
+                    type: integer
+                    minimum: 1
+                    maximum: 4
+    Outputs:
+      type: object
+      required: [origin, fm, dab]
+      properties:
+        origin:
+          const: SIMULATED
+        fm:
+          type: array
+          minItems: 8
+          maxItems: 8
+          items:
+            type: object
+            required: [channel, enabled, frequency_hz, on_air, quality, name, deviation_peak_hz]
+            properties:
+              channel:
+                type: integer
+                minimum: 1
+                maximum: 8
+              enabled:
+                type: boolean
+              frequency_hz:
+                type: integer
+              on_air:
+                type: [boolean, "null"]
+                description: "null while the output is off: nothing is known of it."
+              quality:
+                type: [string, "null"]
+              name:
+                type: [string, "null"]
+                description: "The station name sent in RDS; null when RDS is off."
+              deviation_peak_hz:
+                type: [number, "null"]
+        dab:
+          type: array
+          minItems: 4
+          maxItems: 4
+          items:
+            type: object
+            required: [channel, enabled, block, frequency_hz, on_air, quality, label, services, used_cu, chain]
+            properties:
+              channel:
+                type: integer
+                minimum: 1
+                maximum: 4
+              enabled:
+                type: boolean
+              block:
+                type: string
+              frequency_hz:
+                type: [integer, "null"]
+              on_air:
+                type: [boolean, "null"]
+              quality:
+                type: [string, "null"]
+              label:
+                type: [string, "null"]
+                description: "Of the ensemble: what the chain service says, else the simulated one; null while off."
+              services:
+                type: [integer, "null"]
+              used_cu:
+                type: [integer, "null"]
+              chain:
+                type: [object, "null"]
+                description: "The chain service of this multiplex; null when the server is not told of one."
+                required: [link, state]
+                properties:
+                  link:
+                    type: string
+                    enum: [ok, stale, unreadable, invalid]
+                  state:
+                    type: [string, "null"]
+                    enum: [starting, running, degraded, stopped, null]
     ChainNetworkSettings:
       type: object
       description: "The network use of the DAB chain: ZeroMQ encoder inputs, live changes of the multiplex and further EDI destinations. Everything is off unless it is written. An apply replaces the whole object. ZeroMQ and EDI have no password and no encryption."
