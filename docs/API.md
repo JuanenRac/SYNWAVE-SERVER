@@ -163,6 +163,7 @@ With `SYNWAVE_METRICS_TOKEN_SHA256`, `GET /metrics` answers figures in the text 
 | `GET /api/v1/telemetry` | `read` |
 | `GET /api/v1/telemetry/fm` | `read` |
 | `GET /api/v1/telemetry/dab` | `read` |
+| `GET /api/v1/outputs` | `read` |
 | `GET /api/v1/telemetry/catalog` | `read` |
 | `GET /api/v1/analyzer` | `read` |
 | `GET /api/v1/analyzer/spectrum` | `read` |
@@ -488,6 +489,12 @@ For the audio that the chain codes itself (`aac:` and `mp2:`), a sub-channel of 
 `POST /api/v1/dab/multiplex` (permission `configure`, action `multiplex.apply`) hands a whole `multiplex.conf`, the network settings of the chain as `network`, or both to that service, with `confirm: true`; `network` alone keeps the multiplex in use, without it the network settings in use stay, and it replaces the whole object (`{"zmq_enabled": false, "watch_multiplex": false, "inputs": [{"subchannel": 1, "address": "127.0.0.1", "port": 9201}], "destinations": [{"id": 1, "kind": "udp", "address": "192.0.2.10", "port": 12000, "pft": true, "fec": 2, "enabled": true}]}`). `GET /api/v1/dab/multiplex` says `takes_network`; without it `network` is refused (`network_not_taken`). `POST /api/v1/dab/multiplex/revert` also brings the earlier network settings back. `POST /api/v1/dab/multiplex/revert` asks for the one that ran before.
 
 The same order may carry `sources`, the audio sources of the chain, alone or with the others: a list of `{subchannel, codec: "aac" | "mp2", input, channel_mode?, sbr?, silence_after_s?, tls_verify?}`. The list is complete: the sub-channels in it take these sources, the others follow the settings file of the chain, and an empty list returns all of them to that file. `GET /api/v1/dab/multiplex` says `takes_sources` (without it: `sources_not_taken`) and `sources_on`, the switch `sources` of `/api/stations/switches` (on as shipped; off refuses any list but an empty one with `feature_off`). `file:` and `sdp:` are names inside the audio folder of the chain service (`audio_dir`); `tls_verify` is on unless false, and the certificate of `https://` is then checked. The server checks the shape of the text and writes it to `SYNWAVE_DAB_APPLY_FILE`; the service checks it with the multiplexer, starts it again and keeps the one before when the new one does not run, so the order is answered `pending` and `GET /api/v1/dab/multiplex` says what became of it: `applied`, `rejected` or `rolled_back` with a `detail`, or `no_answer` after a minute. The order and its result are written to the audit. Simulation; nothing is transmitted.
+
+### Several outputs
+
+Up to 8 FM and 4 DAB outputs run at once. `GET /api/v1/outputs` always lists the twelve: whether each one is switched on (its setting `fm.N.enabled` or `dab.N.enabled`), frequency or block, name, quality and, for a multiplex, the state of its chain service. Everything is simulated.
+
+Each multiplex has a chain service of its own. `channel` (1 to 4, 1 when left out) names it: as a query of `GET /api/v1/dab/multiplex` and as a parameter of `multiplex.apply` and `multiplex.revert`. `GET /api/v1/telemetry/dab` carries `chain`, that of multiplex 1, and `chains` with its `channel` each when another one is set up ([CONFIGURATION.md](CONFIGURATION.md)).
 
 ## RF analyzer
 

@@ -248,9 +248,10 @@ export class System {
   readonly preferences: PreferencesStore;
   readonly stationSwitches: StationSwitchStore;
   /** Handing a multiplex to the DAB chain service; off unless both its files are named. */
-  private readonly dabMultiplex: DabMultiplex;
+  /** One for each multiplex, by channel. */
+  private readonly dabMultiplexes: DabMultiplex[];
   /** The order whose result has not reached the audit yet. */
-  private multiplexOrder: { request_id: string; actor: string; role: AuditEntry["role"]; since: number } | null = null;
+  private readonly multiplexOrders = new Map<number, { request_id: string; actor: string; role: AuditEntry["role"]; since: number }>();
   generation = 0;
   settings: Settings = {};
   /** The settings of the catalog that were written, and those before the last change. */
@@ -302,7 +303,7 @@ export class System {
     const loaded = this.load();
     const restored = this.openTrail() && loaded;
     this.programme = new ProgrammeService(clock, config.dataDir, (type, payload) => this.emit(type, "INFO", payload));
-    this.dabMultiplex = new DabMultiplex(config.dabChain, clock);
+    this.dabMultiplexes = config.dabChains.map((chain) => new DabMultiplex(chain, clock));
     this.rdsSources = new RdsSources(clock, config.dataDir, config.rdsSources);
     this.rds = new RdsService(clock, config.dataDir, () => {
       const view = this.programme.view();
@@ -753,35 +754,51 @@ export class System {
     this.save();
   }
 
-  /** One reading of the subsystem, and what follows from it: alarms, expiry and the loss of the link. */
-  multiplexView() {
-    return { ...this.dabMultiplex.view(), sources_on: this.stationSwitches.view().sources };
+  multiplexView(channel: unknown = 1) {
+    return this.multiplexAnswer(this.multiplexChannel(channel));
   }
 
-  /** An order of a person to change the multiplex of the DAB chain, or to take the last change back. */
-  sendMultiplex(who: { actor: string; role: AuditEntry["role"] }, action: MultiplexAction, confirm: unknown, text?: unknown, network?: unknown, sources?: unknown) {
+  /** The multiplex an order or a question is for: 1 when none is named. */
+  private multiplexChannel(channel: unknown): number {
+    if (channel === undefined || channel === null) return 1;
+    const number = typeof channel === "string" && /^[0-9]$/.test(channel) ? Number(channel) : channel;
+    if (typeof number !== "number" || !Number.isInteger(number) || number < 1 || number > this.dabMultiplexes.length) {
+      throw new ApiError("INVALID_SCHEMA", `channel is a multiplex from 1 to ${this.dabMultiplexes.length}.`, { reason: "channel_not_accepted" });
+    }
+    return number;
+  }
+
+  private multiplexAnswer(channel: number) {
+    return { ...(this.dabMultiplexes[channel - 1] as DabMultiplex).view(), channel, sources_on: this.stationSwitches.view().sources };
+  }
+
+  /** An order of a person to change the multiplex of one DAB chain, or to take the last change back. */
+  sendMultiplex(who: { actor: string; role: AuditEntry["role"] }, action: MultiplexAction, confirm: unknown, text?: unknown, network?: unknown, sources?: unknown, channel?: unknown) {
+    const number = this.multiplexChannel(channel);
     // An empty list only takes the chosen sources away, which is never refused.
     if (sources !== undefined && !(Array.isArray(sources) && sources.length === 0)) this.stationSwitches.need("sources");
-    const view = this.dabMultiplex.send(action, confirm, text, network, sources);
-    this.multiplexOrder = { request_id: view.request_id as string, actor: who.actor, role: who.role, since: this.clock.mono() };
-    this.emit("DAB_MULTIPLEX_ORDERED", "WARNING", { actor: who.actor, action });
-    return { ...view, sources_on: this.stationSwitches.view().sources };
+    const view = (this.dabMultiplexes[number - 1] as DabMultiplex).send(action, confirm, text, network, sources);
+    this.multiplexOrders.set(number, { request_id: view.request_id as string, actor: who.actor, role: who.role, since: this.clock.mono() });
+    this.emit("DAB_MULTIPLEX_ORDERED", "WARNING", { actor: who.actor, action, ...(number === 1 ? {} : { channel: number }) });
+    return { ...view, channel: number, sources_on: this.stationSwitches.view().sources };
   }
 
   private watchMultiplex(): void {
-    const order = this.multiplexOrder;
-    if (order === null) return;
-    const view = this.dabMultiplex.view();
-    const done = view.request_id === order.request_id && view.state !== "pending" && view.state !== "applying" ? view.state : null;
-    // Twice the life of a request: a service that stopped in the middle says nothing more.
-    const outcome = done ?? (this.clock.mono() - order.since > 2 * REQUEST_LIFE_MS ? "no_answer" : null);
-    if (outcome === null) return;
-    this.multiplexOrder = null;
-    this.record({ actor: order.actor, role: order.role, action: "multiplex.result", target: "multiplex", outcome: outcome.toUpperCase(),
-      ...(done === null ? {} : { reason: [view.revision === null ? "" : `sha256 ${view.revision}`, view.detail ?? ""].filter(Boolean).join(": ") }) });
-    this.emit("DAB_MULTIPLEX_RESULT", outcome === "applied" ? "INFO" : "WARNING", { outcome, ...(view.detail === null ? {} : { detail: view.detail }) });
+    for (const [channel, order] of this.multiplexOrders) {
+      const view = (this.dabMultiplexes[channel - 1] as DabMultiplex).view();
+      const done = view.request_id === order.request_id && view.state !== "pending" && view.state !== "applying" ? view.state : null;
+      // Twice the life of a request: a service that stopped in the middle says nothing more.
+      const outcome = done ?? (this.clock.mono() - order.since > 2 * REQUEST_LIFE_MS ? "no_answer" : null);
+      if (outcome === null) continue;
+      this.multiplexOrders.delete(channel);
+      this.record({ actor: order.actor, role: order.role, action: "multiplex.result", target: "multiplex", outcome: outcome.toUpperCase(),
+        ...(done === null ? {} : { reason: [channel === 1 ? "" : `multiplex ${channel}`, view.revision === null ? "" : `sha256 ${view.revision}`, view.detail ?? ""].filter(Boolean).join(": ") }) });
+      this.emit("DAB_MULTIPLEX_RESULT", outcome === "applied" ? "INFO" : "WARNING",
+        { outcome, ...(view.detail === null ? {} : { detail: view.detail }), ...(channel === 1 ? {} : { channel }) });
+    }
   }
 
+  /** One reading of the subsystem, and what follows from it: alarms, expiry and the loss of the link. */
   tick(): void {
     // Before the reading, so that it shows the level in force. The first tick comes after the constructor made it.
     this.power.tick();

@@ -59,7 +59,9 @@ function figure(state: PlantState, id: string, instance: string): number | null 
   const referenceLost = faults.has("reference_lost");
   const supplyPower = 24 * 1.6;
   const psuPower = drainVoltage * drainCurrent;
-  const fmFrequency = Number(values["fm.1.frequency_hz"]);
+  // The figures of a channel follow its own settings; the instance of the other quantities names no channel.
+  const channel = /^[1-8]$/.test(instance) ? instance : "1";
+  const fmFrequency = Number(values[`fm.${channel}.frequency_hz`]);
   switch (id) {
     case "pa.forward_power": return forward;
     case "pa.reflected_power": return reflected;
@@ -106,7 +108,7 @@ function figure(state: PlantState, id: string, instance: string): number | null 
     case "fans.running_hours": return 1200 + (running * state.sequence * state.samplePeriodMs) / 3.6e6;
     case "frequency.carrier": return Number.isFinite(fmFrequency) ? fmFrequency : null;
     case "frequency.carrier_error": return carrier ? wobble(state, 8, 20) : null;
-    case "frequency.output_level": return carrier ? Math.min(Number(values["fm.1.level_db"]), state.levelCap ?? 0) : null;
+    case "frequency.output_level": return carrier ? Math.min(Number(values[`fm.${channel}.level_db`]), state.levelCap ?? 0) : null;
     // What was stored through the API; nothing applies it to a level.
     case "frequency.level_ceiling": return state.levelCeiling;
     case "frequency.reference_source": return referenceLost ? 0 : 1;
@@ -118,29 +120,34 @@ function figure(state: PlantState, id: string, instance: string): number | null 
     case "system.cpu_load": return 18 + wobble(state, 4, 22);
     case "system.storage_free": return 64;
     case "fm.deviation_peak": return 68000 + wobble(state, 1500, 23);
-    case "fm.pilot_deviation": return values["fm.1.stereo"] === true ? Number(values["fm.1.pilot_deviation_hz"]) + wobble(state, 20, 24) : 0;
-    case "fm.rds_deviation": return values["fm.1.rds_enabled"] === true ? Number(values["fm.1.rds_deviation_hz"]) : 0;
+    case "fm.pilot_deviation": return values[`fm.${channel}.stereo`] === true ? Number(values[`fm.${channel}.pilot_deviation_hz`]) + wobble(state, 20, 24) : 0;
+    case "fm.rds_deviation": return values[`fm.${channel}.rds_enabled`] === true ? Number(values[`fm.${channel}.rds_deviation_hz`]) : 0;
     case "fm.mpx_power": return -1.5 + wobble(state, 0.2, 25);
     case "fm.audio_level_left": return -12 + wobble(state, 3, 26);
     case "fm.audio_level_right": return -12.5 + wobble(state, 3, 27);
     case "dab.capacity_used": return SUBCHANNELS.reduce((total, item) => total + item.size_cu, 0);
     case "dab.lost_frames": return 0;
-    case "dab.edi_lost_packets": return values["dab.1.edi_enabled"] === true ? 0 : null;
+    case "dab.edi_lost_packets": return values[`dab.${channel}.edi_enabled`] === true ? 0 : null;
     case "dab.mer": return carrier ? 33 + wobble(state, 0.5, 28) : null;
     default: return null;
   }
 }
 
-/** The instances reported: the pretend equipment has one of each, two fans and the named rails. */
-export function reportedInstances(quantity: Quantity): string[] {
+/** The instances reported: the pretend equipment has one of each, two fans, the named rails and the channels in use. */
+export function reportedInstances(quantity: Quantity, state?: PlantState): string[] {
   const spec = quantity.instance;
   if (spec === null) return [""];
   if (spec.names !== undefined) return spec.names;
+  if (spec.dimension === "channel" && state !== undefined) {
+    if (quantity.id.startsWith("fm.")) return channels(state, "fm").map(String);
+    if (quantity.id.startsWith("dab.")) return channels(state, "dab").map(String);
+    return channels(state, "fm").map(String);
+  }
   return spec.dimension === "fan" ? ["1", "2"] : ["1"];
 }
 
 export function readingsOf(state: PlantState): Reading[] {
-  return QUANTITIES.flatMap((quantity) => reportedInstances(quantity).map((instance) => {
+  return QUANTITIES.flatMap((quantity) => reportedInstances(quantity, state).map((instance) => {
     let value = figure(state, quantity.id, instance);
     let reported: Quality = value === null ? "UNAVAILABLE" : "VALID";
     if (value !== null && quantity.range !== null && (value < quantity.range.min || value > quantity.range.max)) {
@@ -253,7 +260,10 @@ export function dabOf(state: PlantState): Record<string, unknown>[] {
       block,
       frequency_hz: khz === undefined ? null : khz * 1000,
       on_air: state.carrier && state.ageMs !== null,
-      ensemble: { eid: "4FFF", ecc: "E1", label: "Simulated", short_label: "Sim", mode: 1 },
+      ensemble: {
+        eid: (0x4fff - channel + 1).toString(16).toUpperCase(), ecc: "E1",
+        label: channel === 1 ? "Simulated" : `Simulated ${channel}`, short_label: channel === 1 ? "Sim" : `Sim${channel}`, mode: 1,
+      },
       capacity: { total_cu: 864, used_cu: SUBCHANNELS.reduce((total, item) => total + item.size_cu, 0) },
       subchannels: SUBCHANNELS,
       services: SUBCHANNELS.map((item, index) => ({

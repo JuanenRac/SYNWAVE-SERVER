@@ -1,0 +1,29 @@
+{
+  "outputs_version": "1.0",
+  "note": "How many outputs a unit runs at once and where the DAB chain service of each multiplex lives. Simulation: nothing has run on SYNWAVE hardware.",
+  "fm": {
+    "outputs": 8
+  },
+  "dab": {
+    "outputs": 4
+  },
+  "chain": {
+    "encoder_port_base": 9500,
+    "encoder_port_stride": 100,
+    "edi_port": 9410,
+    "eti_port": 9411,
+    "output_port_stride": 2,
+    "first": {
+      "settings": "/etc/synwave/chain.conf",
+      "unit": "synwave-chain.service",
+      "data_dir": "/var/lib/synwave-chain",
+      "statistics_file": "/run/synwave-chain/statistics.json"
+    },
+    "further": {
+      "settings": "/etc/synwave/chain-{channel}.conf",
+      "unit": "synwave-chain@{channel}.service",
+      "data_dir": "/var/lib/synwave-chain-{channel}",
+      "statistics_file": "/run/synwave-chain-{channel}/statistics.json"
+    }
+  }
+}

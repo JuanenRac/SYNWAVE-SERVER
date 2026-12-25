@@ -134,18 +134,30 @@ export interface ChainNetworkSettings {
 type Env = Record<string, string | undefined>;
 type Document = Record<string, unknown>;
 
-export function dabChainConfigFrom(env: Env): DabChainConfig {
+export function dabChainConfigFrom(env: Env, channel = 1): DabChainConfig {
   const raw = env.SYNWAVE_DAB_CHAIN_STALE_MS ?? "";
   const staleMs = raw === "" ? 5000 : /^[0-9]{1,6}$/.test(raw) ? Number(raw) : NaN;
   if (!(staleMs >= 1000 && staleMs <= 180_000)) {
     throw new Error("SYNWAVE_DAB_CHAIN_STALE_MS must be a whole number from 1000 to 180000");
   }
-  const file = env.SYNWAVE_DAB_CHAIN_FILE ?? "";
-  const applyFile = env.SYNWAVE_DAB_APPLY_FILE ?? "";
+  const suffix = channel === 1 ? "" : `_${channel}`;
+  const file = env[`SYNWAVE_DAB_CHAIN_FILE${suffix}`] ?? "";
+  const applyFile = env[`SYNWAVE_DAB_APPLY_FILE${suffix}`] ?? "";
   if (applyFile !== "" && (file === "" || applyFile === file)) {
-    throw new Error("SYNWAVE_DAB_APPLY_FILE needs SYNWAVE_DAB_CHAIN_FILE, which is another file");
+    throw new Error(`SYNWAVE_DAB_APPLY_FILE${suffix} needs SYNWAVE_DAB_CHAIN_FILE${suffix}, which is another file`);
   }
   return { file, staleMs, applyFile };
+}
+
+/** How many multiplexes run at once, each with a chain service of its own (outputs.json of SYNWAVE-CORE). */
+export const MULTIPLEXES = 4;
+
+/** The chain service of each multiplex: that of channel 1 first. Two multiplexes never name the same file. */
+export function dabChainsConfigFrom(env: Env): DabChainConfig[] {
+  const chains = Array.from({ length: MULTIPLEXES }, (_item, index) => dabChainConfigFrom(env, index + 1));
+  const files = chains.flatMap((chain) => [chain.file, chain.applyFile]).filter((file) => file !== "");
+  if (new Set(files).size !== files.length) throw new Error("Each multiplex needs SYNWAVE_DAB_CHAIN_FILE and SYNWAVE_DAB_APPLY_FILE of its own");
+  return chains;
 }
 
 const unknown = (link: ChainLink, age_ms: number | null = null, timestamp_utc: string | null = null): DabChain => ({

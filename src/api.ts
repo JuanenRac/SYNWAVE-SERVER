@@ -13,7 +13,8 @@ import { reduceWaterfall, WATERFALL_COLS_MAX, WATERFALL_ROWS_MAX } from "./analy
 import { exportTrail } from "./auditChain.ts";
 import { BackupSchedule } from "./backupSchedule.ts";
 import { quantityCatalog, settingsCatalog } from "./catalog.ts";
-import { readDabChain } from "./dabChain.ts";
+import { readDabChain, type DabChain } from "./dabChain.ts";
+import { outputsOf } from "./outputs.ts";
 import { hideChainAddresses, hideDestinations, hideSettingAddresses, seesAddresses } from "./privacy.ts";
 import { API_ERRORS, ApiError, type ApiErrorCode } from "./errors.ts";
 import { POINTS_MAX, rangeOf } from "./history.ts";
@@ -291,21 +292,27 @@ export class Api {
         method: "GET", path: "/api/v1/telemetry/dab", permission: "read",
         run: ({ identity }) => {
           const shown = seesAddresses(this.security, identity);
-          const chain = system.config.dabChain.file === "" ? null : readDabChain(system.config.dabChain, system.clock);
+          const read = system.config.dabChains.flatMap((config, index) =>
+            (config.file === "" ? [] : [{ channel: index + 1, chain: readDabChain(config, system.clock) }]));
+          const seen = (chain: DabChain) => (shown ? chain : hideChainAddresses(chain));
+          const first = read.find((item) => item.channel === 1);
           return {
             channels: shown ? system.simulator.dab() : hideDestinations(system.simulator.dab()),
-            ...(chain === null ? {} : { chain: shown ? chain : hideChainAddresses(chain) }),
+            ...(first === undefined ? {} : { chain: seen(first.chain) }),
+            // The list only when there is more than the multiplex a client of one already knows.
+            ...(read.every((item) => item.channel === 1) ? {} : { chains: read.map((item) => ({ channel: item.channel, ...seen(item.chain) })) }),
           };
         },
       },
-      { method: "GET", path: "/api/v1/dab/multiplex", permission: "read", run: () => system.multiplexView() },
+      { method: "GET", path: "/api/v1/outputs", permission: "read", run: () => outputsOf(system) },
+      { method: "GET", path: "/api/v1/dab/multiplex", permission: "read", run: ({ query }) => system.multiplexView(query.get("channel")) },
       {
         method: "POST", path: "/api/v1/dab/multiplex", permission: "configure", action: "multiplex.apply", target: () => "multiplex",
-        run: (command, { identity }) => system.sendMultiplex(identity, "apply", command.parameters?.confirm, command.parameters?.multiplex, command.parameters?.network, command.parameters?.sources),
+        run: (command, { identity }) => system.sendMultiplex(identity, "apply", command.parameters?.confirm, command.parameters?.multiplex, command.parameters?.network, command.parameters?.sources, command.parameters?.channel),
       },
       {
         method: "POST", path: "/api/v1/dab/multiplex/revert", permission: "configure", action: "multiplex.revert", target: () => "multiplex",
-        run: (command, { identity }) => system.sendMultiplex(identity, "revert", command.parameters?.confirm),
+        run: (command, { identity }) => system.sendMultiplex(identity, "revert", command.parameters?.confirm, undefined, undefined, undefined, command.parameters?.channel),
       },
       { method: "GET", path: "/api/v1/telemetry/catalog", permission: "read", run: () => ({ ...quantityCatalog }) },
       {
