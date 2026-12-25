@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.1.3] - Server settings and restart from a client, and backups that keep them
+
 - Stations: the general loudness leveller and the writing of ETI and EDI to files can be changed from a client (`POST /api/stations/leveller` and `/api/stations/files`, audited), and a station takes `leveller`.
 - Screenshots of the README taken again from the current programs.
 - Server settings from a client: the ways of updating (upload and GitHub), signing in (PIN of the screen, limits of failed sign-ins, days of the audit) and the addresses of the broker, the analyzer, the station service and the notice channels can now be changed. Addresses are checked strictly, a password or token of the installation never goes to another computer, and what may carry a secret is shown without its path and query.
