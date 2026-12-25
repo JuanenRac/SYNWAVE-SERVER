@@ -161,3 +161,71 @@ test("network settings are applied alone or with the multiplex, only where the s
   assert.equal(apply(bench, { multiplex: CONF, network: NETWORK, confirm: true }).status, 200);
   assert.deepEqual([written().network, written().multiplex], [NETWORK, CONF]);
 });
+
+const SOURCE = { subchannel: 1, codec: "aac", input: "https://radio.example/live", channel_mode: "mono", sbr: false, silence_after_s: 30, tls_verify: true };
+
+test("audio sources: written with a confirmation, only to a service that takes them, and only when their switch is on", () => {
+  service(0);
+  const old = on();
+  assert.equal(reason(apply(old, { sources: [SOURCE], confirm: true })), "sources_not_taken");
+  service(0, { takes_sources: true });
+  const bench = on();
+  assert.deepEqual([view(bench).takes_sources, view(bench).sources_on], [true, true]);
+  assert.equal(reason(apply(bench, { sources: [SOURCE] })), "confirmation_required");
+  assert.equal(apply(bench, { sources: [SOURCE], confirm: true }, "operator").status, 403);
+  bench.system.stationSwitches.write({ sources: false });
+  assert.equal(reason(apply(bench, { sources: [SOURCE], confirm: true })), "feature_off");
+  assert.equal(existsSync(request), false);
+  // Taking the chosen sources away is never refused.
+  assert.equal(apply(bench, { sources: [], confirm: true }).status, 200);
+  assert.deepEqual((written() as Record<string, unknown>).sources, []);
+  rmSync(request);
+  bench.system.stationSwitches.write({ sources: true });
+  assert.equal(apply(bench, { sources: [SOURCE], confirm: true }).status, 200);
+  const sent = written() as Record<string, unknown>;
+  assert.deepEqual([sent.sources, "multiplex" in sent], [[SOURCE], false]);
+});
+
+test("audio sources: what cannot be one is not written", () => {
+  service(0, { takes_sources: true });
+  const bench = on();
+  const changes: Record<string, unknown>[] = [
+    ...["command:ls", "-i", "file:../x.wav", "file:/etc/passwd", "file:a/../../x", "file:-x", "file:concat:a", "sdp:..",
+      "https://user:secret@radio.example/", "https://radio.example/a b", "https://radio.example/a\nsbr = on",
+      "https://radio.example/`id`", "ftp://radio.example/a", "alsa:-d", `http://${"a".repeat(900)}`].map((input) => ({ input })),
+    { codec: "opus" }, { codec: "mp2" }, { channel_mode: "dual_mono" }, { sbr: "on" }, { silence_after_s: 3601 }, { subchannel: 64 },
+    { subchannel: "1" }, { pad_file: "x" }, { tls_verify: 1 }, { input: "alsa:default" },
+  ];
+  for (const change of changes) {
+    const answer = apply(bench, { sources: [{ ...SOURCE, ...change }], confirm: true });
+    assert.equal(answer.status, 400, JSON.stringify(change));
+  }
+  for (const sources of [{}, "x", [SOURCE, SOURCE]]) assert.equal(apply(bench, { sources, confirm: true }).status, 400);
+  assert.equal(existsSync(request), false);
+});
+
+test("who may only read is not shown where the EDI goes or where the audio comes from", () => {
+  writeFileSync(statistics, JSON.stringify({
+    schema_version: "1.3", service: "synwave-chain", origin: "SIMULATED", timestamp: new Date(START).toISOString(), state: "running", uptime_s: 1,
+    sources: [{ subchannel: 1, source: "external", bitrate_kbps: 64, codec: "aac", input: "https", channel_mode: "mono",
+      audio: { state: "ok", restarts: 0, starved_frames: 2, level: { peak_dbfs: [-6, -7], rms_dbfs: [-9, -10], hold_dbfs: [-6, -7], clip: [false, false], silent: false, silent_s: 0 } } }],
+    processes: [], mux: null, encoders: [],
+    audio_settings: [{ subchannel: 1, codec: "aac", input: "https://radio.example/live", channel_mode: "mono", sbr: false, silence_after_s: null, tls_verify: true, chosen: true }],
+    network: { zmq_enabled: true, watch_multiplex: false, inputs: [{ subchannel: 2, address: "192.0.2.7", port: 9201 }],
+      destinations: [{ id: 1, kind: "udp", address: "192.0.2.10", port: 12000, pft: false, fec: null, enabled: true }] },
+  }));
+  const bench = on();
+  const told = (role: Role) => JSON.stringify(data(bench.get("/api/v1/telemetry/dab", role)));
+  const engineer = told("engineer");
+  for (const address of ["radio.example", "192.0.2.7", "192.0.2.10"]) assert.ok(engineer.includes(address), address);
+  const viewer = told("viewer");
+  for (const address of ["radio.example", "192.0.2.7", "192.0.2.10", "127.0.0.1"]) assert.ok(!viewer.includes(address), address);
+  const chain = (data(bench.get("/api/v1/telemetry/dab", "viewer")).chain as { subchannels: Record<string, any>[]; audio_settings: Record<string, any>[] });
+  assert.deepEqual([chain.subchannels[0]?.codec, chain.subchannels[0]?.input_kind, chain.subchannels[0]?.audio.level.peak_dbfs], ["aac", "https", [-6, -7]]);
+  assert.equal(chain.audio_settings[0]?.input, null);
+  for (const url of ["/api/v1/settings", "/api/v1/configs"]) {
+    const values = data(bench.get(url, "viewer"));
+    const held = (values.values ?? values.settings) as Record<string, unknown>;
+    for (const [name, value] of Object.entries(held)) if (name.endsWith(".edi_destination")) assert.equal(value, "", `${url} ${name}`);
+  }
+});

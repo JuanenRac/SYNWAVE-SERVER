@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- DAB chain: the audio sources of the chain can be chosen through `multiplex.apply` with `sources` (same permission and confirmation as a multiplex, switch `sources`), and the chain reading carries the codec, input kind, channel mode, audio state, restarts and VU levels of each, and `audio_settings`.
+- Users who may only read are no longer told the EDI destination addresses (telemetry, settings, chain network and station report) nor the addresses of audio inputs.
 - RF analyzer limits: `GET /api/analyzer/alarms` is limited to 600 requests a minute from one address, apart from the orders.
 - RF analyzer limits: FM mask, modulation error ratio, echo beyond the guard interval, deviation, pilot, frequency and transmitter identification raise their own warnings, next to the DAB mask; each has its switch and limit (`GET` and `POST /api/analyzer/alarms`), kept and part of the backup. `POST /api/analyzer/options` switches parts of the analyzer's report and chooses a SIMULATED fault of its synthetic signal. They change nothing on the transmitter. Tried against a pretend analyzer and synthetic signals only.
 - README (eight languages) and architecture page: what the repository does today and the current number of automated tests.

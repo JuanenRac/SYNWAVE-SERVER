@@ -12,7 +12,7 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { loadConfig } from "../src/config.ts";
 import { CHAIN_FILE_MAX } from "../src/dabChain.ts";
-import { build } from "./helpers.ts";
+import { build, data } from "./helpers.ts";
 
 const folder = mkdtempSync(join(tmpdir(), "synwave-chain-"));
 after(() => rmSync(folder, { recursive: true, force: true }));
@@ -146,7 +146,9 @@ test("the network settings in use are shown as written, and null from a service 
     destinations: [{ id: 2, kind: "tcp", address: "192.0.2.10", port: 12000, pft: false, fec: null, enabled: false }],
   };
   write(statistics({ network }));
-  assert.deepEqual(chainOf(on())!.network, network);
+  // The addresses are shown to who works on the equipment; a viewer gets them empty (tests/dab-multiplex.test.ts).
+  const shown = (data(on().get("/api/v1/telemetry/dab", "engineer")).chain as { network: unknown }).network;
+  assert.deepEqual(shown, network);
   write(statistics({ network: { ...network, zmq_enabled: "on" } }));
   assert.equal(chainOf(on())!.link, "invalid");
 });

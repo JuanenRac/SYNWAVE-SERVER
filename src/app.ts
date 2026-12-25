@@ -19,7 +19,8 @@ import { powerRoutes } from "./powerRoutes.ts";
 import { rdsSourceRoutes } from "./rdsSourceRoutes.ts";
 import { stationRoutes } from "./stationRoutes.ts";
 import { isObject } from "./schema.ts";
-import { authorise, emptySecurity } from "./security.ts";
+import { hideDestinations, seesAddresses } from "./privacy.ts";
+import { authorise, emptySecurity, type Identity } from "./security.ts";
 import { status, VERSION } from "./status.ts";
 import { System } from "./system.ts";
 import { UpdateManager, type UpdateHooks } from "./update/manager.ts";
@@ -148,16 +149,19 @@ function attachSockets(server: Server, api: Api): WebSocketServer {
     socket.on("message", (data) => {
       // Frames that arrive while a refused socket is closing are not looked at.
       if (release !== null || socket.readyState !== WebSocket.OPEN) return;
+      let identity: Identity;
       try {
         const message = JSON.parse(data.toString()) as unknown;
         const token = isObject(message) && message.type === "auth" && typeof message.token === "string" ? message.token : "";
         authorization = `Bearer ${token}`;
-        authorise(api.security, api.authenticate(address, authorization), "read");
+        identity = api.authenticate(address, authorization);
+        authorise(api.security, identity, "read");
       } catch {
         socket.close(1008, "authentication failed");
         return;
       }
       clearTimeout(timeout);
+      const shown = seesAddresses(api.security, identity);
       // A session that was closed, expired or revoked stops receiving.
       const ended = () => {
         if (api.stillReads(authorization)) return false;
@@ -169,7 +173,8 @@ function attachSockets(server: Server, api: Api): WebSocketServer {
         send({ type: "event", event });
       });
       const ticks = api.system.onTick(() => {
-        if (!ended()) send({ type: "telemetry", readings: api.system.simulator.telemetry(), fm: api.system.simulator.fm(), dab: api.system.simulator.dab() });
+        const dab = api.system.simulator.dab();
+        if (!ended()) send({ type: "telemetry", readings: api.system.simulator.telemetry(), fm: api.system.simulator.fm(), dab: shown ? dab : hideDestinations(dab) });
       });
       release = () => {
         events();

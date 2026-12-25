@@ -755,15 +755,17 @@ export class System {
 
   /** One reading of the subsystem, and what follows from it: alarms, expiry and the loss of the link. */
   multiplexView() {
-    return this.dabMultiplex.view();
+    return { ...this.dabMultiplex.view(), sources_on: this.stationSwitches.view().sources };
   }
 
   /** An order of a person to change the multiplex of the DAB chain, or to take the last change back. */
-  sendMultiplex(who: { actor: string; role: AuditEntry["role"] }, action: MultiplexAction, confirm: unknown, text?: unknown, network?: unknown) {
-    const view = this.dabMultiplex.send(action, confirm, text, network);
+  sendMultiplex(who: { actor: string; role: AuditEntry["role"] }, action: MultiplexAction, confirm: unknown, text?: unknown, network?: unknown, sources?: unknown) {
+    // An empty list only takes the chosen sources away, which is never refused.
+    if (sources !== undefined && !(Array.isArray(sources) && sources.length === 0)) this.stationSwitches.need("sources");
+    const view = this.dabMultiplex.send(action, confirm, text, network, sources);
     this.multiplexOrder = { request_id: view.request_id as string, actor: who.actor, role: who.role, since: this.clock.mono() };
     this.emit("DAB_MULTIPLEX_ORDERED", "WARNING", { actor: who.actor, action });
-    return view;
+    return { ...view, sources_on: this.stationSwitches.view().sources };
   }
 
   private watchMultiplex(): void {

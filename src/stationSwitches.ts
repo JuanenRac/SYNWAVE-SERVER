@@ -12,7 +12,7 @@ import { ApiError } from "./errors.ts";
 import { isObject } from "./schema.ts";
 import { JsonFile } from "./store.ts";
 
-export const STATION_SWITCHES = ["edit", "ensemble", "order", "setups", "output", "preview", "listen", "monitor", "levels", "network"] as const;
+export const STATION_SWITCHES = ["edit", "ensemble", "order", "setups", "output", "preview", "listen", "monitor", "levels", "network", "sources"] as const;
 export type StationSwitch = (typeof STATION_SWITCHES)[number];
 export type StationSwitches = Record<StationSwitch, boolean>;
 export type StationSwitchesDocument = { version: 1; switches: Partial<StationSwitches> };
