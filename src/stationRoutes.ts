@@ -169,6 +169,10 @@ export function stationRoutes(api: Api): Router {
     if ("sbr" in request.body && typeof request.body.sbr !== "boolean") {
       throw new ApiError("INVALID_SCHEMA", "sbr: true or false", { reason: "station_not_accepted", field: "sbr" });
     }
+    // The certificate check is only ever off because a person wrote false: nothing else is passed on.
+    if ("tls_verify" in request.body && typeof request.body.tls_verify !== "boolean") {
+      throw new ApiError("INVALID_SCHEMA", "tls_verify: true or false", { reason: "station_not_accepted", field: "tls_verify" });
+    }
     return Buffer.from(JSON.stringify(request.body), "utf8");
   };
 

@@ -106,6 +106,10 @@ test("the HE-AAC choice of a station is passed on as it is written and never add
   assert.equal((await call("", "engineer", { name: "One" })).status, 200);
   assert.equal((await call("", "engineer", { name: "Two", sbr: true })).status, 200);
   assert.equal((await call("/1", "engineer", { sbr: false })).status, 200);
+  for (const tls_verify of ["off", 0, null]) {
+    const refused = (await (await call("/1", "engineer", { tls_verify })).json()) as any;
+    assert.deepEqual([refused.error.code, refused.error.details.field], ["INVALID_SCHEMA", "tls_verify"]);
+  }
   for (const sbr of ["on", 1, null]) {
     const refused = (await (await call("/1", "engineer", { sbr })).json()) as any;
     assert.deepEqual([refused.error.code, refused.error.details.field], ["INVALID_SCHEMA", "sbr"]);
