@@ -20,6 +20,8 @@ import { askStations, LOGO_MAX, openStations, readAnswer } from "./stations.ts";
 const RECHECK_MS = 5_000;
 /** The channel modes a station may name; which of them a codec takes is for the station service to say. */
 const CHANNEL_MODES = ["stereo", "mono", "joint_stereo", "dual_mono", "parametric_stereo"];
+/** What a station may name as its encoder and its psychoacoustic model; "" leaves it to the service. */
+const CHOICES = { encoder: ["", "synwave", "odr"], psy_model: ["", "improved", "classic", "tuned"] } as const;
 
 /** An order that only switches ZeroMQ and live changes off or takes every further destination away. */
 const turnsNetworkOff = (body: Record<string, unknown>) => {
@@ -168,6 +170,11 @@ export function stationRoutes(api: Api): Router {
     // HE-AAC is only ever on because a person said so: nothing but true or false is passed on.
     if ("sbr" in request.body && typeof request.body.sbr !== "boolean") {
       throw new ApiError("INVALID_SCHEMA", "sbr: true or false", { reason: "station_not_accepted", field: "sbr" });
+    }
+    for (const [field, known] of Object.entries(CHOICES)) {
+      if (field in request.body && !(known as readonly unknown[]).includes(request.body[field])) {
+        throw new ApiError("INVALID_SCHEMA", `${field}: ${known.map((one) => one || '""').join(", ")}`, { reason: "station_not_accepted", field });
+      }
     }
     // The certificate check is only ever off because a person wrote false: nothing else is passed on.
     if ("tls_verify" in request.body && typeof request.body.tls_verify !== "boolean") {
