@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.1.1] - Encoder choice of each station
+
 - Streaming stations: the encoder of a station (`encoder`) and its psychoacoustic model (`psy_model`) are accepted and passed to the station service, only with known values; what each encoder can do reaches the clients as the service publishes it.
 - README (eight languages): discovery on the local network on from the factory, level meters, multiplex status, EDI reception page and calibration of the RF analyzer; test count.
 
