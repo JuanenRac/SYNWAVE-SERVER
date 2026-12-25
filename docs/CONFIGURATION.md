@@ -60,6 +60,26 @@ The server reads the environment; it does not load a file by itself (`.env.examp
 
 The other channels and their variables are under [Notices](#notices).
 
+## Settings from a client
+
+An administrator changes part of this configuration from a client ([API](API.md#server-settings)). What is saved goes to `server-settings.json` of the data folder, replaced whole, and wins over the environment, which wins over the factory value. Without a data folder everything is read only. A saved file that cannot be used never stops the server: it starts with the environment alone.
+
+| Key | Variable | Applies |
+|---|---|---|
+| `session.duration_s` (300 to 604800 s, factory 43200) | `SYNWAVE_SESSION_TTL_MS` (in ms) | at once, to new sessions |
+| `panel.session_s` | `SYNWAVE_PANEL_SESSION_S` | at once |
+| `session.per_account` | `SYNWAVE_SESSIONS_PER_ACCOUNT` | at once |
+| `network.ws_max_clients`, `network.level_streams` | `SYNWAVE_WS_MAX_CLIENTS`, `SYNWAVE_LEVEL_STREAMS` | at once |
+| `updates.check_hours`, `updates.max_mb` | `SYNWAVE_UPDATE_CHECK_HOURS`, `SYNWAVE_UPDATE_MAX_MB` | at once (the update agent keeps its own limit) |
+| `system.backup_hours`, `system.backup_keep` | `SYNWAVE_BACKUP_HOURS`, `SYNWAVE_BACKUP_KEEP` | at once |
+| `system.transactions`, `system.transaction_ttl_ms`, `system.transaction_max_open`, `system.transaction_auto_revert` | `SYNWAVE_TXN_*` | at once |
+| `stations.orders_per_minute` | `SYNWAVE_STATION_ORDERS_PER_MINUTE` | after a restart |
+| `analyzer.poll_ms`, `analyzer.timeout_ms`, `analyzer.dab_mask` | `SYNWAVE_ANALYZER_*` | after a restart |
+| `notices.name`, `notices.language`, `notices.min_severity`, `notices.escalate_minutes`, `notices.escalate_times`, `notices.per_minute` | `SYNWAVE_NOTICE_*` | after a restart |
+| `system.history_interval_ms` | `SYNWAVE_HISTORY_INTERVAL_MS` | after a restart |
+
+The rest is shown and not changed from a client: the address and port, the allowed origins and the proxy, signing in with a PIN and arming from the screen, the limits of failed sign-ins, the addresses of the stations, reception, analyzer and broker services (the broker without user, password or path), which notice channels and ways of updating are on, the backend, arming, the output ceiling, the simulator, the restart and the days of the audit. They are set where the server is installed.
+
 ## RF analyzer
 
 Off unless `SYNWAVE_ANALYZER_URL` is set. Read, and tuned (frequency, width, gain): reception only.

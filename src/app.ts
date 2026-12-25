@@ -19,6 +19,8 @@ import { muxStatusRoutes } from "./muxStatusRoutes.ts";
 import { nodeRoutes } from "./nodeRoutes.ts";
 import { pairingRoutes } from "./pairingRoutes.ts";
 import { receptionRoutes } from "./receptionRoutes.ts";
+import type { ServerSettings } from "./serverSettings.ts";
+import { serverSettingsRoutes } from "./serverSettingsRoutes.ts";
 import { powerRoutes } from "./powerRoutes.ts";
 import { rdsSourceRoutes } from "./rdsSourceRoutes.ts";
 import { stationRoutes } from "./stationRoutes.ts";
@@ -57,6 +59,7 @@ export function updateHooks(system: System): UpdateHooks {
 export function createSynwaveServer(
   api = new Api(new System(loadConfig({})), emptySecurity()), updates = new UpdateManager(api.system.config.update, undefined, undefined, updateHooks(api.system)),
   maintenance: Maintenance = { log: new LogBook() },
+  settings?: ServerSettings,
 ): Server {
   const app = express();
   app.disable("x-powered-by");
@@ -88,6 +91,7 @@ export function createSynwaveServer(
   // Before the JSON reader: these routes read their own bodies.
   app.use("/api/admin/update", updateRoutes(api, updates));
   app.use("/api/admin/system", maintenanceRoutes(api, maintenance));
+  if (settings !== undefined) app.use("/api/admin/settings", serverSettingsRoutes(api, settings));
   app.use("/api/nodes", nodeRoutes(api));
   app.use("/api/stations", stationRoutes(api));
   app.use("/api/analyzer", analyzerRoutes(api));

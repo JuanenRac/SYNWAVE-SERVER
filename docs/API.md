@@ -445,6 +445,19 @@ For an administrator only, apart from `/api/v1`. Nothing here touches the transm
 
 A refused restart carries `details.reason`: `restart_disabled`, `restart_unavailable` or `confirmation_missing`.
 
+## Server settings
+
+For an administrator only: a PIN session of the screen and the token of the screen do not reach them.
+
+| Route | Content |
+|---|---|
+| `GET /api/admin/settings` | `{"groups": [{"id", "items": [...]}], "restart_pending"}` |
+| `PUT /api/admin/settings` | `{"changes": {"session.duration_s": 3600, "panel.session_s": null}}`; `null` goes back to what the environment or the factory say. Answers the same as `GET` |
+
+The groups are `session`, `network`, `stations`, `analyzer`, `mqtt`, `updates`, `notices` and `system`. Each item has `key`, `type` (`integer`, `boolean`, `text` or `choice`), `value`, `default`, `editable`, `applies` (`now` or `restart`), `source` (`saved`, `environment` or `default`) and, when they apply, `min`, `max`, `choices` and `unit`. `restart_pending` is true while a saved value waits for a restart.
+
+A change is taken whole or not at all. A refusal is `400 INVALID_SCHEMA` with `details.key` and `details.reason`: `unknown_key`, `read_only`, `no_data_folder`, `wrong_type`, `out_of_range`, `not_a_choice` or `conflict` (it does not fit the rest of the configuration). Each change, and each refused one, is in the audit as `server_settings.write`. No token, password, key or path of a key is ever answered. The keys and what may be changed are in [Configuration](CONFIGURATION.md#settings-from-a-client).
+
 ## Nodes
 
 The nodes (modules) of the unit: power amplifiers, power supply and fan board. They are **simulated**: no bus exists yet. These routes are not part of `/api/v1` nor of the radio contract of SYNWAVE-CORE. Enrolling or removing a node changes only the list of nodes: it does not arm, enable or mute anything, and no transmit condition is met by it.
