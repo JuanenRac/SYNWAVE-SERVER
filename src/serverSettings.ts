@@ -38,6 +38,8 @@ interface Spec {
   /** Puts the value of another configuration in force; a setting without it waits for a restart. */
   apply?: (running: Config, next: Config) => void;
   editable?: boolean;
+  /** A text that may be left empty. */
+  emptyOk?: boolean;
   min?: number;
   max?: number;
   choices?: readonly string[];
@@ -168,6 +170,14 @@ const SPECS: readonly Spec[] = [
     get: (c) => c.ews.text, apply: (running, next) => { running.ews.text = next.ews.text; },
   }),
   open({
+    key: "ews.area", group: "ews", type: "text", env: "SYNWAVE_EWS_AREA", max: 32, emptyOk: true,
+    get: (c) => c.ews.area, apply: (running, next) => { running.ews.area = next.ews.area; },
+  }),
+  open({
+    key: "ews.resume", group: "ews", type: "boolean", env: "SYNWAVE_EWS_RESUME",
+    get: (c) => c.ews.resume, apply: (running, next) => { running.ews.resume = next.ews.resume; },
+  }),
+  open({
     key: "ews.max_minutes", group: "ews", type: "integer", env: "SYNWAVE_EWS_MINUTES", min: 1, max: 240, unit: "min",
     get: (c) => c.ews.minutes, apply: (running, next) => { running.ews.minutes = next.ews.minutes; },
   }),
@@ -195,6 +205,10 @@ const SPECS: readonly Spec[] = [
   open({
     key: "stations.orders_per_minute", group: "stations", type: "integer", env: "SYNWAVE_STATION_ORDERS_PER_MINUTE", min: 1, max: 1000,
     get: (c) => c.stationOrdersPerMinute,
+  }),
+  open({
+    key: "stations.mux_control", group: "stations", type: "boolean", env: "SYNWAVE_MUX_CONTROL",
+    get: (c) => c.muxControl.enabled, apply: (running, next) => { running.muxControl.enabled = next.muxControl.enabled; },
   }),
   shown({ key: "stations.reception_url", group: "stations", type: "text", env: "SYNWAVE_RECEPTION_URL", get: (c) => c.reception.url }),
 
@@ -355,7 +369,7 @@ function problem(spec: Spec, value: unknown, env: Env): string | null {
   // eslint-disable-next-line no-control-regex
   if (value.length > (spec.max ?? 256) || /[\u0000-\u001f\u007f]/.test(value)) return "out_of_range";
   // Only an address may be empty, which switches its link off.
-  if (spec.check === undefined) return value === "" ? "out_of_range" : null;
+  if (spec.check === undefined) return value === "" && spec.emptyOk !== true ? "out_of_range" : null;
   return /\s/.test(value) && !value.includes(",") ? "bad_address" : spec.check(value, env);
 }
 
@@ -404,8 +418,14 @@ export class ServerSettings {
   private readonly env: Env;
   private readonly file: JsonFile | null;
   private saved: Map<string, Value>;
+  /**
+   * Saved values this version or installation cannot use (written by a newer version before going back to this one, or
+   * not fitting the environment). They stay in the file, so that they are there again after the next update.
+   */
+  private readonly unused: Map<string, unknown>;
 
-  private constructor(env: Env, config: Config, file: JsonFile | null, saved: Map<string, Value>) {
+  private constructor(env: Env, config: Config, file: JsonFile | null, saved: Map<string, Value>, unused = new Map<string, unknown>()) {
+    this.unused = unused;
     this.env = env;
     this.config = config;
     this.file = file;
@@ -422,6 +442,7 @@ export class ServerSettings {
     if (folder === "") return new ServerSettings(env, plain, null, new Map());
     const file = new JsonFile(folder, SETTINGS_FILE);
     const saved = new Map<string, Value>();
+    const unused = new Map<string, unknown>();
     try {
       const document = file.read();
       const values = isObject(document) && isObject(document.values) ? document.values : {};
@@ -429,7 +450,10 @@ export class ServerSettings {
       for (const [key, value] of Object.entries(values)) {
         const spec = BY_KEY.get(key);
         if (spec?.editable === true && problem(spec, value, env) === null) saved.set(key, value as Value);
-        else warn(`saved setting ${key.slice(0, 64)} is not usable and is left out`);
+        else {
+          unused.set(key, value);
+          warn(`saved setting ${key.slice(0, 64)} is not usable and is left out`);
+        }
       }
     } catch {
       warn("the saved server settings cannot be read; they are set aside");
@@ -440,8 +464,11 @@ export class ServerSettings {
       }
     }
     const fit = fitting(env, saved);
-    for (const key of fit.left) warn(`saved setting ${key} does not fit the environment and is left out`);
-    return new ServerSettings(env, fit.config, file, fit.taken);
+    for (const key of fit.left) {
+      unused.set(key, saved.get(key));
+      warn(`saved setting ${key} does not fit the environment and is left out`);
+    }
+    return new ServerSettings(env, fit.config, file, fit.taken, unused);
   }
 
   /** What a backup carries: the values saved from a client; null without a data folder. */
@@ -472,9 +499,14 @@ export class ServerSettings {
     if (this.saved.get(key) === value) this.change({ [key]: null });
   }
 
-  private put(saved: Map<string, Value>, next: Config): void {
-    this.file?.write({ version: 1, values: Object.fromEntries(saved) });
+  /** Writes the values in use and, unless the change named them, those this version leaves alone. */
+  private write(saved: Map<string, Value>): void {
+    this.file?.write({ version: 1, values: { ...Object.fromEntries(this.unused), ...Object.fromEntries(saved) } });
     this.saved = saved;
+  }
+
+  private put(saved: Map<string, Value>, next: Config): void {
+    this.write(saved);
     for (const spec of SPECS) spec.apply?.(this.config, next);
   }
 
@@ -535,8 +567,8 @@ export class ServerSettings {
       throw refused(Object.keys(changes)[0] as string, "conflict");
     }
     const before = loadConfig(overlay(this.env, this.saved));
-    this.file?.write({ version: 1, values: Object.fromEntries(saved) });
-    this.saved = saved;
+    for (const key of Object.keys(changes)) this.unused.delete(key);
+    this.write(saved);
     return Object.keys(changes).map((key) => {
       const spec = BY_KEY.get(key) as Spec;
       spec.apply?.(this.config, next);

@@ -45,6 +45,12 @@ The server reads the environment; it does not load a file by itself (`.env.examp
 | `SYNWAVE_EWS_TEXT` | `EMERGENCY WARNING` | RDS radio text of a warning, at most 64 characters |
 | `SYNWAVE_EWS_MINUTES` | 30 | Longest time of a warning, 1 to 240 minutes |
 | `SYNWAVE_EWS_FILE` | empty | The `ews_file` of SYNWAVE-BROADCAST: the server writes `on` with the message, or `off`. Empty: no file |
+| `SYNWAVE_EWS_AREA` | empty | Name of the area of a warning, at most 32 characters, added to its text |
+| `SYNWAVE_EWS_RESUME` | 0 | `1` keeps a warning in force through a restart of the server, until its own end time |
+| `SYNWAVE_BROADCASTD_STATUS_FILE` | empty | The `status_file` of `synwave-broadcastd`, shown as `supervision` of `GET /api/broadcast`. Empty: off |
+| `SYNWAVE_MUX_CONTROL` | 0 | `1` switches the remote control of the multiplexer on ([API](API.md)) |
+| `SYNWAVE_MUX_CONTROL_ADDRESS`, `_2` to `_4` | empty | `control_listen` of the multiplexer of that channel, on this computer (`127.0.0.1:9400`) |
+| `SYNWAVE_MUX_CONTROL_TOKEN_FILE`, `_2` to `_4` | empty | File with its `control_token` |
 | `SYNWAVE_BROADCAST_STATUS_FILE` | empty | The `status_file` of SYNWAVE-BROADCAST (`synwave-fm`), shown at `GET /api/broadcast` ([API](API.md)). Empty: off |
 | `SYNWAVE_PANEL_PIN` | 0 | Lets users sign in on the screen of the equipment with a PIN ([API](API.md)) |
 | `SYNWAVE_PANEL_SESSION_S` | 300 | Time without anybody at the screen after which such a session ends, 60 to 1800 s (1 to 30 minutes) |
@@ -85,7 +91,8 @@ An administrator changes part of this configuration from a client ([API](API.md#
 | `system.history_interval_ms` | `SYNWAVE_HISTORY_INTERVAL_MS` | after a restart |
 | `updates.upload`, `updates.github` | `SYNWAVE_UPDATE_UPLOAD`, `SYNWAVE_UPDATE_GITHUB` | at once (installing also needs the update agent of the machine) |
 | `panel.pin` | `SYNWAVE_PANEL_PIN` | at once |
-| `ews.enabled`, `ews.audio`, `ews.text`, `ews.max_minutes` | `SYNWAVE_EWS`, `SYNWAVE_EWS_AUDIO`, `SYNWAVE_EWS_TEXT`, `SYNWAVE_EWS_MINUTES` | at once |
+| `ews.enabled`, `ews.audio`, `ews.text`, `ews.area`, `ews.resume`, `ews.max_minutes` | `SYNWAVE_EWS`, `SYNWAVE_EWS_AUDIO`, `SYNWAVE_EWS_TEXT`, `SYNWAVE_EWS_AREA`, `SYNWAVE_EWS_RESUME`, `SYNWAVE_EWS_MINUTES` | at once |
+| `stations.mux_control` | `SYNWAVE_MUX_CONTROL` | at once |
 | `security.auth_failures_per_minute`, `security.login_failures_per_address` | `SYNWAVE_AUTH_FAILURES_PER_MINUTE`, `SYNWAVE_LOGIN_FAILURES_PER_ADDRESS` | at once |
 | `system.audit_retention_days` (0: never removed) | `SYNWAVE_AUDIT_RETENTION_DAYS` | at once, at the next daily cut |
 | `stations.url` (plain HTTP on this computer) | `SYNWAVE_STATIONS_URL` | at once |

@@ -312,11 +312,11 @@ Off as shipped (`ews.enabled` of the server settings, or `SYNWAVE_EWS=1`). Simul
 | `GET /api/v1/ews` | `read` | `enabled`, `active`, `since`, `until`, `actor`, `audio`, `rds`, `text`, `broadcast`, `max_minutes`, `simulated` |
 | `POST /api/v1/ews` | `programme` | Command `ews.start` or `ews.stop`, target `ews`, `parameters.confirm` true |
 
-While a warning is in force the RDS settings text carries programme type 31, TP and TA, and the warning text in place of the radio text. With the RDS off (`rds` false) that text has no FM signalling. With `SYNWAVE_EWS_FILE` set to the `ews_file` of SYNWAVE-BROADCAST, the server writes `on` and the message there (printable ASCII; accents are dropped), and `off` at its end and at a restart; `broadcast` says `ok`, `failed` or null. With `ews.audio` on, every programme with an emergency file plays it; its selection is kept and comes back when the warning ends. It never arms, activates or mutes the transmitter. It ends by itself after `ews.max_minutes`, when it is switched off and with a restart of the server. On a screen with PIN sign-in only a person signed in with their PIN can launch it; without PIN sign-in the screen asks for its technician code. DAB signalling is not done.
+While a warning is in force the RDS settings text carries programme type 31, TP and TA, and the warning text in place of the radio text. With the RDS off (`rds` false) that text has no FM signalling. With `SYNWAVE_EWS_FILE` set to the `ews_file` of SYNWAVE-BROADCAST, the server writes `on` and the message there (printable ASCII; accents are dropped), and `off` at its end and at a restart; `broadcast` says `ok`, `failed` or null. With `ews.audio` on, every programme with an emergency file plays it; its selection is kept and comes back when the warning ends. It never arms, activates or mutes the transmitter. It ends by itself after `ews.max_minutes`, when it is switched off and with a restart of the server. With `ews.resume` on (off as shipped) a restart does not end it: it is kept in `ews-warning.json` of the data folder and comes back with the same end time; a time that is over, a file that cannot be read or a clock that reads earlier than the launch ends it. With `ews.area` set, the text on air (and `text` of the answer) is the warning text, ` - ` and the area, cut at 64 characters. On a screen with PIN sign-in only a person signed in with their PIN can launch it; without PIN sign-in the screen asks for its technician code. DAB signalling is not done.
 
 ## Figures of SYNWAVE-BROADCAST (`GET /api/broadcast`)
 
-Every role that reads. What `synwave-fm` says it is generating, from its status file (`SYNWAVE_BROADCAST_STATUS_FILE`): `enabled`, `link` (`off`, `ok`, `stale` after 5 s without a new status, `unreadable`), `origin` (`SIMULATED` or `FILE`, never hardware), `age_ms`, `mpx` with its `rds`, `rds_set`, `uecp` and `ews`. A part that is switched off there is null. What the RF analyzer receives is under `/api/analyzer`.
+Every role that reads. What `synwave-fm` says it is generating, from its status file (`SYNWAVE_BROADCAST_STATUS_FILE`): `enabled`, `link` (`off`, `ok`, `stale` after 5 s without a new status, `unreadable`), `origin` (`SIMULATED` or `FILE`, never hardware), `age_ms`, `mpx` with its `rds`, `rds_set`, `uecp` and `ews`. A part that is switched off there is null. `supervision` is the status of `synwave-broadcastd` (`SYNWAVE_BROADCASTD_STATUS_FILE`): `enabled`, `link`, `age_ms`, `state` (`on_air`, `alarms`, `changes`, `packets_sent`, `output_errors`, `tcp_clients`, `tcp_refused`) and `inputs`, each with `input`, `health`, the packet counters, `silent_ms` (null before the first packet), `open` (false while a source that could not be opened is tried again, `input_retry`) and `connected` (TCP sources only, else null). What the RF analyzer receives is under `/api/analyzer`.
 
 ## Programs, streams and input modules
 
@@ -757,6 +757,25 @@ synwave-pair:{"cert":"<sha256>","code":"<code>","origin":"https://host:port","v"
 The app reads `GET /api/pairing/{code}` over HTTPS, pinned to `cert` when there is one, checks the answer agrees with the QR, keeps address and fingerprint and then signs in as always.
 
 **Discovery.** While on, the server listens on UDP `SYNWAVE_DISCOVERY_PORT` (18546) and answers only addresses of the local network, at most 20 times a second. An app broadcasts `{"service":"synwave","v":1,"discover":"<16 to 32 lower-case hex digits>"}`; the answer to the sender is `{"service":"synwave","v":1,"reply":"<the digits>","name":"<host name>","port":443,"version":"x.y.z","cert":"<sha256 or empty>"}`; the address is the one it comes from. The answer is not proof of identity: the app shows the fingerprint or uses the QR.
+
+## Remote control of the multiplexer (`/api/multiplex/control`)
+
+For who may `configure` or `administer`. Off as shipped: `stations.mux_control` (`SYNWAVE_MUX_CONTROL=1`) and, for each multiplex, `SYNWAVE_MUX_CONTROL_ADDRESS` (and `_2` to `_4`), the `control_listen` of `synwave-muxd` on this computer, with `SYNWAVE_MUX_CONTROL_TOKEN_FILE` holding its `control_token`. With the chain service they are written `mux.control_listen` and `mux.control_token` in its settings. Software on a computer: nothing is transmitted.
+
+`GET /api/multiplex/control?channel=1` (120 a minute): `enabled`, `channel`, `channels` (which have an address), `link` (`off`, `ok`, `unreachable`, `not_authorised`), `ensemble` (`label`, `mode` 1 to 4), `subchannels`, `services`, `reconfiguring`, `reconfigurations`, `multiplex_updates`, `multiplex_refused`.
+
+`POST /api/multiplex/control` (60 a minute) takes `order`, `confirm` true, `channel` (1 when left out) and only the fields of the order:
+
+| `order` | Fields |
+|---|---|
+| `label` | `label` (1 to 16, no quotes), `short_label` (up to 8), `sid` (hexadecimal; left out: the ensemble) |
+| `programme_type` | `sid`, `code` (0 to 31, or null to end it) |
+| `announcement` | `cluster` (1 to 255), `on`, and with `on` true `types` (`alarm`, `traffic`, `transport`, `warning`, `news`, `weather`, `event`, `special`, `programme`, `sport`, `finance`) and `subchannel` |
+| `input` | `subchannel`, `on` |
+| `destination` | `destination` (1 to 16), `on` |
+| `reload`, `reconfigure` | none; the multiplexer reads its multiplex file, and announces a new organisation before changing to it |
+
+The answer has `channel` and, for `reload` and `reconfigure`, `updated` and `reconfiguring`. Refusals: `details.reason` `feature_off`, `not_set_up`, `confirmation_required`, `order_not_accepted` (with `field`), `multiplexer_refused` (with `detail`, its own words), `not_answering`, `not_authorised`. Every order is written to the audit. Labels changed here last until the multiplex file changes or the multiplexer starts again.
 
 ## Level calibration of the RF analyzer
 

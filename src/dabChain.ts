@@ -440,3 +440,13 @@ export function readDabApply(config: DabChainConfig, clock: Clock): { link: Chai
     return { link: "ok", apply: null };
   }
 }
+
+/** Whether the multiplexer is changing its organisation while running (`reconfiguration`), as it says itself. */
+export function readDabReconfiguration(config: DabChainConfig, clock: Clock): { reconfiguring: boolean | null; reconfigurations: number | null } {
+  const found = load(config, clock);
+  const mux = found.link === "ok" && isObject(found.document.mux) ? found.document.mux : {};
+  return {
+    reconfiguring: typeof mux.reconfiguring === "boolean" ? mux.reconfiguring : null,
+    reconfigurations: typeof mux.reconfigurations === "number" && Number.isSafeInteger(mux.reconfigurations) && mux.reconfigurations >= 0 ? mux.reconfigurations : null,
+  };
+}

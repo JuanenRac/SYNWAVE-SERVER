@@ -7,7 +7,7 @@
 import express, { type Request, type Response, type Router } from "express";
 import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 import type { Api } from "./api.ts";
-import { readBroadcast } from "./broadcast.ts";
+import { readBroadcast, readSupervision } from "./broadcast.ts";
 import { ApiError } from "./errors.ts";
 import { authorise } from "./security.ts";
 
@@ -25,7 +25,10 @@ export function broadcastRoutes(api: Api): Router {
   router.get("/", reads, (request: Request, response: Response) => {
     try {
       authorise(api.security, api.authenticate(api.clientAddress(request), request.headers.authorization), "read");
-      response.status(200).set("Cache-Control", "no-store").json(api.reply(readBroadcast(api.system.config.broadcastStatusFile, Date.now())).body);
+      const { broadcastStatusFile, broadcastInputsFile } = api.system.config;
+      const now = Date.now();
+      const data = { ...readBroadcast(broadcastStatusFile, now), supervision: readSupervision(broadcastInputsFile, now) };
+      response.status(200).set("Cache-Control", "no-store").json(api.reply(data).body);
     } catch (thrown) {
       refused(response, thrown);
     }

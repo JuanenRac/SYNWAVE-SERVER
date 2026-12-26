@@ -10,7 +10,7 @@
 import { statSync } from "node:fs";
 import { cpus, freemem, loadavg, totalmem } from "node:os";
 import { basename, isAbsolute } from "node:path";
-import { readDabChain, type ChainSubchannel } from "./dabChain.ts";
+import { readDabChain, readDabReconfiguration, type ChainSubchannel } from "./dabChain.ts";
 import { isObject } from "./schema.ts";
 import { ServiceStats } from "./serviceStats.ts";
 import { askStations } from "./stations.ts";
@@ -100,7 +100,7 @@ export class MuxStatus {
       const chain = readDabChain(config, this.system.clock);
       const list = chain.subchannels.map((item) => ({ id: item.id, bitrate_kbps: item.bitrate_kbps, ...subchannelSound(item) }));
       return [{
-        channel: index + 1, link: chain.link, state: chain.state, ensemble: chain.ensemble?.label ?? null, frames: chain.frames, alarms: chain.alarms,
+        channel: index + 1, link: chain.link, state: chain.state, ensemble: chain.ensemble?.label ?? null, frames: chain.frames, alarms: chain.alarms, ...readDabReconfiguration(config, this.system.clock),
         total: list.length, with_sound: list.filter((item) => item.sound === true).length, list,
         edi_destinations: chain.destinations.filter((item) => item.enabled).map((item) => ({ id: item.id, kind: item.kind, packets: item.packets, connected: item.connected })),
       }];

@@ -40,6 +40,9 @@ export interface MultiplexView {
   source_fields?: string[];
 }
 
+/** The sections of multiplex.conf of SYNWAVE-MUX (docs/SIGNALLING.md): the organisation and the signalling. */
+const SECTION = /^\[(?:ensemble|subchannel +([0-9]{1,2})|service +[0-9A-Fa-f]{1,8}|component +[0-9A-Fa-f]{1,8} +[0-9]{1,2}|linkage +[0-9A-Fa-f]{1,3}|frequency +(?:dab|fm|drm|amss) +[0-9A-Fa-f]{1,6}|other_service +[0-9A-Fa-f]{1,8}|change +[0-9A-Fa-f]{1,8} +[0-9]{1,2})\]$/;
+
 /** Why the text is not handed over, or null. The multiplexer makes the real check; this one keeps out what cannot be one. */
 export function multiplexProblem(text: unknown): string | null {
   if (typeof text !== "string" || text === "") return "multiplex must be the text of multiplex.conf.";
@@ -54,12 +57,12 @@ export function multiplexProblem(text: unknown): string | null {
     const where = `Line ${index + 1}: `;
     if (line === "" || line.startsWith("#")) continue;
     if (line.startsWith("[")) {
-      const found = /^\[(ensemble|subchannel +([0-9]{1,2})|service +[0-9A-Fa-f]{1,4})\]$/.exec(line);
+      const found = SECTION.exec(line);
       if (found === null) return `${where}unknown section.`;
       section = line;
-      if (found[1] === "ensemble") ensembles += 1;
-      if (found[2] !== undefined) {
-        const id = Number(found[2]);
+      if (line === "[ensemble]") ensembles += 1;
+      if (found[1] !== undefined) {
+        const id = Number(found[1]);
         if (id > 63 || subchannels.has(id)) return `${where}a sub-channel number from 0 to 63, used once.`;
         subchannels.add(id);
       }

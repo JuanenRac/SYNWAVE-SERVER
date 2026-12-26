@@ -17,6 +17,7 @@ import type { PairingConfig } from "./pairing.ts";
 import { receptionConfigFrom, type ReceptionConfig } from "./reception.ts";
 import { serviceUnitsFrom } from "./serviceStats.ts";
 import type { UpdateConfig } from "./update/manager.ts";
+import { muxControlConfigFrom, type MuxControlConfig } from "./muxControl.ts";
 
 export interface Config {
   host: string;
@@ -44,7 +45,7 @@ export interface Config {
   /** How long a session signed in with a PIN lasts. */
   panelSessionMs: number;
   /** The emergency warning (ews.ts): whether it may be launched, its audio, its text and its longest time. */
-  ews: { enabled: boolean; audio: boolean; text: string; minutes: number; file: string };
+  ews: { enabled: boolean; audio: boolean; text: string; minutes: number; file: string; area: string; resume: boolean; folder: string };
   /** Entries of the audit kept in memory, in the state file and in backups; without a data folder, all there is. */
   auditKept: number;
   /** Days a line of the audit stays in the database; 0: it is never removed. */
@@ -137,6 +138,10 @@ export interface Config {
   outputFiles: string[];
   /** The status file of synwave-fm (SYNWAVE-BROADCAST); empty: none. */
   broadcastStatusFile: string;
+  /** The status file of synwave-broadcastd, the supervision of the inputs; empty: none. */
+  broadcastInputsFile: string;
+  /** The remote control of the multiplexer of each channel; off unless switched on. */
+  muxControl: MuxControlConfig;
   /** The services whose processor and memory are shown, and where the control groups are. */
   serviceUnits: string[];
   cgroupRoot: string;
@@ -165,6 +170,13 @@ function warningText(raw: string): string {
   // eslint-disable-next-line no-control-regex
   if (text.length > 64 || /[\u0000-\u001f\u007f]/.test(text)) throw new Error("SYNWAVE_EWS_TEXT must be at most 64 characters without control codes");
   return text;
+}
+
+/** The name of the area a warning is for, added to its text; empty as shipped. */
+function warningArea(area: string): string {
+  // eslint-disable-next-line no-control-regex
+  if (area.length > 32 || /[\u0000-\u001f\u007f]/.test(area)) throw new Error("SYNWAVE_EWS_AREA must be at most 32 characters without control codes");
+  return area;
 }
 
 function flag(env: Env, name: string): boolean {
@@ -299,6 +311,9 @@ export function loadConfig(env: Env = process.env): Config {
       text: warningText(env.SYNWAVE_EWS_TEXT ?? ""),
       minutes: integer(env, "SYNWAVE_EWS_MINUTES", 30, 1, 240),
       file: env.SYNWAVE_EWS_FILE ?? "",
+      area: warningArea(env.SYNWAVE_EWS_AREA ?? ""),
+      resume: flag(env, "SYNWAVE_EWS_RESUME"),
+      folder: env.SYNWAVE_DATA_DIR ?? "",
     },
     auditKept: integer(env, "SYNWAVE_AUDIT_KEPT", 1000, 100, 10_000),
     auditRetentionDays: integer(env, "SYNWAVE_AUDIT_RETENTION_DAYS", 365, 0, 3650),
@@ -350,6 +365,8 @@ export function loadConfig(env: Env = process.env): Config {
     },
     levelStreams: integer(env, "SYNWAVE_LEVEL_STREAMS", 16, 0, 256),
     broadcastStatusFile: env.SYNWAVE_BROADCAST_STATUS_FILE ?? "",
+    broadcastInputsFile: env.SYNWAVE_BROADCASTD_STATUS_FILE ?? "",
+    muxControl: muxControlConfigFrom(env),
     outputFiles: (env.SYNWAVE_OUTPUT_FILES ?? "").split(",").map((path) => path.trim()).filter(Boolean),
     serviceUnits: serviceUnitsFrom(env.SYNWAVE_SERVICE_UNITS ?? ""),
     cgroupRoot: env.SYNWAVE_CGROUP_ROOT || "/sys/fs/cgroup",

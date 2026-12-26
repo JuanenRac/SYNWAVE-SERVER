@@ -229,3 +229,15 @@ test("who may only read is not shown where the EDI goes or where the audio comes
     for (const [name, value] of Object.entries(held)) if (name.endsWith(".edi_destination")) assert.equal(value, "", `${url} ${name}`);
   }
 });
+
+test("the signalling and packet mode sections of the multiplexer are accepted, in any transmission mode", () => {
+  // docs/examples/multiplex_signalling.conf of SYNWAVE-MUX.
+  const example = readFileSync(new URL("./fixtures/multiplex_signalling.conf", import.meta.url), "utf8");
+  assert.equal(multiplexProblem(example), null);
+  for (const mode of [1, 2, 3, 4]) assert.equal(multiplexProblem(CONF.replace("[ensemble]", `[ensemble]\nmode = ${mode}`)), null);
+  const data = "[service E1C00001]\nlabel = Data\ncomponent = 1 packet\n[component E1C00001 0]\nscid = 1\npacket_address = 1\ndata_type = 60\n";
+  assert.equal(multiplexProblem(`${CONF}\n${data}`), null);
+  for (const section of ["[component 4001]", "[frequency am 1]", "[linkage 10000]", "[other_service]", "[change 4001 x]", "[ensemble 1]", "[anything]"]) {
+    assert.match(multiplexProblem(`${CONF}\n${section}\n`) ?? "", /unknown section/, section);
+  }
+});
