@@ -5,6 +5,7 @@
 // =============================================================================
 // The routes of the API (draft, described in docs/API.md), without the HTTP
 // framework: authentication, roles, commands and their idempotency.
+import { DisplayTime } from "./displayTime.ts";
 import { createHash, randomUUID } from "node:crypto";
 import type { IncomingMessage } from "node:http";
 import { isIP } from "node:net";
@@ -140,6 +141,8 @@ export class Api {
   readonly backups: BackupSchedule;
   /** The roles of each action as an administrator left them. */
   readonly roles: RoleStore;
+  /** The clock the screens show; server.ts starts its time queries. */
+  readonly displayTime: DisplayTime;
   private readonly operations = new Map<string, Operation>();
   private readonly byOperationId = new Map<string, Response>();
   private readonly failures = new Map<string, { count: number; since: number }>();
@@ -147,6 +150,7 @@ export class Api {
   constructor(system: System, security: Security) {
     this.system = system;
     this.security = security;
+    this.displayTime = new DisplayTime(system.config.dataDir === "" ? null : system.config.dataDir);
     this.roles = new RoleStore(security, system.config.dataDir, () => system.config.rolesEdit);
     system.roles = this.roles;
     this.accounts = new Accounts(system.config, system.clock, security.users.map((user) => user.actor));
@@ -548,6 +552,12 @@ export class Api {
         run: (command) => system.clearFault(command.target),
       },
       { method: "GET", path: "/api/v1/clock", permission: "read", run: () => system.clockView() },
+      { method: "GET", path: "/api/v1/time", permission: "read", run: () => this.displayTime.view() },
+      { method: "GET", path: "/api/v1/time/zones", permission: "read", run: () => this.displayTime.zones() },
+      {
+        method: "POST", path: "/api/v1/time", permission: "programme", action: "time.write",
+        target: () => "time", run: (command) => this.displayTime.change(command.parameters),
+      },
       {
         // The command is the order of a person: nothing else in the server sends it.
         method: "POST", path: "/api/v1/clock/holdover/renew", permission: "arm", action: "holdover.renew",
