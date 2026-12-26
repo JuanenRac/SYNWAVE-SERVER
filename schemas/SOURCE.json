@@ -5,6 +5,8 @@
     "catalog/alarm-cases.json": "538ec37ed648c1f434b96982a82c062dda732af72ff369be4960fd210bc21977",
     "catalog/can-cases.json": "31b747309d23a22a85f1ce8facbbe9d3411b9e1e7d100b0dc688774bb8fe5d7e",
     "catalog/can.json": "4dbf744af46af67fc61e563eaa7113af8bc79bc7345844b8772745ca104edcb1",
+    "catalog/equipment-cases.json": "41735e7340ef7e8da2ada6564457c02f0c58a811c6d51be46680a06be75518e5",
+    "catalog/equipment.json": "6487b34bae01f11d3e527c6884bfcff9dcadce4e29220d63e36202be61a433b3",
     "catalog/faults.json": "d3f25ae77c633d932515590ccfb0552ca74200c740867ce3d706618ea2a3d43e",
     "catalog/frame-cases.json": "21c86e7816ded53e0d8f3b39567b3d14bf55ba88c07f79afc81d6d6d93761eb0",
     "catalog/frame.json": "1ee74955935472b868b43907fbaa51871afe6831133e1c08f67276409f67a3df",
@@ -29,7 +31,7 @@
     "conformance/event.json": "c456dee7bafffa852e47c6bd556db3da4268fa05dbff84dbc37ba2a1253573e2",
     "conformance/fault-catalog.json": "7c146b8a7c91efa9f523fec4c1345ad9603b71560601877b3ca1d504bf9be566",
     "conformance/fm-telemetry.json": "0f23e969230ad7da97c528a92d683280f9b3fef58146097358205e4bf3d4d18d",
-    "conformance/model.json": "972155e8974e0e6feadd14f97da85e4ff94b5b0e4ec661ef44ec170bc5d7ef76",
+    "conformance/model.json": "d1afcdebb248ea4bdd06880d218bf048ee6a52f473346a7c8652415e05db13d7",
     "conformance/multiplex-config.json": "bb6d0f975bd4e53aa363925532a7ee80d40b4e80751eff1a76e8c8106c94efc7",
     "conformance/quantity-catalog.json": "acf62bff441b7f7949457d73a2f83010da3f38ddafac134fb71b01ea1129bb40",
     "conformance/settings-catalog.json": "465f2999b823be394992bc0de090de32b2047ccb2405305dcecf8adac8502b26",
@@ -48,10 +50,10 @@
     "telemetry.schema.json": "6d20165bd07bc9a7bf50297f56f8bf1daa311b407069757a8b7cab67861f8c04"
   },
   "openapi": {
-    "synwave-server.yaml": "ac171f0dd6c3187509870eade7bcedbee42891cc119497278528d03a1ecf0629",
+    "synwave-server.yaml": "bdb2b0ff6bd4f18db9b8354f020d16f9446631ee9b5421d20555ea1113b1c54f",
     "synwave-server-async.yaml": "e75093ea8f0c47471f7393b2ed9d49e7689cef441c87ebef8be7afb5434b7044"
   },
   "generated": {
-    "shared.ts": "584d0df988773f94ba78074721f1af88f926eeb9906f25f3ffbfd6dec2ceb6b9"
+    "shared.ts": "7b20350b3024c93c7099476d7fac6ee9322bf31b8f2ed2adafba8d3500c9b2d7"
   }
 }

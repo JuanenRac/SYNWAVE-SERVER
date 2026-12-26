@@ -382,6 +382,17 @@ export class Api {
         run: (command, { identity }) => system.rollbackSettings(identity, settingsPermissionsOf(this.security, identity), command.parameters?.base_generation,
           command.parameters?.confirm),
       },
+      { method: "GET", path: "/api/v1/equipment", permission: "read", run: () => system.equipment.view(system.config.factoryMode) },
+      {
+        // An operation of the factory: only a token of the security file, never an account an administrator can make.
+        method: "POST", path: "/api/v1/equipment", permission: "factory", action: "equipment.set", target: () => "equipment",
+        run: (command, { identity }) => {
+          if (!this.security.users.some((user) => user.actor === identity.actor && user.role === identity.role)) {
+            throw new ApiError("PERMISSION_DENIED");
+          }
+          return system.setEquipment(identity, command.reason, command.parameters ?? {});
+        },
+      },
       { method: "GET", path: "/api/v1/transmitter/level-ceiling", permission: "read", run: () => system.levelCeilingView() },
       {
         method: "POST", path: "/api/v1/transmitter/level-ceiling", permission: "level_ceiling", action: "ceiling.set", target: () => "transmitter",
