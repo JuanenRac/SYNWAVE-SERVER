@@ -2,7 +2,7 @@
   "schema_version": "1.0",
   "ecosystem": "SYNWAVE",
   "name": "SYNWAVE-SERVER",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "role": "API, state and orchestration for every client",
   "stack": "Node.js 22.13+, TypeScript",
   "technologies": [
@@ -18,7 +18,7 @@
   "hardware_bound": false,
   "family": "Platform",
   "parent": "SYNWAVE-CORE",
-  "native_version": "0.1.6",
+  "native_version": "0.1.7",
   "build": "npm ci && npm run build && npm test",
   "notes": "TypeScript server with state, telemetry, alarms, events, configuration transactions, user roles and a draft API. Seen on a bench: it runs on a Raspberry Pi Compute Module 5. The radio part is simulated: there is no FPGA, RF stage or transmitter and nothing is transmitted."
 }
