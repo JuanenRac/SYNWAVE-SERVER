@@ -5,6 +5,7 @@
 // =============================================================================
 // Settings of the USB link with the screen (hmi-bridge), read from the environment. See docs/CONFIGURATION.md.
 import { join } from "node:path";
+import type { PhoneConfig } from "./phone.ts";
 import type { PanelSettings } from "./views.ts";
 
 export interface BridgeConfig {
@@ -23,6 +24,8 @@ export interface BridgeConfig {
   api: boolean;
   /** Events, telemetry and levels pushed to the screen. */
   live: boolean;
+  /** Phones paired with the screen: off as shipped. */
+  phone: PhoneConfig;
   /** Settings given to the screen (CONFIG); null: none. */
   panel: PanelSettings | null;
 }
@@ -56,6 +59,13 @@ export function loadBridgeConfig(env: NodeJS.ProcessEnv): BridgeConfig {
     mute: flag("SYNWAVE_HMI_MUTE", true),
     api: flag("SYNWAVE_HMI_API", false),
     live: flag("SYNWAVE_HMI_LIVE", false),
+    phone: {
+      enabled: flag("SYNWAVE_HMI_PHONE", false),
+      control: flag("SYNWAVE_HMI_PHONE_CONTROL", true),
+      windowS: whole("SYNWAVE_HMI_PHONE_WINDOW_S", 120, 30, 600),
+      // a service manager may name the directory of its state
+      file: env.SYNWAVE_HMI_PHONE_FILE || (env.STATE_DIRECTORY ? join(env.STATE_DIRECTORY, "phones.json") : ""),
+    },
     panel: flag("SYNWAVE_HMI_PANEL_CONFIG", false)
       ? {
           ledEnabled: flag("SYNWAVE_HMI_LED_ENABLED", true),

@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- Phones paired with the screen over its Wi-Fi, off as shipped (`SYNWAVE_HMI_PHONE`): `hmi-bridge` ends an encrypted channel (P-256, HKDF, AES-256-GCM) that the screen only carries, pairs a phone with the code of a short window opened at the screen, keeps and revokes paired phones, and passes their requests to the API with the session of the person, who has the same rights as in any client. `SYNWAVE_HMI_PHONE_CONTROL=0` leaves reading and switching the RF off only. Tests on a PC only; not tried with a screen or a phone.
 - Audio sources of the DAB chain: a backup input with its times, `test:` signals, a stereo alarm and packet data sources, each taken only while the chain service lists it in `source_fields`, and all off unless written. The reading says the backup state and the stereo fault.
 - `GET /api/v1/clock` says `time_quality` (`SYNCED`, `HOLDOVER`, `UNSYNCED`); `SYNWAVE_TIME_HOLDOVER_S` sets how long the time counts as holdover (24 hours).
 
