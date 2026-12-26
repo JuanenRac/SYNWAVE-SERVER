@@ -17,6 +17,7 @@ import { levelsRoutes } from "./levelsRoutes.ts";
 import { maintenanceRoutes, type Maintenance } from "./maintenance.ts";
 import { blackboxRoutes, continuityRoutes, recorderRoutes } from "./equipmentRoutes.ts";
 import { ApiError } from "./errors.ts";
+import { processorRoutes, processorWatch } from "./processorRoutes.ts";
 import { muxControlRoutes } from "./muxControlRoutes.ts";
 import { muxStatusRoutes } from "./muxStatusRoutes.ts";
 import { nodeRoutes } from "./nodeRoutes.ts";
@@ -111,6 +112,7 @@ export function createSynwaveServer(
   app.use("/api/mux-status", muxStatusRoutes(api));
   app.use("/api/multiplex/control", muxControlRoutes(api));
   app.use("/api/broadcast", broadcastRoutes(api));
+  app.use("/api/processor", processorRoutes(api));
   app.use("/api/continuity", continuityRoutes(api));
   app.use("/api/recorder", recorderRoutes(api));
   app.use("/api/blackbox", blackboxRoutes(api));
@@ -143,7 +145,7 @@ export function createSynwaveServer(
   return server;
 }
 
-/** The status is public. Events and telemetry need a token, sent as the first message; no order arrives this way. */
+/** The status is public. The rest needs a token, sent as the first message; no order arrives this way. */
 function attachSockets(server: Server, api: Api): WebSocketServer {
   const sockets = new WebSocketServer({
     server,
@@ -165,6 +167,7 @@ function attachSockets(server: Server, api: Api): WebSocketServer {
     };
     let release: (() => void) | null = null;
     let authorization = "";
+    let meters: ReturnType<typeof processorWatch> | null = null;
     const timeout = setTimeout(() => socket.close(1008, "authentication expected"), AUTH_TIMEOUT_MS);
     socket.on("error", () => socket.terminate());
     socket.on("close", () => {
@@ -173,7 +176,17 @@ function attachSockets(server: Server, api: Api): WebSocketServer {
     });
     socket.on("message", (data) => {
       // Frames that arrive while a refused socket is closing are not looked at.
-      if (release !== null || socket.readyState !== WebSocket.OPEN) return;
+      if (socket.readyState !== WebSocket.OPEN) return;
+      if (release !== null) {
+        // Once signed in, only which meters of the audio processor are watched is read.
+        try {
+          const message = JSON.parse(data.toString()) as unknown;
+          if (isObject(message) && message.type === "meters") meters?.watch(message.unit);
+        } catch {
+          // anything else is ignored
+        }
+        return;
+      }
       let identity: Identity;
       try {
         const message = JSON.parse(data.toString()) as unknown;
@@ -201,7 +214,9 @@ function attachSockets(server: Server, api: Api): WebSocketServer {
         const dab = api.system.simulator.dab();
         if (!ended()) send({ type: "telemetry", readings: api.system.simulator.telemetry(), fm: api.system.simulator.fm(), dab: shown ? dab : hideDestinations(dab) });
       });
+      meters = processorWatch(api, send, () => !ended());
       release = () => {
+        meters?.stop();
         events();
         ticks();
       };

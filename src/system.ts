@@ -36,6 +36,7 @@ import { PreferencesStore } from "./preferences.ts";
 import { EquipmentStore, parseProfile, refusedChanges, type EquipmentProfile } from "./equipment.ts";
 import { ReceptionLinkage } from "./reception.ts";
 import { StationSwitchStore } from "./stationSwitches.ts";
+import { ProcessorStore } from "./processor.ts";
 import { violations } from "./limits.ts";
 import { holdoverRemaining } from "./reference.ts";
 import { factoryValues, settingsCatalog } from "./catalog.ts";
@@ -212,7 +213,7 @@ const CONDITIONS: Record<string, {
   // Notices have not been delivered for a long time: somebody is not being told (see notices.ts).
   NOTIFY_CHANNEL_FAILED: { severity: "WARNING", latched: false, holds: (s) => s.noticesFailing },
   // The disk does not take the state: a restart now would lose the last changes.
-  STATE_NOT_SAVED: { severity: "ERROR", latched: false, holds: (s) => s.saveFailed || s.auditNotSaved || s.history.saveFailed || s.programme.saveFailed || s.grid.saveFailed || s.rds.saveFailed || s.rdsSources.saveFailed || s.power.saveFailed || s.nodes.saveFailed || s.inputs.saveFailed || s.preferences.saveFailed || s.stationSwitches.saveFailed || s.analyzer.alarms.saveFailed },
+  STATE_NOT_SAVED: { severity: "ERROR", latched: false, holds: (s) => s.saveFailed || s.auditNotSaved || s.history.saveFailed || s.programme.saveFailed || s.grid.saveFailed || s.rds.saveFailed || s.rdsSources.saveFailed || s.power.saveFailed || s.nodes.saveFailed || s.inputs.saveFailed || s.preferences.saveFailed || s.stationSwitches.saveFailed || s.processor.saveFailed || s.analyzer.alarms.saveFailed },
 };
 
 /** The level behind an alarm of the limits of a quantity (the first word of its activation condition); null for any other. */
@@ -275,6 +276,7 @@ export class System {
   /** The EDI reception page of this computer. */
   readonly reception: ReceptionLinkage;
   readonly stationSwitches: StationSwitchStore;
+  readonly processor: ProcessorStore;
   /** Handing a multiplex to the DAB chain service; off unless both its files are named. */
   /** One for each multiplex, by channel. */
   private readonly dabMultiplexes: DabMultiplex[];
@@ -381,6 +383,7 @@ export class System {
     this.pairing = new Pairing(config.pairing, clock, config.dataDir);
     this.reception = new ReceptionLinkage(config.reception);
     this.stationSwitches = new StationSwitchStore(config.dataDir, () => clock.wall().getTime());
+    this.processor = new ProcessorStore(config.dataDir, () => clock.wall().getTime());
     this.history = new History(clock, config.dataDir, config.historyIntervalMs, () => Number(this.written["system.history_days"] ?? config.historyDays));
     // Up to 0.0.7 the factory value was 30 days. More than two days of files with nothing chosen is such an installation:
     // it keeps the 30, so that an upgrade removes nothing.
@@ -395,7 +398,7 @@ export class System {
         this.watchAir();
       };
     }
-    if (!restored || this.programme.loadFailed || this.grid.loadFailed || this.rds.loadFailed || this.rdsSources.loadFailed || this.power.loadFailed || this.nodes.loadFailed || this.inputs.loadFailed || this.preferences.loadFailed || this.equipment.loadFailed || this.stationSwitches.loadFailed || this.analyzer.alarms.loadFailed) this.raise("STATE_NOT_RESTORED");
+    if (!restored || this.programme.loadFailed || this.grid.loadFailed || this.rds.loadFailed || this.rdsSources.loadFailed || this.power.loadFailed || this.nodes.loadFailed || this.inputs.loadFailed || this.preferences.loadFailed || this.equipment.loadFailed || this.stationSwitches.loadFailed || this.processor.loadFailed || this.analyzer.alarms.loadFailed) this.raise("STATE_NOT_RESTORED");
   }
 
   /** false when there was a saved state and it could not be used; the file is kept aside. */
