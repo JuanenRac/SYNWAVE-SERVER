@@ -51,7 +51,7 @@ Each action has its own list; no role inherits from another. The key `permission
 | `clear_fault` | no | no | no | yes | yes | no |
 | `audit` | no | no | no | no | yes | yes |
 | `simulate` | no | no | yes | yes | no | no |
-| `programme` | no | yes | yes | no | no | no |
+| `programme` | no | yes | yes | no | yes | no |
 | `administer` | no | no | no | no | yes | no |
 | `arm` | no | yes | no | no | no | no |
 | `transmit` | no | yes | no | no | no | no |

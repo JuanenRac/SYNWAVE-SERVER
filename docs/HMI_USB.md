@@ -1,0 +1,65 @@
+# The screen over USB (`hmi-bridge`)
+
+`dist/hmi-bridge.mjs` is this computer's end of the USB link with the screen of the equipment ([SYNWAVE-HMI](https://github.com/JuanenRac/SYNWAVE-HMI)). It is a program of its own beside the server and talks to it over plain HTTP on `127.0.0.1`, so that users, roles, confirmations, the audit and the switches are those of any other client. **Off as shipped.** Tested on a PC against the screen's own protocol code over a pseudo terminal; not tried on a compute module.
+
+The frames and the messages 1 to 12 are those of `docs/USB_PROTOCOL.md` of SYNWAVE-HMI. This bridge does the work of the `synwave-hmi-link` program of that repository, against the same screen: **run one of the two, never both** on a port.
+
+## Running it
+
+```bash
+SYNWAVE_HMI_USB=1 SYNWAVE_HMI_TOKEN_FILE=/path/hmi.token node dist/hmi-bridge.mjs
+```
+
+On a PC without `systemd`, Windows included, one command starts the server (simulated subsystem, this computer only) and the bridge, with a token made for that run:
+
+```bash
+npm ci
+npm run build
+node tools/run_pc.mjs          # or: node tools/run_pc.mjs COM4
+```
+
+## Settings
+
+| Variable | As shipped | Meaning |
+|---|---|---|
+| `SYNWAVE_HMI_USB` | 0 | 1 runs the link |
+| `SYNWAVE_HMI_PORT` | `auto` | `auto`, a `/dev` path or `COMn` |
+| `SYNWAVE_HMI_SERVER` | `http://127.0.0.1:$SYNWAVE_PORT` | only an address of `127.0.0.1` is taken |
+| `SYNWAVE_HMI_TOKEN_FILE` | `$CREDENTIALS_DIRECTORY/hmi.token` | file that holds only the token of the bridge |
+| `SYNWAVE_HMI_POLL_MS` | 1000 | how often the server is read, 200 to 2000 |
+| `SYNWAVE_HMI_MUTE` | 1 | 0: a mute from the screen is answered as failed |
+| `SYNWAVE_HMI_API` | 0 | 1: requests of the screen to the API |
+| `SYNWAVE_HMI_LIVE` | 0 | 1: events, telemetry and levels pushed to the screen |
+| `SYNWAVE_HMI_PANEL_CONFIG` | 0 | 1: sends `CONFIG` to the screen |
+| `SYNWAVE_HMI_LED_ENABLED`, `_LED_BRIGHTNESS`, `_LED_MAX_CURRENT_MA`, `_LED_REPORT`, `_SESSION_IDLE_S` | 1, 64, 400, 1, 0 | what `CONFIG` carries |
+
+**Port.** `auto` takes `/dev/synwave-hmi` when a `udev` rule made it, else the only serial port with USB vendor `303a` and product `1001`. With two such devices nothing is opened. On Linux the port is set with `stty` (raw, no hang-up on close, so that closing does not reset the screen); on Windows a PowerShell process relays the COM port. A screen silent for 3 s makes the port be opened again, waiting 1 to 30 s.
+
+**The token.** A token of the security file whose role may read and mute (`operator`), marked `"panel": true`: with `SYNWAVE_PANEL_PIN=1` the server then lets it read and mute only, and the screen uses it to sign a person in with their PIN. The bridge uses it for the state, the lists and the mute. It is never sent to the screen and never used for a request of the screen.
+
+## What works with the screen of today
+
+* `STATE` on every change and every second, with a heartbeat; `UNKNOWN` without a token, a server or fresh readings. `"simulated": true` is added while the readings are those of the simulator.
+* The lists of stations, inputs and alarms (`VIEW`, `PAGE_REQ`, `PAGE`).
+* The mute button: `POST /api/v1/rf/inhibit` as any client, written to the audit; `completed` only once the server says the mute was confirmed by a reading. Without a server it is `failed`: use the physical button. It goes through the server, not to the supervisor directly as SYNWAVE-HMI proposes, so that it has its permission and its audit line.
+* `CONFIG` and `LED_STATE`, for a screen that has them.
+
+## Additions to the protocol
+
+For a screen that shows and changes everything over the cable. They are numbered from 32, a screen that does not know them never sends them and drops them, and `HELLO_ACK` says which are on: `{"protocol":1,"api":1,"live":1}`. **SYNWAVE-HMI does not use them yet.**
+
+| Type | Number | Direction | Payload |
+|---|---:|---|---|
+| `API_REQUEST` | 32 | screen to computer | `{"method":"GET"\|"POST","path":"/api/...","authorization":"Bearer ...","body":"text","more":false}` |
+| `API_RESPONSE` | 33 | computer to screen | `{"status":200,"part":0,"more":true,"body":"text"}`, or `{"status":0,"error":"..."}` |
+| `SUBSCRIBE` | 34 | screen to computer | `{"topic":"events"\|"levels"\|"none","authorization":"Bearer ...","rate":5}` |
+| `LIVE` | 35 | computer to screen | `{"part":0,"more":false,"data":"text"}`, or `{"ended":"..."}` |
+
+The command identifier of the frame names the request or the subscription.
+
+* A request is what the screen would send over the network, with its own session: the server decides. A long body is split over several frames with the same identifier; only the first carries `method`, `path` and `authorization`, and all but the last say `more`. An identifier is used once in a session, so an order is never sent twice; after a new greeting nothing asked before is answered.
+* Only paths under `/api/`, only text answers (JSON, CSV), a body of at most 256 kB, an answer of at most 1 MB and 4 requests at a time. Errors: `off`, `bad_request`, `path_not_allowed`, `busy`, `too_large`, `not_text`, `server_unreachable` (an order may or may not have been done: read the state) and `held_back`.
+* After four refused sign-ins in a minute the bridge stops passing requests on (`held_back`), except mute and stop: the server counts them against this computer's own address.
+* `events` carries the messages of `/ws` (snapshot, events, telemetry) and `levels` those of `/api/levels/stream`, at 1 to 10 a second. The server checks the token and ends the channel with the session. What the screen does not take in time is left out, whole messages at a time; the state and the heartbeat go first.
+
+Audit lines do not say whether an order came over USB or over the network, except `screen` for a PIN session.

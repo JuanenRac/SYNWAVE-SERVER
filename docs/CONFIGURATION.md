@@ -121,6 +121,10 @@ All off as shipped. What each does is in [API](API.md).
 | `SYNWAVE_RECORDER`, `_ADDRESS`, `_DIR`, `_MARK_ALARMS` | 0, empty, empty, 0 | the recorder of SYNWAVE-MEDIA on this computer |
 | `SYNWAVE_BLACKBOX_DIR` | empty | folder of the captures of the black box |
 
+## The screen over USB
+
+The program `hmi-bridge` reads the variables `SYNWAVE_HMI_*`, all off as shipped: see [HMI_USB](HMI_USB.md).
+
 ## Restart and analyzer service
 
 | Variable | Default | Meaning |

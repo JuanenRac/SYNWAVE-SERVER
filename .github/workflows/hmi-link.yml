@@ -1,0 +1,56 @@
+# =============================================================================
+# SYNWAVE - screen over USB end to end
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+# GPL-3.0-or-later - see LICENSE
+# =============================================================================
+# Builds the screen's end of the USB link from SYNWAVE-HMI and runs it against the built bridge and server over a
+# pseudo terminal. No screen, no hardware and no RF.
+
+name: Screen over USB
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  end-to-end:
+    name: The screen's code against the bridge
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check out SYNWAVE-HMI
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: JuanenRac/SYNWAVE-HMI
+          path: hmi
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+
+      - name: Build the screen's end
+        run: g++ -std=c++17 -Wall -Wextra -Wpedantic -Werror -I hmi/core tests/hmi/screen_double.cpp -o "$RUNNER_TEMP/screen-double"
+
+      - name: Test
+        env:
+          SYNWAVE_HMI_SCREEN: ${{ runner.temp }}/screen-double
+        run: |
+          npm ci
+          npm run build
+          npx tsx --test tests/hmi-screen.test.ts

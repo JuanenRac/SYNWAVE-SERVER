@@ -163,7 +163,7 @@ export const DEFAULT_PERMISSIONS: Record<Action, readonly Role[]> = {
   clear_fault: ["service", "administrator"],
   audit: ["administrator", "auditor"],
   simulate: ["engineer", "service"],
-  programme: ["operator", "engineer"],
+  programme: ["operator", "engineer", "administrator"],
   administer: ["administrator"],
   arm: ["operator"],
   transmit: ["operator"],
