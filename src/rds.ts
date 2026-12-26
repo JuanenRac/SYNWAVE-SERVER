@@ -9,6 +9,7 @@
 // enable or mute the transmitter, and nothing here is sent to an encoder.
 import { EWS_PTY } from "./ews.ts";
 import { ApiError } from "./errors.ts";
+import { DEFAULT_RDS2, parseRds2, rds2View, type Rds2 } from "./rds2.ts";
 import { localText } from "./programme/time.ts";
 import {
   inForce, isSeconds, DEFAULT_SWITCHES, parseFrames, parseMessages, parseSchedule, parseSwitches, parseSequence, PS_ALIGNS, PS_MODES, PS_TEXT_MAX,
@@ -84,10 +85,12 @@ export interface RdsSettings {
   rds_level: number;
   /** Saved sets of settings, to be applied later. */
   presets: RdsPreset[];
+  /** The plan of the additional carriers of RDS2: kept and shown, sent nowhere. */
+  rds2: Rds2;
 }
 
 /** A preset holds everything but the switches, the presets and the timetable, so that taking one never switches anything on. */
-export type PresetSettings = Omit<RdsSettings, "enabled" | "presets" | "timetable" | "switches">;
+export type PresetSettings = Omit<RdsSettings, "enabled" | "presets" | "timetable" | "switches" | "rds2">;
 export interface RdsPreset {
   name: string;
   settings: PresetSettings;
@@ -102,7 +105,7 @@ export interface RdsDocument {
 export const DEFAULT_RDS: RdsSettings = {
   enabled: false, pi: "", ps: "", radiotext: "", pty: 0, tp: false, music: true, clock_time: false, af: [], follow_programme: true,
   other_stations: [], ps_mode: "static", ps_align: "left", ps_text: "", ps_step: 1, ps_seconds: 2, ps_frames: [], station_name: "", station_language: "en", unknown_text: "", frequency_mhz: 0, source_ids: [], timetable: EMPTY_TIMETABLE, switches: DEFAULT_SWITCHES,
-  rt_messages: [], rt_clear: true, schedule: [], sequence: [], rds_level: 0.03, presets: [],
+  rt_messages: [], rt_clear: true, schedule: [], sequence: [], rds_level: 0.03, presets: [], rds2: DEFAULT_RDS2,
 };
 
 export interface Problem {
@@ -223,9 +226,10 @@ export function parseRdsSettings(given: unknown, base: RdsSettings = DEFAULT_RDS
       if ("enabled" in item.settings || "presets" in item.settings || "timetable" in item.settings || "switches" in item.settings) {
         return report(`${name}.settings`, "holds neither switches, presets nor a timetable");
       }
-      const inside = parseRdsSettings({ ...item.settings, enabled: false, presets: [] });
+      // The plan of RDS2 is of the station: a client that copies the whole settings into a preset has it left out.
+      const inside = parseRdsSettings({ ...item.settings, enabled: false, presets: [], rds2: DEFAULT_RDS2 });
       if ("problems" in inside) return inside.problems.forEach((found) => report(`${name}.${found.field}`, found.problem));
-      const { enabled: _enabled, presets: _presets, timetable: _timetable, switches: _switches, ...kept } = inside.settings;
+      const { enabled: _enabled, presets: _presets, timetable: _timetable, switches: _switches, rds2: _rds2, ...kept } = inside.settings;
       presets.push({ name: label, settings: kept });
     });
   }
@@ -237,6 +241,7 @@ export function parseRdsSettings(given: unknown, base: RdsSettings = DEFAULT_RDS
     switches: parseSwitches(value.switches, report), timetable: parseTimetable(value.timetable, presets.map((preset) => preset.name), report), rt_messages: parseMessages(value.rt_messages, report, text),
     rt_clear: value.rt_clear === true, schedule: parseSchedule(value.schedule, report, text),
     sequence: parseSequence(value.sequence, Array.isArray(others) && others.length > 0, report), rds_level: level as number, presets,
+    rds2: parseRds2(value.rds2, report),
     enabled: flag(value, "enabled"), pi: own, ps: text(value, "ps", 8), radiotext: text(value, "radiotext", 64), pty: type(value),
     tp: flag(value, "tp"), music: flag(value, "music"), clock_time: flag(value, "clock_time"), af: frequencies(value),
     follow_programme: flag(value, "follow_programme"), other_stations: stations,
@@ -449,6 +454,8 @@ export class RdsService {
       encoder_connected: false,
       /** What can be set up here but SYNWAVE-MUX cannot send yet. */
       unsupported: [...UNSUPPORTED],
+      /** The additional carriers of RDS2, in simulation only. */
+      rds2: rds2View(this.settings.rds2),
       /** What the placeholders are filled from. */
       clock: { now: this.clock.wall().toISOString(), time_zone, synchronised: this.equipment().synced },
       frequency_mhz: this.when(time_zone).frequency,

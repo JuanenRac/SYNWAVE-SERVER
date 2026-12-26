@@ -226,6 +226,70 @@ paths:
           $ref: "#/components/responses/InternalFault"
         "503":
           $ref: "#/components/responses/Busy"
+  /api/v1/equipment:
+    get:
+      operationId: getEquipment
+      tags: [read]
+      summary: "What the unit is for, its power model and the functions available"
+      description: "Read by every client to decide what to show. source is default while the factory has fixed nothing: purpose FM_DAB and every function available. A client hides or disables what features says is not available; nothing is removed and no stored value is lost. source unreadable: the stored profile cannot be understood, purpose is null and nothing that goes on air is available until the factory fixes it again. A server without this route has every function."
+      x-synwave-permission: read
+      responses:
+        "200":
+          description: "The equipment profile."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/EquipmentView"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+    post:
+      operationId: setEquipment
+      tags: [commands]
+      summary: "Factory operation: fix the equipment profile"
+      description: "Apart from the normal users: it needs the factory switch of the server, off as shipped (else UNSUPPORTED_CAPABILITY), and the permission factory, which no role holds as shipped (else PERMISSION_DENIED); a session of the screen never has it. Only with the RF read as off and disarmed (else INVALID_STATE with details.reason rf_not_off, or BUSY when it cannot be read). The command needs a reason and parameters.confirm true (else INVALID_STATE with details.reason reason_required or confirmation_required). parameters.profile null goes back to the default. It changes no setting, arms nothing and starts nothing. Once a profile excludes a band, enabling one of its channels answers MODE_NOT_SUPPORTED, and so does arming while one is enabled; a ceiling above power_model.max_level_dbm is refused. Kept across restarts, not changed by a backup, written to the audit."
+      x-synwave-permission: factory
+      x-synwave-action: equipment.set
+      x-synwave-target: equipment
+      x-synwave-parameters:
+        $ref: "#/components/schemas/SetEquipmentParameters"
+      requestBody:
+        $ref: "#/components/requestBodies/Command"
+      responses:
+        "200":
+          description: "Stored; the resource is the equipment profile."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EquipmentAnswer"
+        "400":
+          $ref: "#/components/responses/InvalidSchema"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "422":
+          $ref: "#/components/responses/Unsupported"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+        "503":
+          $ref: "#/components/responses/Busy"
   /api/v1/telemetry:
     get:
       operationId: getTelemetry
@@ -2605,6 +2669,12 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/ErrorEnvelope"
+    Unsupported:
+      description: "UNSUPPORTED_CAPABILITY: this unit, or a switch of its server, does not allow it."
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
     PlanConflict:
       description: "RF_PLAN_CONFLICT: the frequency plan conflicts; nothing is applied and details.errors says why."
       content:
@@ -2928,7 +2998,6 @@ components:
         TIMEOUT: {http: 503, retryable: true}
       x-synwave-reserved-codes:
         LICENSE_DENIED: "No route depends on a licence."
-        MODE_NOT_SUPPORTED: "No route takes a mode apart from the settings, which are refused as a whole."
         PA_ROUTE_UNAVAILABLE: "Nothing chooses an amplifier path yet."
         CALIBRATION_INVALID: "There is no store of calibrations yet."
         INTEGRITY_ERROR: "No route reports a failed integrity check as its own answer yet."
@@ -2941,7 +3010,7 @@ components:
     Action:
       type: string
       description: "What a role may be allowed. Each list is explicit and no role inherits from another."
-      enum: [read, acknowledge, configure, inhibit, clear_fault, audit, simulate, programme, administer, arm, transmit, level_ceiling]
+      enum: [read, acknowledge, configure, inhibit, clear_fault, audit, simulate, programme, administer, arm, transmit, level_ceiling, factory]
     Health:
       type: string
       enum: [UNKNOWN, STARTING, ONLINE, DEGRADED, WARNING, ERROR, CRITICAL, MAINTENANCE, OFFLINE]
@@ -3148,6 +3217,121 @@ components:
         confirm:
           type: boolean
           description: "Needed to raise the ceiling or to set the first one."
+    EquipmentPowerModel:
+      type: object
+      description: "The power model of the unit. null: not set, and nothing is assumed."
+      properties:
+        id:
+          type: [string, "null"]
+          maxLength: 64
+        pa_module_type:
+          type: [string, "null"]
+          maxLength: 32
+        pa_modules:
+          type: [integer, "null"]
+          enum: [1, 2, 3, 4, 6, null]
+        max_fm_w:
+          type: [number, "null"]
+          exclusiveMinimum: 0
+        max_dab_w:
+          type: [number, "null"]
+          exclusiveMinimum: 0
+        max_level_dbm:
+          type: [number, "null"]
+          minimum: -100
+          maximum: 40
+          description: "The highest ceiling of the output level this model allows."
+    EquipmentProfile:
+      type: object
+      required: [purpose]
+      properties:
+        purpose:
+          type: string
+          enum: [FM, DAB, FM_DAB]
+        dac_module:
+          type: [string, "null"]
+          enum: [ECO, PRO, null]
+          description: "ECO does FM or DAB, never both."
+        power_model:
+          $ref: "#/components/schemas/EquipmentPowerModel"
+    EquipmentFeatures:
+      type: object
+      required: [fm, rds, dab, dab_multiplex, dab_streaming, eti_edi, fm_and_dab]
+      properties:
+        fm:
+          type: boolean
+        rds:
+          type: boolean
+        dab:
+          type: boolean
+        dab_multiplex:
+          type: boolean
+        dab_streaming:
+          type: boolean
+        eti_edi:
+          type: boolean
+        fm_and_dab:
+          type: boolean
+    EquipmentView:
+      type: object
+      required: [profile_version, source, revision, purpose, dac_module, power_model, features, outputs, setting_groups, factory_writable, set_by, set_at]
+      properties:
+        profile_version:
+          type: string
+        source:
+          type: string
+          enum: [default, factory, unreadable]
+        revision:
+          type: integer
+          minimum: 0
+        purpose:
+          type: [string, "null"]
+          enum: [FM, DAB, FM_DAB, null]
+        dac_module:
+          type: [string, "null"]
+          enum: [ECO, PRO, null]
+        power_model:
+          $ref: "#/components/schemas/EquipmentPowerModel"
+        features:
+          $ref: "#/components/schemas/EquipmentFeatures"
+        outputs:
+          type: object
+          required: [fm, dab]
+          properties:
+            fm:
+              type: integer
+              minimum: 0
+            dab:
+              type: integer
+              minimum: 0
+        setting_groups:
+          type: array
+          items:
+            type: string
+          description: "The groups of the settings catalog to show."
+        factory_writable:
+          type: boolean
+          description: "The factory switch of the server is on."
+        set_by:
+          type: [string, "null"]
+        set_at:
+          type: [string, "null"]
+          format: date-time
+    SetEquipmentParameters:
+      type: object
+      description: "The parameters of equipment.set."
+      required: [base_revision, profile, confirm]
+      properties:
+        base_revision:
+          type: integer
+          minimum: 0
+        profile:
+          oneOf:
+            - $ref: "#/components/schemas/EquipmentProfile"
+            - type: "null"
+          description: "null: back to the default."
+        confirm:
+          type: boolean
     SimulatorFaultParameters:
       type: object
       description: "The parameters of sim.fault."
@@ -3592,6 +3776,24 @@ components:
                 maxLength: 32
               settings:
                 type: object
+        rds2:
+          $ref: "#/components/schemas/Rds2Plan"
+    Rds2Plan:
+      type: object
+      description: "The plan of the additional carriers of RDS2. Off as shipped, simulation only: no encoder takes it. All RDS carriers together, with 2.0 kHz for the one at 57 kHz, stay within 7.5 kHz. A preset does not hold it."
+      required: [on, levels_khz]
+      properties:
+        "on":
+          type: boolean
+        levels_khz:
+          type: array
+          description: "Peak deviation of the carriers at 66.5, 71.25 and 76 kHz; 0 leaves one out."
+          minItems: 3
+          maxItems: 3
+          items:
+            type: number
+            minimum: 0
+            maximum: 3.5
     RdsEffective:
       type: object
       required: [ps, radiotext, ta, ta_source, altered]
@@ -3666,6 +3868,34 @@ components:
               type: boolean
         frequency_mhz:
           type: [number, "null"]
+        rds2:
+          type: object
+          description: "The plan of the RDS2 carriers as it would be given to an encoder that offers the capability; none does, so applied is false."
+          required: [simulated, applied, capability, carriers, total_khz, order]
+          properties:
+            simulated:
+              type: boolean
+            applied:
+              type: boolean
+            capability:
+              type: string
+            carriers:
+              type: array
+              items:
+                type: object
+                required: [number, khz, level_khz]
+                properties:
+                  number:
+                    type: integer
+                  khz:
+                    type: number
+                  level_khz:
+                    type: number
+            total_khz:
+              type: number
+            order:
+              type: string
+              description: "Lines rds2.on and rds2.level.1 to rds2.level.3, in kHz with one decimal."
         active:
           type: object
           required: [preset, reason]
@@ -4669,6 +4899,19 @@ components:
                   properties:
                     resource:
                       $ref: "#/components/schemas/LevelCeiling"
+    EquipmentAnswer:
+      description: "The answer to equipment.set."
+      allOf:
+        - $ref: "#/components/schemas/Envelope"
+        - type: object
+          properties:
+            data:
+              allOf:
+                - $ref: "#/components/schemas/CommandOutcome"
+                - type: object
+                  properties:
+                    resource:
+                      $ref: "#/components/schemas/EquipmentView"
     SimulatorAnswer:
       description: "The answer to a simulator fault command."
       allOf:

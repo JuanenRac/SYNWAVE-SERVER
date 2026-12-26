@@ -4,7 +4,8 @@
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
 // Data from outside for the station name and the radio text: an MQTT topic, a
-// JSON answer over HTTP, the title of an audio stream or a watched file.
+// JSON answer over HTTP, the title of an audio stream, a line from a TCP server
+// or a watched file.
 // Everything that arrives is untrusted: it is bounded in size, read as text only
 // and turned into the characters of RDS. An address of this computer or of an
 // internal network, like a plain link, needs the administrator. A source only
@@ -14,13 +15,13 @@ import { ApiError } from "./errors.ts";
 import { airable } from "./rds.ts";
 import { fillPlaceholders, type When } from "./rdsPlaceholders.ts";
 import {
-  address, isInternal, mqttClient, PAYLOAD_MAX, readFile, readHttp, readMqttOnce, readStream, SourceError, type SourcePolicy,
+  address, decodeText, isInternal, mqttClient, PAYLOAD_MAX, readFile, readHttp, readMqttOnce, readStream, readTcp, SourceError, type SourcePolicy,
 } from "./rdsReaders.ts";
 import { isObject } from "./schema.ts";
 import type { Clock } from "./simulator.ts";
 import { JsonFile } from "./store.ts";
 
-export const SOURCE_TYPES = ["mqtt", "http", "stream", "file"] as const;
+export const SOURCE_TYPES = ["mqtt", "http", "stream", "tcp", "file"] as const;
 export type SourceType = (typeof SOURCE_TYPES)[number];
 export const SOURCES_MAX = 8;
 const VALUE_MAX = 256;
@@ -30,7 +31,7 @@ export interface Source {
   name: string;
   type: SourceType;
   enabled: boolean;
-  /** mqtt(s) of the broker, or http(s) of the answer or of the stream. */
+  /** mqtt(s) of the broker, http(s) of the answer or of the stream, or tcp://host:port. */
   url: string;
   topic: string;
   /** Where the value is in a JSON answer, such as "now.title" or "songs.0". */
@@ -55,12 +56,18 @@ export interface Source {
   replacements: { from: string; to: string }[];
   /** Writes every word with a capital first, for data that comes all in capitals. */
   title_case: boolean;
+  /** Takes out what is between ( ) or [ ]. */
+  strip_brackets: boolean;
+  /** A shorter item is not shown; 0 shows every one. */
+  min_chars: number;
+  /** An item with one of these words is not shown at all. */
+  hide_words: string[];
 }
 
 export const NEW_SOURCE: Source = {
   id: "", name: "", type: "http", enabled: false, url: "", topic: "", path: "", file: "", username: "", password: "", insecure: false,
   ps_template: "", rt_template: "{artist} - {title}", priority: 1, refresh_s: 10, max_age_s: 60, fallback_ps: "", fallback_rt: "", blocked_words: [],
-  replacements: [], title_case: false,
+  replacements: [], title_case: false, strip_brackets: false, min_chars: 0, hide_words: [],
 };
 
 /** The part of a JSON text named by the path; without a path, the text as it is. */
@@ -80,17 +87,41 @@ export function pick(text: string, path: string): unknown {
   return value;
 }
 
+const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** A word as a whole word: "art" is not found inside "heart". An end that is not a letter or a digit needs no limit. */
+function wordPattern(word: string, flags: string): RegExp {
+  const edge = /[\p{L}\p{N}]/u;
+  const before = edge.test(word.charAt(0)) ? "(?<![\\p{L}\\p{N}])" : "";
+  const after = edge.test(word.charAt(word.length - 1)) ? "(?![\\p{L}\\p{N}])" : "";
+  return new RegExp(`${before}${literal(word)}${after}`, flags);
+}
+
 /** Text without control characters and blocked words, changed as the source says, bounded. */
 function clean(value: unknown, source: Source): string {
   if (typeof value !== "string" && typeof value !== "number") return "";
   let text = String(value).slice(0, VALUE_MAX).replace(/\p{C}+/gu, " ");
-  const change = (from: string, to: string) => {
-    text = text.replace(new RegExp(from.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "giu"), () => to).slice(0, VALUE_MAX);
+  const change = (pattern: RegExp, to: string) => {
+    text = text.replace(pattern, () => to).slice(0, VALUE_MAX);
   };
+  if (source.strip_brackets) {
+    // The innermost first, until none is left.
+    for (let before = ""; before !== text;) {
+      before = text;
+      change(/\([^()]*\)|\[[^[\]]*\]/g, " ");
+    }
+  }
   if (source.title_case) text = text.toLowerCase().replace(/(?<![\p{L}\p{N}'])\p{L}/gu, (letter) => letter.toUpperCase());
-  for (const item of source.replacements) change(item.from, item.to);
-  for (const word of source.blocked_words) change(word, "");
+  for (const item of source.replacements) change(new RegExp(literal(item.from), "giu"), item.to);
+  for (const word of source.blocked_words) change(wordPattern(word, "giu"), "");
   return text.replace(/ {2,}/g, " ").trim();
+}
+
+/** Whether what arrived has a word that hides the whole item. */
+function hidden(value: unknown, source: Source): boolean {
+  if (source.hide_words.length === 0) return false;
+  const parts = isObject(value) ? [value.value, value.artist, value.title] : [value];
+  return parts.some((part) => typeof part === "string" && source.hide_words.some((word) => wordPattern(word, "iu").test(part.slice(0, VALUE_MAX))));
 }
 
 export interface Shown {
@@ -110,12 +141,19 @@ export function compose(source: Source, value: unknown, when: When): Shown {
     title: object !== null ? clean(object.title, source) : split < 0 ? whole : whole.slice(split + 3),
   };
   const raw = object === null ? whole : JSON.stringify(object).slice(0, VALUE_MAX);
+  const item = known.artist === "" && known.title === "" ? whole : `${known.artist}${known.title}`;
+  if (hidden(value, source) || item.length < source.min_chars) return { raw, ps: "", radiotext: "" };
   const fill = (template: string, max: number): string => {
     if (template === "" || (whole === "" && known.artist === "" && known.title === "")) return "";
-    const text = template.split(/(\{(?:artist|title|value)\})/).map((part) => {
+    let missing = false;
+    let text = template.split(/(\{(?:artist|title|value)\})/).map((part) => {
       const name = /^\{(artist|title|value)\}$/.exec(part)?.[1];
-      return name === undefined ? fillPlaceholders(part, when) ?? "" : known[name] as string;
+      if (name === undefined) return fillPlaceholders(part, when) ?? "";
+      if (known[name] === "") missing = true;
+      return known[name] as string;
     }).join("");
+    // Brackets left empty by a part that is missing go too.
+    if (missing) text = text.replace(/\(\s*\)|\[\s*\]/g, "").replace(/ {2,}/g, " ");
     // A separator left over at an end, when a part is missing, goes.
     return airable(text.replace(/^[\s\-:|/]+|[\s\-:|/]+$/g, ""), max);
   };
@@ -154,11 +192,15 @@ export function parseSource(value: unknown, kept?: Source): { source: Source } |
     const item = given[key];
     if (!(typeof item === "number" && Number.isInteger(item) && item >= min && item <= max)) report(key, `must be a whole number from ${min} to ${max}`);
   }
-  const words = given.blocked_words;
-  if (!Array.isArray(words) || words.length > 32 || !words.every((word) => printable(word, 32) && word.trim() !== "")) {
-    report("blocked_words", "must list at most 32 words");
+  for (const key of ["blocked_words", "hide_words"]) {
+    const words = given[key];
+    if (!Array.isArray(words) || words.length > 32 || !words.every((word) => printable(word, 32) && word.trim() !== "")) {
+      report(key, "must list at most 32 words");
+    }
   }
-  if (typeof given.title_case !== "boolean") report("title_case", "must be true or false");
+  for (const key of ["title_case", "strip_brackets"]) if (typeof given[key] !== "boolean") report(key, "must be true or false");
+  const shortest = given.min_chars;
+  if (!(typeof shortest === "number" && Number.isInteger(shortest) && shortest >= 0 && shortest <= 64)) report("min_chars", "must be a whole number from 0 to 64");
   const changes = given.replacements;
   if (!Array.isArray(changes) || changes.length > 16 || !changes.every((item) => isObject(item) && Object.keys(item).length === 2 &&
     printable(item.from, 32) && item.from !== "" && printable(item.to, 32))) {
@@ -290,6 +332,11 @@ export class RdsSources {
 
   private async read(source: Source): Promise<{ text: string; at?: number }> {
     if (source.type === "file") return readFile(source, this.policy);
+    if (source.type === "tcp") {
+      const line = await readTcp(source, this.policy);
+      // "artist<TAB>title" is read as "artist - title"; a JSON line named by a path is left as it came.
+      return { text: source.path === "" ? line.split("\t").map((part) => part.trim()).filter(Boolean).join(" - ") : line };
+    }
     return { text: source.type === "stream" ? await readStream(source, this.policy) : await readHttp(source, this.policy) };
   }
 
@@ -330,7 +377,7 @@ export class RdsSources {
             state.client = client;
             client.on("message", (_topic, payload) => {
               if (payload.length > PAYLOAD_MAX) state.error = "too_large";
-              else this.take(source, state, payload.toString("utf8"), this.clock.wall().getTime());
+              else this.take(source, state, decodeText(payload), this.clock.wall().getTime());
             });
           }
         } else {

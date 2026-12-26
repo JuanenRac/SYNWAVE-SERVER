@@ -253,6 +253,8 @@ With `SYNWAVE_METRICS_TOKEN_SHA256`, `GET /metrics` answers figures in the text 
 | `POST /api/v1/transmitter/activate-request` | `transmit` |
 | `POST /api/v1/transmitter/stop` | `inhibit` |
 | `POST /api/v1/clock/holdover/renew` | `arm` |
+| `GET /api/v1/equipment` | `read` |
+| `POST /api/v1/equipment` | `factory` |
 | `GET /api/v1/transmitter/level-ceiling` | `read` |
 | `POST /api/v1/transmitter/level-ceiling` | `level_ceiling` |
 | `GET /api/v1/programs` | `read` |
@@ -300,6 +302,28 @@ The answer holds `data.command` (`command_id`, `operation_id`, `outcome`: `ACCEP
 Sending the same `command_id` again returns the same answer and does nothing; the same identifier with other content is a conflict. A command whose time differs
 from the server's by more than `SYNWAVE_COMMAND_MAX_AGE_MS` is refused, except a request to mute.
 
+## Equipment profile (`/api/v1/equipment`)
+
+What the unit is for and its power model, as the factory fixed it. `GET` (permission `read`) answers:
+
+| Field | Meaning |
+|---|---|
+| `profile_version`, `revision` | version of the catalog; number to send back as `base_revision` |
+| `source` | `default` (nothing fixed: everything available), `factory`, or `unreadable` |
+| `purpose` | `FM`, `DAB`, `FM_DAB`; null when unreadable |
+| `dac_module` | `ECO`, `PRO` or null |
+| `power_model` | `id`, `pa_module_type`, `pa_modules` (1, 2, 3, 4 or 6), `max_fm_w`, `max_dab_w`, `max_level_dbm`; each null when not set |
+| `features` | `fm`, `rds`, `dab`, `dab_multiplex`, `dab_streaming`, `eti_edi`, `fm_and_dab` (true or false) |
+| `outputs` | `fm` and `dab`: how many outputs to show |
+| `setting_groups` | the groups of the settings catalog to show |
+| `factory_writable`, `set_by`, `set_at` | whether the factory switch is on; who fixed it and when |
+
+A client hides or disables what `features` says is not available. Nothing is removed: the routes stay and stored values are kept.
+
+The server itself refuses, with `MODE_NOT_SUPPORTED`: enabling a channel of an excluded band (settings and going back), arming or activating while one is enabled, and applying a multiplex to a unit without DAB. With `max_level_dbm` set, a higher ceiling of the output level is refused and nothing is armed above it (`INVALID_STATE`, reason `above_equipment_model`). `max_fm_w` and `max_dab_w` are published and not checked: no power is measured or set here.
+
+`POST` is an operation of the factory, apart from the normal users. It needs, all of them: `SYNWAVE_FACTORY_MODE=1` (off as shipped), a token of the security file (never an account or a PIN session) whose role holds the permission `factory` (none does as shipped; `"permissions": {"factory": ["service"]}` in the security file), a `reason` in the command, `confirm` true, and the RF off and disarmed. The command is `equipment.set` on target `equipment` with `base_revision`, `profile` (null goes back to the default) and `confirm`. It is kept in `equipment.json` of the data folder, a backup does not change it, and it is written to the audit with the profile before and after. A stored profile that cannot be read makes nothing that goes on air available until the factory fixes it again. No client can change who holds `factory`.
+
 ## Programme and timetable
 
 The programme is the information that goes with the sound: `service_label` (1 to 16 characters), `short_label` (1 to 8), `radiotext` (up to 64), `dls` (up to 128 bytes of UTF-8), `audio_source` (a name of a-z, 0-9, dot, hyphen, underscore) and `announcements` (a list of `road_traffic`, `transport`, `warning`, `news`, `weather`, `event`, `special_event`, `programme_information`, `sport`, `financial`). No other field is accepted. **The programme is not a configuration transaction and has no way to the transmitter: no timetable, event or override arms, enables or unmutes it.** The server has no link to an encoder or multiplexer yet, so the programme is only kept, shown and announced as events.
@@ -344,6 +368,8 @@ The RDS data of the FM signal: PI, PS (8 characters), radio text (64), PTY, TP, 
 
 With `follow_programme`, the `short_label` of the programme in force is the PS, its `radiotext` is the radio text and `road_traffic` among its `announcements` sets TA. TA is only set for a station with TP. Accents of a programme text are dropped and what RDS cannot carry becomes `?`; `effective.altered` names the fields changed that way. An announcement switched on by hand is not kept over a restart. With `SYNWAVE_DATA_DIR` the settings are kept in `rds.json` and a backup carries them. No event is sent for a change of RDS: clients read the route again. Nothing of this has been checked on a receiver.
 
+`rds2` of the settings is the plan of the three additional carriers of RDS2 (66.5, 71.25 and 76 kHz): `on` and `levels_khz`, one level for each, from 0 (carrier left out) to 3.5 kHz in steps of 0.1, and all RDS carriers together, with 2.0 kHz for the one at 57 kHz, within 7.5 kHz. It is off as shipped and **simulation only**: no encoder takes it, nothing is sent and `encoder_settings` does not change. The `rds2` part of the answer has `simulated`, `applied` (always false), `capability` (`rds2.apply`, which no encoder offers), `carriers`, `total_khz` and `order`, the text `rds2.on` and `rds2.level.1` to `rds2.level.3` that an encoder with that capability would be given. A preset does not hold the plan. The limits are those of the simulation; the deviation allowed on air is set by the rules of each country.
+
 Every feature has a switch in `switches` (`af`, `other_stations`, `ps_modes`, `rt_messages`, `placeholders`, `sequence` on; `schedule`, `timetable`, `sources` off until switched on), and frames, messages, timed texts, slots and sources have their own `enabled`. Switching one off keeps what was set up.
 
 Beside the first fields the settings hold `ps_mode` (`static`, `frames`, `scroll`, `words`, `blocks`), `ps_align`, `ps_text`, `ps_step`, `ps_seconds`, `ps_frames`, `station_name` (what `{station}` stands for), `station_language`, `unknown_text` (a frame or a timed name holds at most 8 characters besides its placeholders, and is cut once filled) and `frequency_mhz` (for `{time}`, `{date}`, `{weekday}`, `{wd}`, `{day_month}`, `{freq}`, `{freq_fm}`, `{freqfm}`, `{fm_freq}`, `{freq_mhz}`), `source_ids`, `timetable` (`week`, `dates`, `default_preset`, `override_preset`, `override_until`, `change_pi`; a slot takes a preset, a dated one goes before the week, then the higher priority; `active` of the answer says what is in force), `rt_messages` (`text`, `also`, `by` time or count, `seconds`, `count`, `every`, `enabled`, `from`, `until`), `rt_clear`, `schedule`, `sequence` (0A, 2A, 14A), `rds_level` (0.01 to 0.06) and `presets`. `unsupported` names what is kept but not sent: SYNWAVE-MUX sends one fixed name and one radio text. What the encoder would take is, for each of the two, the timed message in force, else the data source of highest priority, else the programme, else the fixed text.
@@ -356,7 +382,11 @@ Beside the first fields the settings hold `ps_mode` (`static`, `frames`, `scroll
 | `POST /api/rds/sources` | `configure` | `base_revision`, `sources` (all of them, at most 8); an empty password keeps the stored one while the address is the same |
 | `POST /api/rds/sources/test` | `configure` | `source`: reads it once, without saving it, and answers `ok`, `error` and `shown` (raw value, PS and radio text) |
 
-A source has `id`, `type` (`mqtt`, `http`, `stream`, `file`), `enabled`, `url`, `topic`, `path` (place of the value in JSON), `file`, `username`, `password`, `insecure` (accept a link without TLS), `ps_template` and `rt_template` (`{artist}`, `{title}`, `{value}`, `{station}`, `{date}`, `{time}`), `priority`, `refresh_s`, `max_age_s`, `fallback_ps`, `fallback_rt`, `blocked_words`, `replacements` and `title_case`. Redirects are not followed.
+A source has `id`, `type` (`mqtt`, `http`, `stream`, `tcp`, `file`), `enabled`, `url`, `topic`, `path` (place of the value in JSON), `file`, `username`, `password`, `insecure` (accept a link without TLS), `ps_template` and `rt_template` (`{artist}`, `{title}`, `{value}`, `{station}`, `{date}`, `{time}`), `priority`, `refresh_s`, `max_age_s`, `fallback_ps`, `fallback_rt`, `blocked_words`, `replacements`, `title_case`, `strip_brackets`, `min_chars` and `hide_words`. Redirects are not followed.
+
+A `tcp` source connects to `tcp://host:port` (there is no TLS, so `insecure` has to be ticked), reads one line of at most 4096 bytes and closes: `artist<TAB>title`, `artist - title`, a text, or JSON with `path`. The same rules of internal hosts apply. A text that is not UTF-8 is read as Latin-1, from every kind of source.
+
+The filters are off as a source starts. `strip_brackets` takes out what is between `()` or `[]`; `replacements` change plain text; `blocked_words` takes out whole words, in capitals or not; an item with one of the `hide_words` is not shown at all, nor one of fewer than `min_chars` characters (0 to 64), and then the fallback text counts. Brackets of a template left empty by a missing `{artist}` or `{title}` go too.
 
 ## Emergency warning (EWS)
 

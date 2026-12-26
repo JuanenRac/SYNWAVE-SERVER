@@ -114,6 +114,7 @@ All off as shipped. What each does is in [API](API.md).
 |---|---|---|
 | `SYNWAVE_ROLES_EDIT` | 0 | an administrator may change the roles of each action |
 | `SYNWAVE_ROLES_EDIT_AIR` | 0 | also those of `arm`, `transmit` and `level_ceiling` |
+| `SYNWAVE_FACTORY_MODE` | 0 | the factory may fix the [equipment profile](API.md#equipment-profile-apiv1equipment); it also needs the permission `factory` |
 | `SYNWAVE_CONTINUITY` | 0 | shows the offers of the supervisor after a mains cut or as the reserve |
 | `SYNWAVE_CONTINUITY_PEER_TOKEN_SHA256` | empty | digest of the token the other unit brings |
 | `SYNWAVE_CONTINUITY_PEER_URL`, `_PEER_TOKEN_FILE`, `_PEER_PERIOD_MS` | empty, empty, 2000 | where this unit sends its report |

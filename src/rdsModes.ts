@@ -26,7 +26,7 @@ export const RDS_LEVEL_MAX = 0.06;
 
 /** What can be prepared but SYNWAVE-MUX cannot send yet. */
 export const UNSUPPORTED = [
-  "ps_modes", "ps_align", "rt_messages", "rt_keep_screen", "rtplus", "ptyn", "long_ps", "ecc_lic", "free_groups", "oda", "tmc", "uecp",
+  "ps_modes", "ps_align", "rt_messages", "rt_keep_screen", "rtplus", "ptyn", "long_ps", "ecc_lic", "free_groups", "oda", "tmc", "uecp", "rds2",
   // Data sources not read yet.
   "source_webhook", "source_hls", "source_playout", "source_rss", "source_sensors",
 ] as const;

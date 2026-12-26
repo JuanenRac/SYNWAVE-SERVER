@@ -1,0 +1,221 @@
+{
+  "cases": [
+    {
+      "name": "FM and DAB",
+      "purpose": "FM_DAB",
+      "features": {
+        "fm": true,
+        "rds": true,
+        "dab": true,
+        "dab_multiplex": true,
+        "dab_streaming": true,
+        "eti_edi": true,
+        "fm_and_dab": true
+      },
+      "setting_groups": [
+        "fm",
+        "rds",
+        "audio",
+        "dab",
+        "outputs",
+        "reference",
+        "system"
+      ],
+      "outputs": {
+        "fm": 8,
+        "dab": 4
+      },
+      "changes": {
+        "fm.1.enabled": true,
+        "dab.1.enabled": true
+      },
+      "refused": []
+    },
+    {
+      "name": "FM only",
+      "purpose": "FM",
+      "features": {
+        "fm": true,
+        "rds": true,
+        "dab": false,
+        "dab_multiplex": false,
+        "dab_streaming": false,
+        "eti_edi": false,
+        "fm_and_dab": false
+      },
+      "setting_groups": [
+        "fm",
+        "rds",
+        "audio",
+        "reference",
+        "system"
+      ],
+      "outputs": {
+        "fm": 8,
+        "dab": 0
+      },
+      "changes": {
+        "fm.2.enabled": true,
+        "dab.1.enabled": true,
+        "dab.2.enabled": false
+      },
+      "refused": [
+        "dab.1.enabled"
+      ]
+    },
+    {
+      "name": "DAB only",
+      "purpose": "DAB",
+      "features": {
+        "fm": false,
+        "rds": false,
+        "dab": true,
+        "dab_multiplex": true,
+        "dab_streaming": true,
+        "eti_edi": true,
+        "fm_and_dab": false
+      },
+      "setting_groups": [
+        "audio",
+        "dab",
+        "outputs",
+        "reference",
+        "system"
+      ],
+      "outputs": {
+        "fm": 0,
+        "dab": 4
+      },
+      "changes": {
+        "fm.1.enabled": true,
+        "fm.8.enabled": false,
+        "dab.4.enabled": true
+      },
+      "refused": [
+        "fm.1.enabled"
+      ]
+    },
+    {
+      "name": "purpose unknown",
+      "purpose": null,
+      "features": {
+        "fm": false,
+        "rds": false,
+        "dab": false,
+        "dab_multiplex": false,
+        "dab_streaming": false,
+        "eti_edi": false,
+        "fm_and_dab": false
+      },
+      "setting_groups": [
+        "audio",
+        "reference",
+        "system"
+      ],
+      "outputs": {
+        "fm": 0,
+        "dab": 0
+      },
+      "changes": {
+        "fm.1.enabled": true,
+        "dab.1.enabled": true
+      },
+      "refused": [
+        "dab.1.enabled",
+        "fm.1.enabled"
+      ]
+    }
+  ],
+  "accepted": [
+    {
+      "purpose": "FM"
+    },
+    {
+      "purpose": "DAB",
+      "dac_module": "ECO"
+    },
+    {
+      "purpose": "FM_DAB",
+      "dac_module": "PRO",
+      "power_model": {
+        "id": "model-a",
+        "pa_module_type": "type-a",
+        "pa_modules": 2,
+        "max_fm_w": 1,
+        "max_dab_w": null,
+        "max_level_dbm": -3.5
+      }
+    }
+  ],
+  "refused": [
+    {
+      "name": "no purpose",
+      "profile": {}
+    },
+    {
+      "name": "unknown purpose",
+      "profile": {
+        "purpose": "AM"
+      }
+    },
+    {
+      "name": "ECO does not do both",
+      "profile": {
+        "purpose": "FM_DAB",
+        "dac_module": "ECO"
+      }
+    },
+    {
+      "name": "unknown field",
+      "profile": {
+        "purpose": "FM",
+        "extra": 1
+      }
+    },
+    {
+      "name": "unknown power field",
+      "profile": {
+        "purpose": "FM",
+        "power_model": {
+          "watts": 1
+        }
+      }
+    },
+    {
+      "name": "module count",
+      "profile": {
+        "purpose": "FM",
+        "power_model": {
+          "pa_modules": 5
+        }
+      }
+    },
+    {
+      "name": "power that is not positive",
+      "profile": {
+        "purpose": "FM",
+        "power_model": {
+          "max_fm_w": 0
+        }
+      }
+    },
+    {
+      "name": "text for a number",
+      "profile": {
+        "purpose": "FM",
+        "power_model": {
+          "max_level_dbm": "1"
+        }
+      }
+    },
+    {
+      "name": "long name",
+      "profile": {
+        "purpose": "FM",
+        "power_model": {
+          "id": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        }
+      }
+    }
+  ]
+}

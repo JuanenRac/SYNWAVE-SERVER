@@ -75,7 +75,7 @@ export class RoleStore {
 
   /** Why a list cannot be taken; null when it can. `air` says that the order to arm and transmit may be touched. */
   private problem(action: Action, roles: Role[], air: boolean): string | null {
-    if (action === "administer") return "fixed";
+    if (action === "administer" || action === "factory") return "fixed";
     if (!air && AIR_ACTIONS.includes(action)) return "air_locked";
     if (action === "inhibit" && !this.base.inhibit.every((role) => roles.includes(role))) return "mute_cannot_be_taken";
     if (action === "read" && this.base.read.includes("administrator") && !roles.includes("administrator")) return "administrator_must_read";
@@ -86,7 +86,7 @@ export class RoleStore {
   locked(): Action[] {
     const { enabled, air } = this.settings();
     if (!enabled || this.file === null) return [...ACTIONS];
-    return ACTIONS.filter((action) => action === "administer" || (!air && AIR_ACTIONS.includes(action)));
+    return ACTIONS.filter((action) => action === "administer" || action === "factory" || (!air && AIR_ACTIONS.includes(action)));
   }
 
   view() {
