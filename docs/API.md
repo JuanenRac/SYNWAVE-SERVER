@@ -58,6 +58,60 @@ Each action has its own list; no role inherits from another. The key `permission
 
 `GET /api/v1/me` answers every role. The `auditor` only reads the audit: the status channels and the other routes are closed to it.
 
+### Changing the roles from a client
+
+Off as shipped: `SYNWAVE_ROLES_EDIT=1` and a data folder. It changes which of the six roles may do each action; it adds no role.
+
+`GET /api/admin/roles` (administrator) also answers `editable`, `air_editable`, `locked` (the actions no client can change now), `changed` (those that differ from the security file) and `security_file` (its lists).
+
+`POST /api/admin/roles` (administrator) takes `{"confirm": true, "permissions": {"configure": ["engineer", "operator"]}}`: the whole list of each action named, or `null` to go back to the security file. All of it is taken or nothing, it holds at once for every session and it is written to the audit, one line (`role.permission`) for each action with the list before and after. Refusals carry `details.reason`: `feature_off`, `no_data_folder`, `unknown_action`, `unknown_role`, and
+
+| `reason` | Rule |
+|---|---|
+| `fixed` | who may `administer` never changes |
+| `air_locked` | `arm`, `transmit` and `level_ceiling` also need `SYNWAVE_ROLES_EDIT_AIR=1` |
+| `mute_cannot_be_taken` | `inhibit` may be given to more roles, never taken from one the security file gives it to |
+| `administrator_must_read` | the administrator keeps `read` |
+
+The changed lists are kept in `roles.json` of the data folder and in the backups. They stay in force when the switch is turned off again, so that turning it off never gives back a permission that was taken. A restore takes them under the same switches and names what it left out in `settings_left_out` (`roles.<action>`).
+
+## After a mains cut and the reserve unit (`/api/continuity`)
+
+Off as shipped (`continuity.enabled`, `SYNWAVE_CONTINUITY=1`) and only with `SYNWAVE_BACKEND=supervisor`. The offer is made by the supervisor of SYNWAVE-CONTROL (`docs/CONTINUITY.md` there, with its own settings file, everything off). This server shows it; **no route here arms, activates or mutes**. A person takes an offer with the usual `arm-request` and `activate-request`. Simulation only.
+
+`GET /api/continuity` (permission `read`): `enabled`, `available`, `link` (`off`, `unknown` without a fresh answer, `ok`), `resume` and `standby` (`state`: `off`, `not_applicable`, `refused`, `waiting`, `offered`, `taken`; `reason`: a short English text), `was_on_air_at_cut`, `peer_alarm` (`""`, `PEER_LOST`, `PEER_FAILED`), `take` (`orders`, `arm_enabled`), `peer` (`receives`, `sends`, `sent_ok`, `last_report_at`) and `simulated`. Figures are null without a fresh answer.
+
+Events: `RESUME_OFFERED` (`reason`, `take`), `RESUME_OFFER_ENDED` (`state`, `reason`), `STANDBY_OFFERED`, `STANDBY_OFFER_ENDED`, `PEER_ALARM` and `PEER_ALARM_CLEARED` (`alarm`). A client offers the button only while `state` is `offered`, asks for confirmation and sends the two orders.
+
+`POST /api/continuity/peer` takes the report of the other unit, with the token whose SHA-256 is `SYNWAVE_CONTINUITY_PEER_TOKEN_SHA256` (without it there is no such route; the token opens nothing else): `on_air`, `failed`, `muted`, `local_only` (booleans) and `config_revision`, every one and nothing else. It goes to the supervisor and orders nothing. The audit gets a line (`continuity.peer`) when what the other unit says changes. With `SYNWAVE_CONTINUITY_PEER_URL` and `SYNWAVE_CONTINUITY_PEER_TOKEN_FILE` this unit sends its own every `SYNWAVE_CONTINUITY_PEER_PERIOD_MS` (2000), over `https` unless it is this computer, and nothing while it cannot read its own state whole. The supervisor counts the other unit as lost after its `peer_timeout_s`.
+
+## Recorder of what goes on the air (`/api/recorder`)
+
+`synwave-recordd` of SYNWAVE-MEDIA records on its own, as its settings file says. Off here as shipped (`recorder.enabled`, `SYNWAVE_RECORDER=1`), with `SYNWAVE_RECORDER_ADDRESS` (its `api_listen`, this computer only) and, to hand over files, `SYNWAVE_RECORDER_DIR` (its `directory`, readable by the server). This server does not start, stop or configure the recorder.
+
+| Route | Who | Content |
+|---|---|---|
+| `GET /api/recorder` | `read` | `enabled`, `link` (`off`, `ok`, `unreachable`), `downloads`, `mark_alarms`, `marks_lost`, `bytes`, `dropped_bytes`, `errors`, `stopped_no_space`, `marks`, `audio_codec`, `audio_fallback` |
+| `GET /api/recorder/list?from_ms=&to_ms=&stream=` | `read` | `items` (`file`, `stream`, `start_ms`, `end_ms`, `bytes`, `complete`, `marked`), at most 200, and `next_from_ms` |
+| `GET /api/recorder/marks?from_ms=&to_ms=` | `read` | `items` (`t_ms`, `source`, `text`) and `next_from_ms` |
+| `POST /api/recorder/mark` | `acknowledge` | `text` (1 to 80; quotes and backslashes become spaces), `t_ms` |
+| `POST /api/recorder/export` | `configure` or `administer` | `confirm` true, `name`, `from_ms`, `to_ms`, `stream`; the answer names the `folder`, with its `manifest.json` |
+| `GET /api/recorder/file?name=<file>` | `configure`, `administer` or `audit` | one `file` of the list, or `export/<name>/<file>`; ranges are answered |
+
+Times are Unix milliseconds. Refusals: `feature_off`, `not_answering`, `recorder_refused` (with `detail`), `confirmation_required`. Orders and downloads are written to the audit. With `recorder.mark_alarms` the server adds a mark for each alarm of severity ERROR or CRITICAL and for the start and end of an emergency warning.
+
+## Black box (`/api/blackbox`)
+
+The captures the supervisor writes at a fault. Off as shipped: `SYNWAVE_BLACKBOX_DIR` names its folder (`blackbox/` of its state folder). The server never writes or removes a capture.
+
+| Route | Who | Content |
+|---|---|---|
+| `GET /api/blackbox` | `read` | `enabled`, `readable`, `captures` (newest first, at most 200: `id`, `cause`, `fault_ms`, `complete`, `simulated`, `bytes`, `written_at`, `kept`) and `supervisor` (`last`, `capturing`, `write_errors`, or null) |
+| `GET /api/blackbox/{id}` | `read` | the file, one JSON object a line |
+| `POST /api/blackbox/{id}/keep` | `acknowledge` | `keep` true or false; needs a folder the server can write (`not_writable` otherwise) |
+
+`fault_ms` is the clock of the supervisor, not the time of day; show `written_at` for that. A new capture is announced with `BLACKBOX_CAPTURED` (`id`).
+
 ## Audit chain
 
 Each entry carries `prev_hash`, the hash of the entry before, and `hash`, the SHA-256 of `prev_hash` followed by the entry without its hash as JSON with sorted keys and no spaces. With a data folder every entry is written to the database (`synwave.db`) as it happens and stays there for `SYNWAVE_AUDIT_RETENTION_DAYS`; `GET /api/v1/audit/events` answers the newest `SYNWAVE_AUDIT_KEPT` of them. `GET /api/v1/audit/verify` walks the whole trail and says where the chain breaks (`broken_at`, counted from the oldest line kept), a removed first line included; it repairs nothing and stops nothing. Once a day the lines older than their time are removed, never the newest `SYNWAVE_AUDIT_KEPT`, and an `audit.cut` line says how many went and the hash of the last one. Entries written by an earlier version have no hash and are counted as `unsealed`. Restoring a backup that brings other lines adds them after the newest one, followed by an `audit.merge` line that names that hash (without a data folder the merged trail is chained again). The chain detects a changed, removed or moved line; it does not protect against somebody who can write the whole file and seal it again, and dropping the newest lines shows only against a `head` noted outside.
@@ -92,6 +146,7 @@ These routes are not part of `/api/v1` nor of the radio contract of SYNWAVE-CORE
 | `POST /api/auth/sessions/close` | the user | `id` of one of their sessions, or `others`: true for all but the one that asks |
 | `GET /api/admin/sessions` | administrator | the open sessions of everybody |
 | `GET /api/admin/roles` | administrator | the actions, and for each role what it may do and who has it |
+| `POST /api/admin/roles` | administrator | `confirm`, `permissions`; off as shipped |
 | `GET /api/admin/users` | administrator | |
 | `POST /api/admin/users` | administrator | `name`, `role`, `password` |
 | `POST /api/admin/users/{name}` | administrator | any of `role`, `disabled`, `password`, `reset_two_factor`; not on oneself |
@@ -108,7 +163,7 @@ Whatever the role, a PIN session may at most read, acknowledge, write the settin
 
 A token of the security file with `"panel": true` is the one of the screen: while PINs are on it may only read and request a mute or a stop, so that everything else goes with the session of a person.
 
-The `id` of a session only names it in these lists: it cannot be used to sign in. `GET /api/admin/roles` answers the lists as the security file leaves them; no route changes them.
+The `id` of a session only names it in these lists: it cannot be used to sign in. `GET /api/admin/roles` answers the lists in force; see [Changing the roles from a client](#changing-the-roles-from-a-client).
 
 ### Recovery codes
 

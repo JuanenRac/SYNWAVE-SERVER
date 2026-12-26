@@ -18,6 +18,8 @@ import { receptionConfigFrom, type ReceptionConfig } from "./reception.ts";
 import { serviceUnitsFrom } from "./serviceStats.ts";
 import type { UpdateConfig } from "./update/manager.ts";
 import { muxControlConfigFrom, type MuxControlConfig } from "./muxControl.ts";
+import { continuityConfigFrom, type ContinuityConfig } from "./continuity.ts";
+import { recorderConfigFrom, type RecorderConfig } from "./recorder.ts";
 
 export interface Config {
   host: string;
@@ -142,6 +144,14 @@ export interface Config {
   broadcastInputsFile: string;
   /** The remote control of the multiplexer of each channel; off unless switched on. */
   muxControl: MuxControlConfig;
+  /** Changing the roles of the actions from a client; off unless switched on, and the air actions apart. */
+  rolesEdit: { enabled: boolean; air: boolean };
+  /** The offers after a mains cut and as the reserve unit; off unless switched on. */
+  continuity: ContinuityConfig;
+  /** The recorder of what goes on the air; off unless switched on. */
+  recorder: RecorderConfig;
+  /** The folder of the captures of the black box; empty: they are not shown. */
+  blackboxDir: string;
   /** The services whose processor and memory are shown, and where the control groups are. */
   serviceUnits: string[];
   cgroupRoot: string;
@@ -367,6 +377,10 @@ export function loadConfig(env: Env = process.env): Config {
     broadcastStatusFile: env.SYNWAVE_BROADCAST_STATUS_FILE ?? "",
     broadcastInputsFile: env.SYNWAVE_BROADCASTD_STATUS_FILE ?? "",
     muxControl: muxControlConfigFrom(env),
+    rolesEdit: { enabled: flag(env, "SYNWAVE_ROLES_EDIT"), air: flag(env, "SYNWAVE_ROLES_EDIT_AIR") },
+    continuity: continuityConfigFrom(env),
+    recorder: recorderConfigFrom(env),
+    blackboxDir: env.SYNWAVE_BLACKBOX_DIR ?? "",
     outputFiles: (env.SYNWAVE_OUTPUT_FILES ?? "").split(",").map((path) => path.trim()).filter(Boolean),
     serviceUnits: serviceUnitsFrom(env.SYNWAVE_SERVICE_UNITS ?? ""),
     cgroupRoot: env.SYNWAVE_CGROUP_ROOT || "/sys/fs/cgroup",

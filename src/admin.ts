@@ -180,13 +180,14 @@ export function adminRoutes(api: Api): Router {
   });
   route("get", "/admin/sessions", "session.view", "administrator", ({ token }) => ({ sessions: accounts.openSessions(token) }));
 
-  /** What each role may do, as the security file leaves it, and who has it. Only read: the lists are changed in that file. */
-  route("get", "/admin/roles", "role.view", "administrator", () => {
+  /** What each role may do, who has it and what a client may change (roles.ts). */
+  const roles = () => {
     const people = [
       ...accounts.list().map((user) => ({ actor: user.name, role: user.role, kind: "user", disabled: user.disabled })),
       ...api.security.users.map((user) => ({ actor: user.actor, role: user.role, kind: "token", disabled: false })),
     ];
     return {
+      ...api.roles.view(),
       actions: ACTIONS,
       roles: ROLES.map((role) => ({
         role,
@@ -194,6 +195,17 @@ export function adminRoutes(api: Api): Router {
         users: people.filter((person) => person.role === role).map(({ role: _role, ...person }) => person),
       })),
     };
+  };
+  route("get", "/admin/roles", "role.view", "administrator", roles);
+  route("post", "/admin/roles", "role.change", "administrator", ({ identity, fields }) => {
+    confirmed(fields);
+    for (const change of api.roles.change(fields.permissions)) {
+      api.system.record({
+        actor: identity.actor, role: identity.role, action: "role.permission", target: change.action, outcome: "ACCEPTED",
+        reason: `${change.from.join(",") || "nobody"} -> ${change.to.join(",") || "nobody"}`,
+      });
+    }
+    return roles();
   });
 
   const users = () => ({ available: accounts.available, users: accounts.list() });

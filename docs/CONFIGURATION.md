@@ -93,6 +93,8 @@ An administrator changes part of this configuration from a client ([API](API.md#
 | `panel.pin` | `SYNWAVE_PANEL_PIN` | at once |
 | `ews.enabled`, `ews.audio`, `ews.text`, `ews.area`, `ews.resume`, `ews.max_minutes` | `SYNWAVE_EWS`, `SYNWAVE_EWS_AUDIO`, `SYNWAVE_EWS_TEXT`, `SYNWAVE_EWS_AREA`, `SYNWAVE_EWS_RESUME`, `SYNWAVE_EWS_MINUTES` | at once |
 | `stations.mux_control` | `SYNWAVE_MUX_CONTROL` | at once |
+| `continuity.enabled` | `SYNWAVE_CONTINUITY` | at once |
+| `recorder.enabled`, `recorder.mark_alarms` | `SYNWAVE_RECORDER`, `SYNWAVE_RECORDER_MARK_ALARMS` | at once |
 | `security.auth_failures_per_minute`, `security.login_failures_per_address` | `SYNWAVE_AUTH_FAILURES_PER_MINUTE`, `SYNWAVE_LOGIN_FAILURES_PER_ADDRESS` | at once |
 | `system.audit_retention_days` (0: never removed) | `SYNWAVE_AUDIT_RETENTION_DAYS` | at once, at the next daily cut |
 | `stations.url` (plain HTTP on this computer) | `SYNWAVE_STATIONS_URL` | at once |
@@ -102,7 +104,21 @@ An administrator changes part of this configuration from a client ([API](API.md#
 
 An address is checked like the variable it stands for: a channel also needs what goes with it (key file, sender, token), which is given where the server is installed. Where a password or token is set (analyzer, broker, mail), an address from a client can only stay on the computer the environment names, or come to this one.
 
-The rest is shown and not changed from a client: the address and port, the allowed origins and the proxy, arming from the screen, the reception address, the backend, arming, the output ceiling, the simulator and the restart. They are set where the server is installed. No password, token, key or path of one is ever answered or saved by a client.
+The rest is shown and not changed from a client: changing roles, the token and address of the other unit, the folder of the black box, the address and port, the allowed origins and the proxy, arming from the screen, the reception address, the backend, arming, the output ceiling, the simulator and the restart. They are set where the server is installed. No password, token, key or path of one is ever answered or saved by a client.
+
+## Roles, continuity, recorder and black box
+
+All off as shipped. What each does is in [API](API.md).
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `SYNWAVE_ROLES_EDIT` | 0 | an administrator may change the roles of each action |
+| `SYNWAVE_ROLES_EDIT_AIR` | 0 | also those of `arm`, `transmit` and `level_ceiling` |
+| `SYNWAVE_CONTINUITY` | 0 | shows the offers of the supervisor after a mains cut or as the reserve |
+| `SYNWAVE_CONTINUITY_PEER_TOKEN_SHA256` | empty | digest of the token the other unit brings |
+| `SYNWAVE_CONTINUITY_PEER_URL`, `_PEER_TOKEN_FILE`, `_PEER_PERIOD_MS` | empty, empty, 2000 | where this unit sends its report |
+| `SYNWAVE_RECORDER`, `_ADDRESS`, `_DIR`, `_MARK_ALARMS` | 0, empty, empty, 0 | the recorder of SYNWAVE-MEDIA on this computer |
+| `SYNWAVE_BLACKBOX_DIR` | empty | folder of the captures of the black box |
 
 ## Restart and analyzer service
 
