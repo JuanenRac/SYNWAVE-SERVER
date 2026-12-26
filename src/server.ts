@@ -28,6 +28,7 @@ const system = new System(config);
 // Subscribed before the first reading of the loop, so that no new alarm goes untold.
 const notices = anyChannel(config.notices) ? new Notices(system, config.notices) : null;
 const api = new Api(system, loadSecurity(config.securityFile));
+api.displayTime.start();
 const maintenance: Maintenance = {
   log, restart: () => process.exit(RESTART_EXIT), restartMinUptimeS: RESTART_MIN_UPTIME_S, analyzer: AnalyzerService.from(process.env),
 };

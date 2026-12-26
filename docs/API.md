@@ -6,6 +6,15 @@ Nothing is ever transmitted. Arming and activating exist only towards the simula
 
 Configuration transactions are set in the environment (see `.env.example`): `SYNWAVE_TXN_ENABLED` switches them, `SYNWAVE_TXN_MAX_SETTINGS` and `SYNWAVE_TXN_MAX_OPEN` limit them, `SYNWAVE_TXN_LIMITS_FILE` names a JSON file with a rule for each setting that validation checks, and `SYNWAVE_TXN_AUTO_REVERT` puts the old settings back after a failed commit.
 
+## Clock of the screens
+
+`GET /api/v1/time` answers `synced`, `source` (`internet`, `system` or null), `utc_ms` (null when not synced), `zone`,
+`zone_chosen` ("" is the zone of the computer), `machine_zone`, `offset_minutes`, `internet` and `ntp_server`.
+`GET /api/v1/time/zones` lists the IANA zones. `POST /api/v1/time`, a command with `action` `time.write` and `target` `time`
+(permission `programme`), takes `zone`, `internet` and `ntp_server` in its parameters; they are kept in
+`SYNWAVE_DATA_DIR`. The server never sets the clock of the computer: the internet time is an SNTP query used for this
+answer only, and a system clock counts as right only where systemd-timesyncd says so.
+
 ## Contract
 
 The routes, schemas, error catalogue and safety rules are described in OpenAPI in SYNWAVE-CORE (`openapi/synwave-server.yaml`), which is the reference. `schemas/synwave-server.yaml` is a copy made by `tools/sync_contracts.py`, and `tests/openapi.test.ts` fails when a route of the server is not in it, when a route of it is not answered, or when a permission, a command action or an error code differs.

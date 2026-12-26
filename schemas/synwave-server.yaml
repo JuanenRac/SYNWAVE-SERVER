@@ -1752,6 +1752,83 @@ paths:
           $ref: "#/components/responses/InternalFault"
         "503":
           $ref: "#/components/responses/Busy"
+  /api/v1/time:
+    get:
+      operationId: getDisplayTime
+      tags: [read]
+      summary: "The clock of the screens"
+      description: "The time and the time zone a screen shows. synced says whether the time can be trusted: from an SNTP query (internet) or a system clock that says it is synchronised (system). Without either, utc_ms is null. The clock of the computer is never set."
+      x-synwave-permission: read
+      responses:
+        "200":
+          description: "The clock of the screens."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DisplayTimeAnswer"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+    post:
+      operationId: setDisplayTime
+      tags: [commands]
+      summary: "Choose the time zone and the internet time of the screens"
+      description: "Changes zone, internet or ntp_server, at least one of them."
+      x-synwave-permission: programme
+      x-synwave-action: time.write
+      x-synwave-target: time
+      x-synwave-parameters:
+        $ref: "#/components/schemas/DisplayTimeParameters"
+      requestBody:
+        $ref: "#/components/requestBodies/Command"
+      responses:
+        "200":
+          description: "The clock of the screens."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DisplayTimeCommandAnswer"
+        "400":
+          $ref: "#/components/responses/InvalidSchema"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+  /api/v1/time/zones:
+    get:
+      operationId: getTimeZones
+      tags: [read]
+      summary: "The time zones that can be chosen"
+      description: "The IANA names the server knows, UTC first."
+      x-synwave-permission: read
+      responses:
+        "200":
+          description: "The clock of the screens."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TimeZonesAnswer"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalFault"
   /api/v1/sim/faults:
     post:
       operationId: setSimulatorFault
@@ -4318,6 +4395,73 @@ components:
           type: [string, "null"]
           format: date
           description: "When the range is expected to run out at the present drift; null when it cannot be told: no reading, no drift, or more than a hundred years ahead."
+    DisplayTimeView:
+      type: object
+      required: [synced, source, utc_ms, zone, zone_chosen, machine_zone, offset_minutes, internet, ntp_server]
+      properties:
+        synced:
+          type: boolean
+        source:
+          type: [string, "null"]
+          enum: [internet, system, null]
+        utc_ms:
+          type: [integer, "null"]
+          description: "Milliseconds since 1970; null when not synced."
+        zone:
+          type: string
+        zone_chosen:
+          type: string
+          description: "Empty: the zone of the computer."
+        machine_zone:
+          type: string
+        offset_minutes:
+          type: integer
+          description: "Added to UTC to have the local time of the zone now, summer time included."
+        internet:
+          type: boolean
+        ntp_server:
+          type: string
+    DisplayTimeParameters:
+      type: object
+      description: "The parameters of time.write."
+      properties:
+        zone:
+          type: string
+        internet:
+          type: boolean
+        ntp_server:
+          type: string
+    DisplayTimeAnswer:
+      allOf:
+        - $ref: "#/components/schemas/Envelope"
+        - type: object
+          properties:
+            data:
+              $ref: "#/components/schemas/DisplayTimeView"
+    DisplayTimeCommandAnswer:
+      allOf:
+        - $ref: "#/components/schemas/Envelope"
+        - type: object
+          properties:
+            data:
+              allOf:
+                - $ref: "#/components/schemas/CommandOutcome"
+                - type: object
+                  properties:
+                    resource:
+                      $ref: "#/components/schemas/DisplayTimeView"
+    TimeZonesAnswer:
+      allOf:
+        - $ref: "#/components/schemas/Envelope"
+        - type: object
+          properties:
+            data:
+              type: object
+              properties:
+                zones:
+                  type: array
+                  items:
+                    type: string
     LocalOnly:
       type: object
       description: "The local only lock, set on the unit itself. A lock that cannot be read is taken as set."
