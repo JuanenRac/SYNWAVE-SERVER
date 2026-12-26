@@ -1991,6 +1991,67 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/InternalFault"
+  /api/v1/ews:
+    get:
+      operationId: getEws
+      tags: [rds]
+      summary: "The emergency warning (EWS)"
+      description: "Whether the warning is switched on (off as shipped) and the one in force. Everything is simulated: nothing is transmitted by it."
+      x-synwave-permission: read
+      responses:
+        "200":
+          description: "The warning."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/Ews"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalFault"
+    post:
+      operationId: orderEws
+      tags: [rds]
+      summary: "Launch or end the emergency warning"
+      description: "Two actions on one route: ews.start and, to end it, ews.stop (x-synwave-also-action). parameters carry confirm true (else INVALID_STATE with details.reason confirmation_required). ews.start is INVALID_STATE with details.reason feature_off while the warning is switched off, and already_active while one is in force; ending is taken also when it is switched off. On FM the RDS carries programme type 31 and the warning text, and the programmes with an emergency file play it when the warning audio is switched on. It never arms, activates or mutes the transmitter. It ends by itself after its longest time and with a restart of the server."
+      x-synwave-permission: programme
+      x-synwave-action: ews.start
+      x-synwave-also-action: ews.stop
+      x-synwave-target: ews
+      x-synwave-parameters:
+        $ref: "#/components/schemas/EwsParameters"
+      requestBody:
+        $ref: "#/components/requestBodies/Command"
+      responses:
+        "200":
+          description: "Done; the resource is the warning."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EwsAnswer"
+        "400":
+          $ref: "#/components/responses/InvalidSchema"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalFault"
   /api/v1/dab/multiplex:
     get:
       operationId: getDabMultiplex
@@ -3637,6 +3698,64 @@ components:
           maximum: 60
         station:
           type: string
+    Ews:
+      type: object
+      required: [enabled, active, since, until, actor, audio, rds, text, broadcast, max_minutes, simulated]
+      properties:
+        enabled:
+          type: boolean
+          description: "The warning is switched on in the settings of the server."
+        active:
+          type: boolean
+        since:
+          type: [string, "null"]
+          format: date-time
+        until:
+          type: [string, "null"]
+          format: date-time
+        actor:
+          type: [string, "null"]
+          description: "Who launched the warning in force."
+        audio:
+          type: boolean
+          description: "Programmes with an emergency file play it during a warning."
+        rds:
+          type: boolean
+          description: "The RDS is on; without it a warning has no FM signalling."
+        text:
+          type: string
+          maxLength: 64
+        broadcast:
+          type: [string, "null"]
+          enum: [ok, failed, null]
+          description: "The order file for SYNWAVE-BROADCAST; null when none is set up."
+        max_minutes:
+          type: integer
+          minimum: 1
+          maximum: 240
+        simulated:
+          const: true
+    EwsParameters:
+      type: object
+      description: "The parameters of ews.start and ews.stop."
+      required: [confirm]
+      properties:
+        confirm:
+          type: boolean
+          description: "true: the person confirmed it."
+    EwsAnswer:
+      description: "The answer to an order of the emergency warning."
+      allOf:
+        - $ref: "#/components/schemas/Envelope"
+        - type: object
+          properties:
+            data:
+              allOf:
+                - $ref: "#/components/schemas/CommandOutcome"
+                - type: object
+                  properties:
+                    resource:
+                      $ref: "#/components/schemas/Ews"
     RdsAnswer:
       description: "The answer to a command of RDS."
       allOf:

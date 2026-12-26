@@ -90,6 +90,8 @@ interface Order {
   path: string;
   permission: Action;
   action: string;
+  /** A second action the same route takes, for an order and its ending. */
+  also?: string;
   /** The target the command has to name. */
   target: (params: string[], parameters: Record<string, unknown>) => string | undefined;
   run: (command: Command, context: Context) => unknown;
@@ -448,6 +450,14 @@ export class Api {
         target: () => "rds",
         run: (command) => system.rds.announce(command.actor, command.parameters?.on, command.parameters?.minutes, command.parameters?.station),
       },
+      { method: "GET", path: "/api/v1/ews", permission: "read", run: () => system.ews.view(system.rds.settings.enabled) },
+      {
+        method: "POST", path: "/api/v1/ews", permission: "programme", action: "ews.start", also: "ews.stop", target: () => "ews",
+        run: (command) => {
+          system.ews.order(command.actor, command.action === "ews.start", command.parameters?.confirm);
+          return system.ews.view(system.rds.settings.enabled);
+        },
+      },
       { method: "GET", path: "/api/v1/programs", permission: "read", run: () => system.inputs.view() },
       { method: "GET", path: "/api/v1/programs/:id", permission: "read", run: ({ params }) => system.inputs.program(params[0] as string) },
       {
@@ -594,7 +604,7 @@ export class Api {
     const command = body as Command;
     identifier(command.command_id, "command_id");
     if (command.actor !== identity.actor) throw new ApiError("PERMISSION_DENIED", "The actor is not the authenticated user.");
-    if (command.action !== route.action || command.target !== route.target(params, command.parameters ?? {})) {
+    if ((command.action !== route.action && command.action !== route.also) || command.target !== route.target(params, command.parameters ?? {})) {
       throw new ApiError("INVALID_SCHEMA", "The action or the target does not match the route.");
     }
     const { timestamp_utc: timestamp, command_id: commandId, ...content } = command;
@@ -635,7 +645,7 @@ export class Api {
       this.operations.set(commandId, { fingerprint, response, keptUntil: now + 2 * maxAge });
       this.byOperationId.set(result.operation_id, response);
     }
-    this.audit(identity, route.action, command.target, result.detail ?? result.outcome, command.reason);
+    this.audit(identity, command.action === route.also ? route.also : route.action, command.target, result.detail ?? result.outcome, command.reason);
     return response;
   }
 

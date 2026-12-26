@@ -40,6 +40,12 @@ The server reads the environment; it does not load a file by itself (`.env.examp
 | `SYNWAVE_ARM_ENABLED` | `0` | `1` accepts arm and activate, towards the simulated supervisor of SYNWAVE-CONTROL only (needs `SYNWAVE_BACKEND=supervisor`). Nothing is transmitted. Stop and mute work either way |
 | `SYNWAVE_REQUIRE_CEILING` | `1` | Arming is refused (`INVALID_STATE`, reason `no_level_ceiling`) while no ceiling of the output level is in force or it cannot be read. `0` switches this off; the supervisor of SYNWAVE-CONTROL has its own switch (`--no-require-ceiling`). |
 | `SYNWAVE_SIMULATOR_CONTROL` | 0 | Lets a permitted user inject faults |
+| `SYNWAVE_EWS` | 0 | `1` switches the emergency warning on: a person may then launch it ([API](API.md)) |
+| `SYNWAVE_EWS_AUDIO` | 0 | `1` puts the emergency file of each programme on during a warning |
+| `SYNWAVE_EWS_TEXT` | `EMERGENCY WARNING` | RDS radio text of a warning, at most 64 characters |
+| `SYNWAVE_EWS_MINUTES` | 30 | Longest time of a warning, 1 to 240 minutes |
+| `SYNWAVE_EWS_FILE` | empty | The `ews_file` of SYNWAVE-BROADCAST: the server writes `on` with the message, or `off`. Empty: no file |
+| `SYNWAVE_BROADCAST_STATUS_FILE` | empty | The `status_file` of SYNWAVE-BROADCAST (`synwave-fm`), shown at `GET /api/broadcast` ([API](API.md)). Empty: off |
 | `SYNWAVE_PANEL_PIN` | 0 | Lets users sign in on the screen of the equipment with a PIN ([API](API.md)) |
 | `SYNWAVE_PANEL_SESSION_S` | 300 | Time without anybody at the screen after which such a session ends, 60 to 1800 s (1 to 30 minutes) |
 | `SYNWAVE_PANEL_ARM` | 0 | `1` lets a PIN session arm and activate, for the roles that may (needs `SYNWAVE_PANEL_PIN=1`; arming itself still needs `SYNWAVE_ARM_ENABLED=1`) |
@@ -79,6 +85,7 @@ An administrator changes part of this configuration from a client ([API](API.md#
 | `system.history_interval_ms` | `SYNWAVE_HISTORY_INTERVAL_MS` | after a restart |
 | `updates.upload`, `updates.github` | `SYNWAVE_UPDATE_UPLOAD`, `SYNWAVE_UPDATE_GITHUB` | at once (installing also needs the update agent of the machine) |
 | `panel.pin` | `SYNWAVE_PANEL_PIN` | at once |
+| `ews.enabled`, `ews.audio`, `ews.text`, `ews.max_minutes` | `SYNWAVE_EWS`, `SYNWAVE_EWS_AUDIO`, `SYNWAVE_EWS_TEXT`, `SYNWAVE_EWS_MINUTES` | at once |
 | `security.auth_failures_per_minute`, `security.login_failures_per_address` | `SYNWAVE_AUTH_FAILURES_PER_MINUTE`, `SYNWAVE_LOGIN_FAILURES_PER_ADDRESS` | at once |
 | `system.audit_retention_days` (0: never removed) | `SYNWAVE_AUDIT_RETENTION_DAYS` | at once, at the next daily cut |
 | `stations.url` (plain HTTP on this computer) | `SYNWAVE_STATIONS_URL` | at once |

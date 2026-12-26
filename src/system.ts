@@ -43,6 +43,7 @@ import type { Permissions } from "./security.ts";
 import type { Notices } from "./notices.ts";
 import { alarmOf, LEVELS, LimitMonitor, withOverrides, type Level } from "./watch.ts";
 import { ProgrammeService } from "./programme/service.ts";
+import { EwsService } from "./ews.ts";
 import { RdsService } from "./rds.ts";
 import { RdsSources } from "./rdsSources.ts";
 import { PowerService } from "./powerTimetable.ts";
@@ -251,6 +252,7 @@ export class System {
   readonly inputs: InputsService;
   /** What each user likes to see. */
   readonly preferences: PreferencesStore;
+  readonly ews: EwsService;
   /** The switches of pairing by QR and discovery, and the codes of the QR. */
   readonly pairing: Pairing;
   /** The EDI reception page of this computer. */
@@ -314,6 +316,7 @@ export class System {
     this.programme = new ProgrammeService(clock, config.dataDir, (type, payload) => this.emit(type, "INFO", payload));
     this.dabMultiplexes = config.dabChains.map((chain) => new DabMultiplex(chain, clock));
     this.rdsSources = new RdsSources(clock, config.dataDir, config.rdsSources);
+    this.ews = new EwsService(clock, () => config.ews, (type, payload) => this.emit(type, "WARNING", payload));
     this.rds = new RdsService(clock, config.dataDir, () => {
       const view = this.programme.view();
       return { programme: view.programme, time_zone: view.time_zone };
@@ -323,7 +326,7 @@ export class System {
         synced: config.clockSyncFile === "" || existsSync(config.clockSyncFile),
         frequency: Number.isFinite(hz) && hz > 0 ? Math.round(hz / 100_000) / 10 : null,
       };
-    });
+    }, () => this.ews.text());
     this.rdsSources.wanted = () => this.rds.settings.switches.sources;
     this.power = new PowerService(clock, config.dataDir, () => ({
       time_zone: this.programme.view().time_zone,
@@ -337,7 +340,7 @@ export class System {
     });
     this.nodes = new NodeRegistry(clock, this.nodeSource, config.freshnessMs, config.dataDir, (type, severity, payload) => this.emit(type, severity, payload));
     this.inputs = new InputsService(clock, this.inputSource, config.dataDir, (type, payload) => this.emit(type, "INFO", payload),
-      () => this.programme.view().programme.audio_source ?? null);
+      () => this.programme.view().programme.audio_source ?? null, () => this.ews.audio());
     this.preferences = new PreferencesStore(config.dataDir, () => clock.wall().getTime());
     this.pairing = new Pairing(config.pairing, clock, config.dataDir);
     this.reception = new ReceptionLinkage(config.reception);
@@ -829,6 +832,7 @@ export class System {
     this.watchAir();
     this.watchReference();
     this.programme.tick();
+    this.ews.tick();
     this.inputs.tick();
     // Without the link nothing is heard from the nodes either.
     if (!this.simulator.faults.has("link_lost")) this.nodes.tick();
