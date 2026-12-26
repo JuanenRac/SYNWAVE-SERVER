@@ -75,7 +75,7 @@ test("the caller learns its user, role and permissions, and nothing about its to
     operator: ["read", "acknowledge", "inhibit", "programme", "arm", "transmit"],
     engineer: ["read", "acknowledge", "configure", "inhibit", "simulate", "programme"],
     service: ["read", "acknowledge", "inhibit", "clear_fault", "simulate"],
-    administrator: ["read", "acknowledge", "inhibit", "clear_fault", "audit", "administer", "level_ceiling"],
+    administrator: ["read", "acknowledge", "inhibit", "clear_fault", "audit", "programme", "administer", "level_ceiling"],
     auditor: ["audit"],
   };
   for (const role of ROLES) {

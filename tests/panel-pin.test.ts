@@ -77,7 +77,7 @@ test("a PIN session does less than the user and ends by itself", async () => {
     const token = answer.body.data.token as string;
     const me = (await server.call("/api/v1/me", token)).body.data;
     assert.equal(me.actor, "boss");
-    assert.deepEqual(me.permissions, ["read", "acknowledge", "inhibit", "clear_fault"]);
+    assert.deepEqual(me.permissions, ["read", "acknowledge", "inhibit", "clear_fault", "programme"]);
     // administration does not know this session
     assert.equal((await server.call("/api/admin/users", token)).status, 401);
     assert.equal((await server.call("/api/auth/pin", token, { password: PASSWORD, pin: PIN })).status, 401);

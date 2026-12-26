@@ -29,7 +29,7 @@
     "conformance/event.json": "c456dee7bafffa852e47c6bd556db3da4268fa05dbff84dbc37ba2a1253573e2",
     "conformance/fault-catalog.json": "7c146b8a7c91efa9f523fec4c1345ad9603b71560601877b3ca1d504bf9be566",
     "conformance/fm-telemetry.json": "0f23e969230ad7da97c528a92d683280f9b3fef58146097358205e4bf3d4d18d",
-    "conformance/model.json": "972155e8974e0e6feadd14f97da85e4ff94b5b0e4ec661ef44ec170bc5d7ef76",
+    "conformance/model.json": "cb0fc950e0449e30996890449a48de9f297cde9bb2dc6d076772697a0736e876",
     "conformance/multiplex-config.json": "bb6d0f975bd4e53aa363925532a7ee80d40b4e80751eff1a76e8c8106c94efc7",
     "conformance/quantity-catalog.json": "acf62bff441b7f7949457d73a2f83010da3f38ddafac134fb71b01ea1129bb40",
     "conformance/settings-catalog.json": "465f2999b823be394992bc0de090de32b2047ccb2405305dcecf8adac8502b26",
@@ -52,6 +52,6 @@
     "synwave-server-async.yaml": "e75093ea8f0c47471f7393b2ed9d49e7689cef441c87ebef8be7afb5434b7044"
   },
   "generated": {
-    "shared.ts": "584d0df988773f94ba78074721f1af88f926eeb9906f25f3ffbfd6dec2ceb6b9"
+    "shared.ts": "ea6c94827efa8996027049a3df44c0344d9cc4fe8c89a92a600b170d1dd2c037"
   }
 }
