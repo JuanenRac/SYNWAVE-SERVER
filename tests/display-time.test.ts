@@ -34,7 +34,8 @@ test("the internet time corrects the answer, expires and can be switched off", a
   now += 86_400_000;
   assert.equal(time.view().synced, false);
   now = WINTER;
-  assert.equal(time.change({ internet: false }).synced, false);
+  const computer = time.change({ internet: false });
+  assert.deepEqual([computer.synced, computer.source, computer.utc_ms, computer.computer_utc_ms], [false, "system", WINTER, WINTER]);
 });
 
 test("the settings are checked and kept", () => {
