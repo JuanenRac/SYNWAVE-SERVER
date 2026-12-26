@@ -269,3 +269,19 @@ test("a user with two-factor sets a PIN with the code and signs in on the screen
     server.close();
   }
 });
+
+test("with PINs off, the screen on this computer programmes and configures with nobody signed in", async () => {
+  const off = await serve({ PANEL_TOKEN: "1" });
+  try {
+    const held = (await off.call("/api/v1/me", TOKENS.operator)).body.data.permissions as string[];
+    for (const action of ["programme", "configure", "clear_fault"]) assert.ok(held.includes(action), action);
+    for (const action of ["administer", "level_ceiling", "factory"]) assert.ok(!held.includes(action), action);
+    // a token that is not marked keeps what its role says
+    assert.ok(!(await off.call("/api/v1/me", TOKENS.viewer)).body.data.permissions.includes("configure"));
+    // neither does the marked one from another computer
+    assert.equal(off.api.authenticate("192.0.2.9", `Bearer ${TOKENS.operator}`).local, undefined);
+    assert.equal(off.api.authenticate("127.0.0.1", `Bearer ${TOKENS.operator}`).local, true);
+  } finally {
+    off.close();
+  }
+});

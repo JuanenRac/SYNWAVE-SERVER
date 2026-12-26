@@ -132,6 +132,8 @@ function settingsOf(value: unknown): Settings {
   return Object.fromEntries(entries) as Settings;
 }
 
+const loopback = (address: string): boolean => address === "::1" || address.startsWith("127.") || address.startsWith("::ffff:127.");
+
 export class Api {
   readonly system: System;
   readonly security: Security;
@@ -179,7 +181,7 @@ export class Api {
   clientAddress(request: IncomingMessage): string {
     const peer = request.socket.remoteAddress ?? "";
     const given = request.headers["x-forwarded-for"];
-    const local = peer === "::1" || peer.startsWith("127.") || peer.startsWith("::ffff:127.");
+    const local = loopback(peer);
     return this.system.config.trustProxy && local && typeof given === "string" && isIP(given) !== 0 ? given : peer;
   }
 
@@ -188,8 +190,12 @@ export class Api {
     const token = /^Bearer (\S{1,512})$/.exec(authorization ?? "")?.[1] ?? "";
     const identity = identify(this.security, authorization) ?? this.accounts.session(token) ??
       (screenToo ? this.accounts.screenSession(token) : null);
-    // without PIN sign-in the token of the screen is a token like any other
-    if (identity?.panel === true && !this.system.config.panelPin) delete identity.panel;
+    // without PIN sign-in the screen of the equipment asks nobody who they are: its token, on this computer only, may
+    // programme and configure; from anywhere else it is a token like any other
+    if (identity?.panel === true && !this.system.config.panelPin) {
+      delete identity.panel;
+      if (loopback(address)) identity.local = true;
+    }
     if (this.heldBack(address) && !(muteRequest && identity !== null)) throw new ApiError("RATE_LIMITED");
     if (identity === null) {
       if (authorization !== undefined) this.countFailure(address);
@@ -683,7 +689,7 @@ export class Api {
 
   private audit(identity: Identity, action: string, target: string, outcome: string, reason?: string): void {
     // the audit tells apart what was ordered from the screen of the equipment
-    const said = identity.screen === true ? (reason === undefined ? "screen" : `screen: ${reason}`) : reason;
+    const said = identity.screen === true || identity.local === true ? (reason === undefined ? "screen" : `screen: ${reason}`) : reason;
     this.system.record({ actor: identity.actor, role: identity.role, action, target, outcome, ...(said === undefined ? {} : { reason: said }) });
   }
 

@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- End to end test of the USB link: the screen reads the time of the server with its own code.
+- Screen of the equipment on its cable: with signing in by PIN off (as shipped), its token (`"panel": true`), used from this computer, may programme and configure with nobody signed in, so that the whole of FM and DAB is edited on the screen. Turning `panel.pin` on brings the PIN back. Network screens, phones and Studio are as before.
 - Clock of the screens: with internet time off, the time of the computer is given as it is, also where the system does not say it is synchronised (`synced` false), and `computer_utc_ms` and `computer_synced` are always given.
 - `hmi-bridge`: `SYNWAVE_HMI_API` is on as shipped, so that a screen on the USB cable works every page with the permissions of the server; `SYNWAVE_HMI_API=0` switches it off. The link itself and phone pairing stay off as shipped.
 - Clock of the screens: `GET /api/v1/time` gives the time, the time zone (that of the computer until one is chosen, summer time included) and whether it can be trusted; `POST /api/v1/time` chooses the zone, switches the internet time on or off and names its NTP server (permission `programme`); `GET /api/v1/time/zones` lists the zones. The internet time (on as shipped, `pool.ntp.org`) is an SNTP query that never sets the clock of the computer. With neither it nor a synchronised system clock no time is given; on Windows only the query counts.

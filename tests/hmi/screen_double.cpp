@@ -6,7 +6,7 @@
 // The screen for the end to end test of the USB link: the code of SYNWAVE-HMI itself (core/panel_link.hpp) on the far
 // side of a pseudo terminal, which the bridge opens as it opens the real port. Linux only.
 //   g++ -std=c++17 -I <SYNWAVE-HMI>/core tests/hmi/screen_double.cpp -o screen-double
-// It reads orders from its input (mute, list NAME, get PATH, send TYPE ID JSON, quit) and writes one JSON line for what it shows.
+// It reads orders from its input (mute, list NAME, get PATH, clock, send TYPE ID JSON, quit) and writes one JSON line for what it shows.
 #include <fcntl.h>
 #include <poll.h>
 #include <stdlib.h>
@@ -19,6 +19,7 @@
 #include <iostream>
 #include <string>
 
+#include "clock_view.hpp"
 #include "panel_link.hpp"
 
 using namespace synwave::hmi;
@@ -90,6 +91,7 @@ int main() {
     usb::Channel api;  // the pages of the screen, which holds no token
     panel.set_api(&api);
     std::uint32_t asked = 0;
+    bool clock_asked = false;  // the answer is read as the clock page reads it
     FrameReader extra;  // what a newer screen would read: the messages this one does not know
     std::string orders;
     std::uint16_t sequence = 40000;
@@ -138,6 +140,9 @@ int main() {
                     panel.mute(now_ms());
                 } else if (order.rfind("get ", 0) == 0) {
                     asked = api.request("GET", order.substr(4), "", "", 256 * 1024, now_ms());
+                } else if (order == "clock") {
+                    clock_asked = true;
+                    asked = api.request("GET", kClockPath, "", "", 256 * 1024, now_ms());
                 } else if (order.rfind("list ", 0) == 0) {
                     panel.open_list(list_of(order.substr(5)), 0, now_ms());
                 } else if (order.rfind("send ", 0) == 0) {
@@ -155,6 +160,11 @@ int main() {
         usb::Reply reply;
         if (asked != 0 && api.take(asked, now, reply)) {
             asked = 0;
+            if (clock_asked) {
+                clock_asked = false;
+                const ClockView clock = parse_clock(reply.body, now);
+                say(std::string("{\"clock\":{\"valid\":") + (clock.valid ? "true" : "false") + ",\"minute\":" + std::to_string(clock_minute(clock, now)) + "}}");
+            }
             say("{\"got\":{\"status\":" + std::to_string(reply.status) + ",\"body\":" + json::quote(reply.body) + "}}");
         }
         put(panel.tick(now));
