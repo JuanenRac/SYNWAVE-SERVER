@@ -30,6 +30,10 @@ node tools/run_pc.mjs          # or: node tools/run_pc.mjs COM4
 | `SYNWAVE_HMI_MUTE` | 1 | 0: a mute from the screen is answered as failed |
 | `SYNWAVE_HMI_API` | 0 | 1: requests of the screen to the API |
 | `SYNWAVE_HMI_LIVE` | 0 | 1: events, telemetry and levels pushed to the screen |
+| `SYNWAVE_HMI_PHONE` | 0 | 1: phones may be paired with the screen |
+| `SYNWAVE_HMI_PHONE_CONTROL` | 1 | 0: a paired phone reads, signs in and switches the RF off, and nothing else |
+| `SYNWAVE_HMI_PHONE_WINDOW_S` | 120 | how long pairing stays open when the screen does not say, 30 to 600 |
+| `SYNWAVE_HMI_PHONE_FILE` | `$STATE_DIRECTORY/phones.json` | where the paired phones are kept; with neither, they are forgotten when the program ends |
 | `SYNWAVE_HMI_PANEL_CONFIG` | 0 | 1: sends `CONFIG` to the screen |
 | `SYNWAVE_HMI_LED_ENABLED`, `_LED_BRIGHTNESS`, `_LED_MAX_CURRENT_MA`, `_LED_REPORT`, `_SESSION_IDLE_S` | 1, 64, 400, 1, 0 | what `CONFIG` carries |
 
@@ -61,6 +65,10 @@ The command identifier of the frame names the request or the subscription.
 * Only paths under `/api/`, only text answers (JSON, CSV), a body of at most 256 kB, an answer of at most 1 MB and 4 requests at a time. Errors: `off`, `bad_request`, `path_not_allowed`, `busy`, `too_large`, `not_text`, `server_unreachable` (an order may or may not have been done: read the state) and `held_back`.
 * After four refused sign-ins in a minute the bridge stops passing requests on (`held_back`), except mute and stop: the server counts them against this computer's own address.
 * `events` carries the messages of `/ws` (snapshot, events, telemetry) and `levels` those of `/api/levels/stream`, at 1 to 10 a second. The server checks the token and ends the channel with the session. What the screen does not take in time is left out, whole messages at a time; the state and the heartbeat go first.
+
+## Phones paired with the screen
+
+A phone reaches this computer through the Wi-Fi of the screen; the screen only carries the bytes (messages 36 to 40) and the encrypted channel ends here. The contract is `docs/PHONE_LINK.md` of SYNWAVE-CORE. Pairing is opened at the screen, a paired phone is revoked there, and the person still signs in: the server decides what each request may do. A request of a phone is passed to the server as those of the screen are, with the token of that person, under the same hold on refused sign-ins. The file of the paired phones holds their keys, not encrypted, readable by its owner only. Tried with tests on a PC only, not with a screen, a radio or a phone.
 
 Audit lines do not say whether an order came over USB or over the network, except `screen` for a PIN session.
 

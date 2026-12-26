@@ -13,6 +13,7 @@ import { isObject } from "../schema.ts";
 import type { BridgeConfig } from "./config.ts";
 import { encodeFrame, FrameReader, pieces, PROTOCOL_VERSION, TYPE, type Frame } from "./frame.ts";
 import { ProcessorLink } from "./processorLink.ts";
+import { CHUNK, Phones, type Answer, type Request } from "./phone.ts";
 import { answerData, configPayload, LISTS, muteRequestOf, pageFromServer, reportFromServer, settingsCrc, UNKNOWN_STATE, type StateReport } from "./views.ts";
 
 export const HEARTBEAT_MS = 1000;
@@ -28,13 +29,6 @@ const LIVE_BACKLOG_MAX = 64 * 1024;
 /** Refused sign-ins a minute before the bridge stops passing them on: the server counts them against this computer. */
 const REFUSALS_A_MINUTE = 4;
 const RF_OFF = ["/api/v1/rf/inhibit", "/api/v1/transmitter/stop"];
-
-interface ApiRequest {
-  method: string;
-  path: string;
-  authorization: string;
-  body: string;
-}
 
 export interface Options {
   config: BridgeConfig;
@@ -75,16 +69,40 @@ export class LinkService {
   private applied = false;
   private refused = false;
   private leds = "";
-  private readonly requests = new Map<number, ApiRequest>();
+  private readonly requests = new Map<number, Request>();
   private readonly seen = new Set<number>();
   private running = 0;
   private refusals: number[] = [];
   private readonly subscriptions = new Map<string, () => void>();
+  private readonly phones: Phones;
 
   constructor(options: Options) {
     this.config = options.config;
     this.now = options.now ?? (() => Math.floor(performance.now()));
     this.log = options.log ?? (() => {});
+    this.phones = new Phones({
+      config: this.config.phone,
+      now: this.now,
+      log: this.log,
+      send: (connection, bytes) => this.toPhone(connection, bytes),
+      state: (payload) => this.send(TYPE.PHONE_STATE, 0, payload),
+      request: (request) => this.forPhone(request),
+    });
+  }
+
+  // ---- paired phones -----------------------------------------------------------------------------------------------
+
+  private toPhone(connection: number, bytes: Buffer | null): void {
+    if (bytes === null) return this.send(TYPE.PHONE_CLOSE, connection, "{}", true);
+    for (let at = 0; at < bytes.length; at += CHUNK) {
+      this.send(TYPE.PHONE_DATA, connection, JSON.stringify({ d: bytes.subarray(at, at + CHUNK).toString("base64") }), true);
+    }
+  }
+
+  private async forPhone(request: Request): Promise<Answer> {
+    const url = this.apiUrl(request.path);
+    if (url === null) return { error: "path_not_allowed" };
+    return this.forward({ ...request, path: url });
   }
 
   // ---- the port ----------------------------------------------------------------------------------------------------
@@ -159,6 +177,7 @@ export class LinkService {
     this.refused = false;
     this.settingsTries = 0;
     this.leds = "";
+    this.phones.forget();
     this.unsubscribe();
   }
 
@@ -189,7 +208,7 @@ export class LinkService {
     switch (frame.type) {
       case TYPE.HELLO:
         this.forget();
-        this.send(TYPE.HELLO_ACK, 0, JSON.stringify({ protocol: PROTOCOL_VERSION, ...(this.config.api ? { api: 1 } : {}), ...(this.config.live ? { live: 1 } : {}) }));
+        this.send(TYPE.HELLO_ACK, 0, JSON.stringify({ protocol: PROTOCOL_VERSION, ...(this.config.api ? { api: 1 } : {}), ...(this.config.live ? { live: 1 } : {}), ...(this.config.phone.enabled ? { phone: 1 } : {}) }));
         this.sendState();
         this.sendSettings();
         break;
@@ -239,6 +258,18 @@ export class LinkService {
       case TYPE.SUBSCRIBE:
         this.subscribe(frame.commandId, document);
         break;
+      case TYPE.PHONE_ASK:
+        this.phones.ask(document);
+        break;
+      case TYPE.PHONE_OPEN:
+        this.phones.open(frame.commandId);
+        break;
+      case TYPE.PHONE_DATA:
+        if (typeof document.d === "string") this.phones.data(frame.commandId, Buffer.from(document.d, "base64"));
+        break;
+      case TYPE.PHONE_CLOSE:
+        this.phones.close(frame.commandId);
+        break;
       default:
         break;
     }
@@ -269,6 +300,7 @@ export class LinkService {
     if (now - this.refreshedAtMs >= this.config.pollMs) void this.refresh();
     if (!this.heard) return;
     this.processorLink?.tick();
+    this.phones.tick();
     this.answerPage();
     if (this.key() !== this.stateKey || now - this.stateAtMs >= HEARTBEAT_MS) this.sendState();
     if (now - this.pingAtMs >= HEARTBEAT_MS) {
@@ -468,12 +500,10 @@ export class LinkService {
       const { method, path, authorization = "" } = document;
       if ((method !== "GET" && method !== "POST") || typeof path !== "string" || typeof authorization !== "string") return this.apiError(id, "bad_request");
       if (authorization !== "" && !/^Bearer \S{1,512}$/.test(authorization)) return this.apiError(id, "bad_request");
-      const url = URL.parse(path, this.config.server);
-      if (url === null || url.origin !== this.config.server || !url.pathname.startsWith("/api/") || url.pathname.toLowerCase().includes("/stream")) {
-        return this.apiError(id, "path_not_allowed");
-      }
+      const url = this.apiUrl(path);
+      if (url === null) return this.apiError(id, "path_not_allowed");
       if (this.requests.size + this.running >= REQUESTS_AT_ONCE) return this.apiError(id, "busy");
-      request = { method, path: url.pathname + url.search, authorization, body: "" };
+      request = { method, path: url, authorization, body: "" };
       this.requests.set(id, request);
     }
     if (typeof document.body === "string") request.body += document.body;
@@ -488,13 +518,19 @@ export class LinkService {
     void this.pass(id, request);
   }
 
-  private async pass(id: number, request: ApiRequest): Promise<void> {
-    const session = this.session;
+  /** The path of a request of the screen or of a phone: under /api/, never a stream; null otherwise. */
+  private apiUrl(path: string): string | null {
+    const url = URL.parse(path, this.config.server);
+    if (url === null || url.origin !== this.config.server || !url.pathname.startsWith("/api/") || url.pathname.toLowerCase().includes("/stream")) return null;
+    return url.pathname + url.search;
+  }
+
+  /** One request to the server of this computer, with the token of the person who makes it and no other. */
+  private async forward(request: Request): Promise<Answer> {
     const now = this.now();
     this.refusals = this.refusals.filter((at) => now - at < 60_000);
     const rfOff = RF_OFF.includes(request.path.split("?")[0]!);
-    if (this.refusals.length >= REFUSALS_A_MINUTE && !rfOff) return this.apiError(id, "held_back");
-    this.running++;
+    if (this.refusals.length >= REFUSALS_A_MINUTE && !rfOff) return { error: "held_back" };
     const headers: Record<string, string> = {};
     if (request.authorization !== "") headers.authorization = request.authorization;
     if (request.method === "POST") headers["content-type"] = "application/json";
@@ -505,20 +541,27 @@ export class LinkService {
       });
       const type = answer.headers.get("content-type") ?? "";
       const body = Buffer.from(await answer.arrayBuffer());
-      if (session !== this.session) return;
       // wrong tokens, passwords and PINs
       if (answer.status === 401 || answer.status === 429) this.refusals.push(this.now());
-      if (!/^(application\/json|text\/)/.test(type)) return this.apiError(id, "not_text");
-      if (body.length > RESPONSE_MAX) return this.apiError(id, "too_large");
-      const parts = pieces(body.toString("utf8"));
-      parts.forEach((part, index) =>
-        this.send(TYPE.API_RESPONSE, id, JSON.stringify({ status: answer.status, part: index, more: index + 1 < parts.length, body: part }), true));
+      if (!/^(application\/json|text\/)/.test(type)) return { error: "not_text" };
+      if (body.length > RESPONSE_MAX) return { error: "too_large" };
+      return { status: answer.status, body: body.toString("utf8") };
     } catch {
-      // an order that got no answer may or may not have been done: the screen reads the state
-      if (session === this.session) this.apiError(id, "server_unreachable");
-    } finally {
-      if (session === this.session) this.running--;
+      // an order that got no answer may or may not have been done: the state is read
+      return { error: "server_unreachable" };
     }
+  }
+
+  private async pass(id: number, request: Request): Promise<void> {
+    const session = this.session;
+    this.running++;
+    const answer = await this.forward(request);
+    if (session !== this.session) return;
+    this.running--;
+    if ("error" in answer) return this.apiError(id, answer.error);
+    const parts = pieces(answer.body);
+    parts.forEach((part, index) =>
+      this.send(TYPE.API_RESPONSE, id, JSON.stringify({ status: answer.status, part: index, more: index + 1 < parts.length, body: part }), true));
   }
 
   // ---- live data ---------------------------------------------------------------------------------------------------
