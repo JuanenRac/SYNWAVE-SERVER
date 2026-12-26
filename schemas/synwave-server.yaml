@@ -3592,6 +3592,24 @@ components:
                 maxLength: 32
               settings:
                 type: object
+        rds2:
+          $ref: "#/components/schemas/Rds2Plan"
+    Rds2Plan:
+      type: object
+      description: "The plan of the additional carriers of RDS2. Off as shipped, simulation only: no encoder takes it. All RDS carriers together, with 2.0 kHz for the one at 57 kHz, stay within 7.5 kHz. A preset does not hold it."
+      required: [on, levels_khz]
+      properties:
+        "on":
+          type: boolean
+        levels_khz:
+          type: array
+          description: "Peak deviation of the carriers at 66.5, 71.25 and 76 kHz; 0 leaves one out."
+          minItems: 3
+          maxItems: 3
+          items:
+            type: number
+            minimum: 0
+            maximum: 3.5
     RdsEffective:
       type: object
       required: [ps, radiotext, ta, ta_source, altered]
@@ -3666,6 +3684,34 @@ components:
               type: boolean
         frequency_mhz:
           type: [number, "null"]
+        rds2:
+          type: object
+          description: "The plan of the RDS2 carriers as it would be given to an encoder that offers the capability; none does, so applied is false."
+          required: [simulated, applied, capability, carriers, total_khz, order]
+          properties:
+            simulated:
+              type: boolean
+            applied:
+              type: boolean
+            capability:
+              type: string
+            carriers:
+              type: array
+              items:
+                type: object
+                required: [number, khz, level_khz]
+                properties:
+                  number:
+                    type: integer
+                  khz:
+                    type: number
+                  level_khz:
+                    type: number
+            total_khz:
+              type: number
+            order:
+              type: string
+              description: "Lines rds2.on and rds2.level.1 to rds2.level.3, in kHz with one decimal."
         active:
           type: object
           required: [preset, reason]

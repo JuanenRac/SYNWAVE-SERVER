@@ -4,6 +4,11 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- RDS data sources: a new `tcp` source reads one line from `tcp://host:port` (`artist<TAB>title`, `artist - title`, a text or JSON with a path), with the same size, time and internal-host limits as the others. Off as every source.
+- RDS data sources: new filters, off as a source starts: `strip_brackets`, `min_chars` and `hide_words` (an item with one of them is not shown). Brackets of a template left empty by a missing artist or title are removed.
+- Fixed: `blocked_words` of a data source takes out whole words only, so a short word no longer cuts longer ones; a text that is not UTF-8 is read as Latin-1 instead of showing `?`.
+- RDS2 additional carriers (`rds2` of the RDS settings): the plan is set, checked against its limits and shown with the order text an encoder would be given. Off as shipped, simulation only, sent nowhere.
+
 ## [0.1.5] - Editable roles, continuity offers, recorder, black box and two more signed packages
 
 - The signing tool also signs the packages of SYNWAVE-BROADCAST and SYNWAVE-CONTROL, which the install command of SYNWAVE-OS verifies.
