@@ -1,0 +1,655 @@
+{
+  "version": 1,
+  "bands": {
+    "fm": {
+      "channels": 8,
+      "engine": "synwave-fm",
+      "repository": "SYNWAVE-BROADCAST",
+      "names": {
+        "en": "FM audio processor of SYNWAVE-BROADCAST (synwave-fm)",
+        "es": "Procesador FM de SYNWAVE-BROADCAST (synwave-fm)",
+        "de": "FM-Audioprozessor von SYNWAVE-BROADCAST (synwave-fm)",
+        "fr": "Processeur FM de SYNWAVE-BROADCAST (synwave-fm)",
+        "it": "Processore FM di SYNWAVE-BROADCAST (synwave-fm)",
+        "ja": "SYNWAVE-BROADCAST の FM プロセッサー (synwave-fm)",
+        "zh": "SYNWAVE-BROADCAST 的 FM 处理器 (synwave-fm)",
+        "pt": "Processador FM do SYNWAVE-BROADCAST (synwave-fm)"
+      },
+      "stages": [
+        {
+          "id": "low_cut",
+          "names": {
+            "en": "Low cut",
+            "es": "Corte de graves",
+            "de": "Tiefenabsenkung",
+            "fr": "Coupe-bas",
+            "it": "Taglio dei bassi",
+            "ja": "低域カット",
+            "zh": "低频切除",
+            "pt": "Corte de graves"
+          },
+          "switch": "low_cut",
+          "params": [
+            {
+              "key": "low_cut_hz",
+              "type": "number",
+              "min": 20,
+              "max": 100,
+              "step": 1,
+              "default": 30,
+              "unit": "Hz",
+              "count": 1,
+              "names": {
+                "en": "Frequency",
+                "es": "Frecuencia",
+                "de": "Frequenz",
+                "fr": "Fréquence",
+                "it": "Frequenza",
+                "ja": "周波数",
+                "zh": "频率",
+                "pt": "Frequência"
+              }
+            }
+          ]
+        },
+        {
+          "id": "agc",
+          "names": {
+            "en": "AGC leveller",
+            "es": "Nivelador AGC",
+            "de": "AGC-Pegelregler",
+            "fr": "Niveleur AGC",
+            "it": "Livellatore AGC",
+            "ja": "AGC レベラー",
+            "zh": "AGC 电平器",
+            "pt": "Nivelador AGC"
+          },
+          "switch": "agc",
+          "params": [
+            {
+              "key": "agc_target_db",
+              "type": "number",
+              "min": -40,
+              "max": -6,
+              "step": 1,
+              "default": -18,
+              "unit": "dB",
+              "count": 1,
+              "names": {
+                "en": "Target",
+                "es": "Objetivo",
+                "de": "Ziel",
+                "fr": "Cible",
+                "it": "Obiettivo",
+                "ja": "目標",
+                "zh": "目标",
+                "pt": "Alvo"
+              }
+            },
+            {
+              "key": "agc_range_db",
+              "type": "number",
+              "min": 0,
+              "max": 24,
+              "step": 1,
+              "default": 12,
+              "unit": "dB",
+              "count": 1,
+              "names": {
+                "en": "Range",
+                "es": "Margen",
+                "de": "Regelbereich",
+                "fr": "Plage",
+                "it": "Intervallo",
+                "ja": "範囲",
+                "zh": "范围",
+                "pt": "Gama"
+              }
+            },
+            {
+              "key": "agc_up_db_s",
+              "type": "number",
+              "min": 0.1,
+              "max": 20,
+              "step": 0.1,
+              "default": 1,
+              "unit": "dB/s",
+              "count": 1,
+              "names": {
+                "en": "Rise",
+                "es": "Subida",
+                "de": "Anstieg",
+                "fr": "Montée",
+                "it": "Salita",
+                "ja": "上昇",
+                "zh": "上升",
+                "pt": "Subida"
+              }
+            },
+            {
+              "key": "agc_down_db_s",
+              "type": "number",
+              "min": 0.1,
+              "max": 20,
+              "step": 0.1,
+              "default": 3,
+              "unit": "dB/s",
+              "count": 1,
+              "names": {
+                "en": "Fall",
+                "es": "Bajada",
+                "de": "Abfall",
+                "fr": "Descente",
+                "it": "Discesa",
+                "ja": "下降",
+                "zh": "下降",
+                "pt": "Descida"
+              }
+            },
+            {
+              "key": "agc_gate_db",
+              "type": "number",
+              "min": -70,
+              "max": -20,
+              "step": 1,
+              "default": -45,
+              "unit": "dB",
+              "count": 1,
+              "names": {
+                "en": "Gate",
+                "es": "Puerta",
+                "de": "Gate",
+                "fr": "Seuil de gel",
+                "it": "Gate",
+                "ja": "ゲート",
+                "zh": "门限",
+                "pt": "Porta"
+              }
+            }
+          ],
+          "meter": "agc_gain_db"
+        },
+        {
+          "id": "multiband",
+          "names": {
+            "en": "Five-band compressor",
+            "es": "Compresor de cinco bandas",
+            "de": "Fünfband-Kompressor",
+            "fr": "Compresseur cinq bandes",
+            "it": "Compressore a cinque bande",
+            "ja": "5 バンドコンプレッサー",
+            "zh": "五段压缩器",
+            "pt": "Compressor de cinco bandas"
+          },
+          "switch": "multiband",
+          "params": [
+            {
+              "key": "multiband_crossovers_hz",
+              "type": "number",
+              "min": 40,
+              "max": 12000,
+              "step": 1,
+              "default": [
+                120,
+                500,
+                2000,
+                6000
+              ],
+              "unit": "Hz",
+              "count": 4,
+              "names": {
+                "en": "Crossover frequencies",
+                "es": "Frecuencias de corte",
+                "de": "Trennfrequenzen",
+                "fr": "Fréquences de coupure",
+                "it": "Frequenze di incrocio",
+                "ja": "クロスオーバー周波数",
+                "zh": "分频点",
+                "pt": "Frequências de cruzamento"
+              }
+            },
+            {
+              "key": "multiband_threshold_db",
+              "type": "number",
+              "min": -60,
+              "max": 0,
+              "step": 1,
+              "default": [
+                -24,
+                -24,
+                -24,
+                -24,
+                -24
+              ],
+              "unit": "dB",
+              "count": 5,
+              "names": {
+                "en": "Threshold",
+                "es": "Umbral",
+                "de": "Schwelle",
+                "fr": "Seuil",
+                "it": "Soglia",
+                "ja": "しきい値",
+                "zh": "阈值",
+                "pt": "Limiar"
+              }
+            },
+            {
+              "key": "multiband_ratio",
+              "type": "number",
+              "min": 1,
+              "max": 10,
+              "step": 0.1,
+              "default": [
+                3,
+                3,
+                3,
+                3,
+                3
+              ],
+              "unit": ":1",
+              "count": 5,
+              "names": {
+                "en": "Ratio",
+                "es": "Relación",
+                "de": "Verhältnis",
+                "fr": "Taux",
+                "it": "Rapporto",
+                "ja": "レシオ",
+                "zh": "压缩比",
+                "pt": "Rácio"
+              }
+            },
+            {
+              "key": "multiband_attack_ms",
+              "type": "number",
+              "min": 0.1,
+              "max": 200,
+              "step": 0.1,
+              "default": [
+                30,
+                20,
+                10,
+                5,
+                3
+              ],
+              "unit": "ms",
+              "count": 5,
+              "names": {
+                "en": "Attack",
+                "es": "Ataque",
+                "de": "Attack",
+                "fr": "Attaque",
+                "it": "Attacco",
+                "ja": "アタック",
+                "zh": "启动时间",
+                "pt": "Ataque"
+              }
+            },
+            {
+              "key": "multiband_release_ms",
+              "type": "number",
+              "min": 10,
+              "max": 5000,
+              "step": 10,
+              "default": [
+                400,
+                300,
+                200,
+                120,
+                80
+              ],
+              "unit": "ms",
+              "count": 5,
+              "names": {
+                "en": "Release",
+                "es": "Relajación",
+                "de": "Release",
+                "fr": "Relâchement",
+                "it": "Rilascio",
+                "ja": "リリース",
+                "zh": "释放时间",
+                "pt": "Libertação"
+              }
+            },
+            {
+              "key": "multiband_gain_db",
+              "type": "number",
+              "min": -12,
+              "max": 12,
+              "step": 0.5,
+              "default": [
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "unit": "dB",
+              "count": 5,
+              "names": {
+                "en": "Band gain",
+                "es": "Ganancia de banda",
+                "de": "Bandverstärkung",
+                "fr": "Gain de bande",
+                "it": "Guadagno di banda",
+                "ja": "バンドゲイン",
+                "zh": "频段增益",
+                "pt": "Ganho de banda"
+              }
+            }
+          ],
+          "meter": "band_reduction_db"
+        },
+        {
+          "id": "drive",
+          "names": {
+            "en": "Drive",
+            "es": "Excitación",
+            "de": "Ansteuerung",
+            "fr": "Niveau d'attaque",
+            "it": "Pilotaggio",
+            "ja": "ドライブ",
+            "zh": "驱动电平",
+            "pt": "Excitação"
+          },
+          "switch": null,
+          "params": [
+            {
+              "key": "drive_db",
+              "type": "number",
+              "min": -12,
+              "max": 18,
+              "step": 0.5,
+              "default": 0,
+              "unit": "dB",
+              "count": 1,
+              "names": {
+                "en": "Gain",
+                "es": "Ganancia",
+                "de": "Verstärkung",
+                "fr": "Gain",
+                "it": "Guadagno",
+                "ja": "ゲイン",
+                "zh": "增益",
+                "pt": "Ganho"
+              }
+            }
+          ]
+        },
+        {
+          "id": "preemphasis",
+          "names": {
+            "en": "Pre-emphasis",
+            "es": "Preénfasis",
+            "de": "Vorverzerrung",
+            "fr": "Préaccentuation",
+            "it": "Preenfasi",
+            "ja": "プリエンファシス",
+            "zh": "预加重",
+            "pt": "Pré-ênfase"
+          },
+          "switch": null,
+          "params": [
+            {
+              "key": "preemphasis_us",
+              "type": "choice",
+              "choices": [
+                "off",
+                "50",
+                "75"
+              ],
+              "default": "off",
+              "unit": "µs",
+              "count": 1,
+              "names": {
+                "en": "Time constant",
+                "es": "Constante de tiempo",
+                "de": "Zeitkonstante",
+                "fr": "Constante de temps",
+                "it": "Costante di tempo",
+                "ja": "時定数",
+                "zh": "时间常数",
+                "pt": "Constante de tempo"
+              }
+            }
+          ]
+        },
+        {
+          "id": "limiter",
+          "names": {
+            "en": "Look-ahead limiter",
+            "es": "Limitador con anticipación",
+            "de": "Look-ahead-Limiter",
+            "fr": "Limiteur anticipatif",
+            "it": "Limitatore predittivo",
+            "ja": "先読みリミッター",
+            "zh": "前瞻限幅器",
+            "pt": "Limitador antecipativo"
+          },
+          "switch": "limiter",
+          "params": [
+            {
+              "key": "limiter_lookahead_ms",
+              "type": "number",
+              "min": 0.1,
+              "max": 5,
+              "step": 0.1,
+              "default": 1.5,
+              "unit": "ms",
+              "count": 1,
+              "names": {
+                "en": "Look-ahead",
+                "es": "Anticipación",
+                "de": "Vorausschau",
+                "fr": "Anticipation",
+                "it": "Anticipo",
+                "ja": "先読み",
+                "zh": "前瞻时间",
+                "pt": "Antecipação"
+              }
+            },
+            {
+              "key": "limiter_release_ms",
+              "type": "number",
+              "min": 1,
+              "max": 1000,
+              "step": 1,
+              "default": 100,
+              "unit": "ms",
+              "count": 1,
+              "names": {
+                "en": "Release",
+                "es": "Relajación",
+                "de": "Release",
+                "fr": "Relâchement",
+                "it": "Rilascio",
+                "ja": "リリース",
+                "zh": "释放时间",
+                "pt": "Libertação"
+              }
+            }
+          ],
+          "meter": "limiter_reduction_db"
+        }
+      ]
+    },
+    "dab": {
+      "channels": 8,
+      "engine": "leveller",
+      "repository": "SYNWAVE-MUX",
+      "names": {
+        "en": "DAB loudness leveller of SYNWAVE-MUX",
+        "es": "Nivelador de sonoridad DAB de SYNWAVE-MUX",
+        "de": "DAB-Lautheitsregler von SYNWAVE-MUX",
+        "fr": "Niveleur de sonie DAB de SYNWAVE-MUX",
+        "it": "Livellatore di sonorità DAB di SYNWAVE-MUX",
+        "ja": "SYNWAVE-MUX の DAB ラウドネスレベラー",
+        "zh": "SYNWAVE-MUX 的 DAB 响度电平器",
+        "pt": "Nivelador de sonoridade DAB do SYNWAVE-MUX"
+      },
+      "stages": [
+        {
+          "id": "loudness",
+          "names": {
+            "en": "Loudness measurement (BS.1770)",
+            "es": "Medida de sonoridad (BS.1770)",
+            "de": "Lautheitsmessung (BS.1770)",
+            "fr": "Mesure de sonie (BS.1770)",
+            "it": "Misura della sonorità (BS.1770)",
+            "ja": "ラウドネス測定 (BS.1770)",
+            "zh": "响度测量 (BS.1770)",
+            "pt": "Medição de sonoridade (BS.1770)"
+          },
+          "switch": null,
+          "params": []
+        },
+        {
+          "id": "slow_gain",
+          "names": {
+            "en": "Slow gain to -23 LUFS",
+            "es": "Ganancia lenta hacia -23 LUFS",
+            "de": "Langsame Regelung auf -23 LUFS",
+            "fr": "Gain lent vers -23 LUFS",
+            "it": "Guadagno lento verso -23 LUFS",
+            "ja": "-23 LUFS への緩やかな利得",
+            "zh": "缓慢增益至 -23 LUFS",
+            "pt": "Ganho lento para -23 LUFS"
+          },
+          "switch": null,
+          "params": [],
+          "meter": "leveller_gain_db"
+        },
+        {
+          "id": "silence_duck",
+          "names": {
+            "en": "Silence hold",
+            "es": "Atenuación en silencio",
+            "de": "Absenkung bei Stille",
+            "fr": "Atténuation dans le silence",
+            "it": "Attenuazione nel silenzio",
+            "ja": "無音時の抑制",
+            "zh": "静音抑制",
+            "pt": "Atenuação no silêncio"
+          },
+          "switch": null,
+          "params": []
+        },
+        {
+          "id": "true_peak",
+          "names": {
+            "en": "True-peak limiter (-2 dBTP)",
+            "es": "Limitador de pico real (-2 dBTP)",
+            "de": "True-Peak-Limiter (-2 dBTP)",
+            "fr": "Limiteur crête vraie (-2 dBTP)",
+            "it": "Limitatore true peak (-2 dBTP)",
+            "ja": "トゥルーピークリミッター (-2 dBTP)",
+            "zh": "真峰值限幅器 (-2 dBTP)",
+            "pt": "Limitador de pico real (-2 dBTP)"
+          },
+          "switch": null,
+          "params": [],
+          "meter": "limiter_reduction_db"
+        }
+      ]
+    }
+  },
+  "factory_presets": [
+    {
+      "id": "factory:fm:neutral",
+      "band": "fm",
+      "names": {
+        "en": "Neutral (all stages off)",
+        "es": "Neutro (todo apagado)",
+        "de": "Neutral (alle Stufen aus)",
+        "fr": "Neutre (tout éteint)",
+        "it": "Neutro (tutto spento)",
+        "ja": "ニュートラル（全段オフ）",
+        "zh": "中性（全部关闭）",
+        "pt": "Neutro (tudo desligado)"
+      },
+      "values": {}
+    },
+    {
+      "id": "factory:fm:music",
+      "band": "fm",
+      "names": {
+        "en": "Music",
+        "es": "Música",
+        "de": "Musik",
+        "fr": "Musique",
+        "it": "Musica",
+        "ja": "音楽",
+        "zh": "音乐",
+        "pt": "Música"
+      },
+      "values": {
+        "low_cut": true,
+        "low_cut_hz": 30,
+        "agc": true,
+        "multiband": true,
+        "multiband_gain_db": [
+          2,
+          0,
+          0,
+          1,
+          2
+        ],
+        "drive_db": 3,
+        "preemphasis_us": "50",
+        "limiter": true
+      }
+    },
+    {
+      "id": "factory:fm:speech",
+      "band": "fm",
+      "names": {
+        "en": "Speech",
+        "es": "Voz",
+        "de": "Sprache",
+        "fr": "Parole",
+        "it": "Parlato",
+        "ja": "音声",
+        "zh": "语音",
+        "pt": "Voz"
+      },
+      "values": {
+        "low_cut": true,
+        "low_cut_hz": 70,
+        "agc": true,
+        "agc_target_db": -16,
+        "multiband": true,
+        "multiband_ratio": [
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "multiband_gain_db": [
+          -3,
+          0,
+          1,
+          1,
+          -1
+        ],
+        "preemphasis_us": "50",
+        "limiter": true
+      }
+    }
+  ],
+  "presets_max": 32,
+  "preset_name_max": 32,
+  "spectrum_bands_hz": [
+    31,
+    63,
+    125,
+    250,
+    500,
+    1000,
+    2000,
+    4000,
+    8000,
+    16000
+  ]
+}

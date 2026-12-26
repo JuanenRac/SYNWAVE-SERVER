@@ -13,6 +13,7 @@
     "catalog/multiplex-cases.json": "cfa38529faab2d0404243551f60f0bebeeffb051e6c15b17cc83fcb5a8745497",
     "catalog/outputs-cases.json": "7ef621f133f2eaaa520346bbe4bc710fe12f6712bf6a141bad8ec14cb83998e1",
     "catalog/outputs.json": "68939cf2ef0f688ad677342192dcd2b7f9e831637bac1d8f049d365a6609898d",
+    "catalog/processor.json": "a64a4da0a1d14485346430b5f4a1fc878cfbc895813c90b26fb3d940fb91ced5",
     "catalog/quantities.json": "18896acf12ea1b21f1b812da916ad54b468044268d9161021f19f28b8128839a",
     "catalog/settings-cases.json": "c2f5e49f7c79b036493b4e4955fba9308936eca48e4788c6553a4ae9cbbced1c",
     "catalog/settings.json": "193982e72235a513cc1a2a22e1bcaeb84727b1536c65be2da1cfee31b1354b2c",
@@ -51,7 +52,7 @@
   },
   "openapi": {
     "synwave-server.yaml": "de7361fe8ebb9eeed90196aa013d8afd188e8704ff450dd57ff7c3871038efed",
-    "synwave-server-async.yaml": "e75093ea8f0c47471f7393b2ed9d49e7689cef441c87ebef8be7afb5434b7044"
+    "synwave-server-async.yaml": "b8841119d2647785bee92b3c2e92b906738225426b50a87098d1905d6d5b83d9"
   },
   "generated": {
     "shared.ts": "612c923eb0a231329c8a34bffaa67c57101273043656fc5afdd918e11060b40e"

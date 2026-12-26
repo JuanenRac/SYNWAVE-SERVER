@@ -404,6 +404,17 @@ While a warning is in force the RDS settings text carries programme type 31, TP 
 
 Every role that reads. What `synwave-fm` says it is generating, from its status file (`SYNWAVE_BROADCAST_STATUS_FILE`): `enabled`, `link` (`off`, `ok`, `stale` after 5 s without a new status, `unreadable`), `origin` (`SIMULATED` or `FILE`, never hardware), `age_ms`, `mpx` with its `rds`, `rds_set`, `uecp` and `ews`. A part that is switched off there is null. `supervision` is the status of `synwave-broadcastd` (`SYNWAVE_BROADCASTD_STATUS_FILE`): `enabled`, `link`, `age_ms`, `state` (`on_air`, `alarms`, `changes`, `packets_sent`, `output_errors`, `tcp_clients`, `tcp_refused`) and `inputs`, each with `input`, `health`, the packet counters, `silent_ms` (null before the first packet), `open` (false while a source that could not be opened is tried again, `input_retry`) and `connected` (TCP sources only, else null). What the RF analyzer receives is under `/api/analyzer`.
 
+## Audio processor (`/api/processor`)
+
+FM and DAB apart, one unit for each channel (`fm:1` to `dab:8`; only the bands of the equipment profile). The stages and settings are those of `schemas/catalog/processor.json`: the FM processor of SYNWAVE-BROADCAST (`synwave-fm`) and the DAB loudness leveller of SYNWAVE-MUX, which has no settings. The processor of the multiplexer's FM signal engine is another one and is not controlled here. Every unit is off as shipped. **Simulation only:** the settings act on a simulated signal and are not sent to `synwave-fm` or to the multiplexer; each FM unit gives the lines of the configuration file of `synwave-fm` (`config_lines`).
+
+* `GET /api/processor` (`read`): catalog, units and presets.
+* `GET /api/processor/meters?unit=fm:1` (`read`): input and output peak and RMS, loudness, gain of each stage, spectrum and, in FM, deviation and MPX power. On `/ws`, after the token, `{"type":"meters","unit":"fm:1"}` pushes the same about ten times a second; `"unit":null` stops it.
+* `POST /api/processor/units/{id}` (`programme`): `on`, `bypass`, `preset`, `values`.
+* `POST /api/processor/presets` and `POST /api/processor/presets/{id}/delete` (`programme`): saved presets (32 at most).
+
+Changes are audited, kept in `processor.json` of the data folder and carried by the backup.
+
 ## Programs, streams and input modules
 
 A model of what feeds the signal, on a simulated subsystem: no stream is opened, no audio or multiplex is received, no file is read and nothing is played. None of these routes touches the transmitter.

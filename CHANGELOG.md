@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- Audio processor (`/api/processor`), FM and DAB apart, one unit for each channel: stages and settings of the FM processor of SYNWAVE-BROADCAST and of the DAB loudness leveller of SYNWAVE-MUX, switch and bypass, factory and saved presets, level, loudness, gain reduction, spectrum and MPX meters (also pushed on `/ws`), kept in the data folder and carried by the backup. Off as shipped. Simulation only: the settings do not reach `synwave-fm` nor the multiplexer yet; for FM each unit gives the lines of the configuration file of `synwave-fm`.
 - Audio sources of the DAB chain: a backup input with its times, `test:` signals, a stereo alarm and packet data sources, each taken only while the chain service lists it in `source_fields`, and all off unless written. The reading says the backup state and the stereo fault.
 - `GET /api/v1/clock` says `time_quality` (`SYNCED`, `HOLDOVER`, `UNSYNCED`); `SYNWAVE_TIME_HOLDOVER_S` sets how long the time counts as holdover (24 hours).
 
