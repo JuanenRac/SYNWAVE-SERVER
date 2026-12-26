@@ -3466,7 +3466,7 @@ components:
           type: boolean
         station_language:
           type: string
-          enum: [en, es, de, fr, it, pt]
+          enum: [en, es, de, fr, it, pt, nl, da, sv, no, fi, ca, pl, cs, ro, hu]
         unknown_text:
           type: string
           maxLength: 8
