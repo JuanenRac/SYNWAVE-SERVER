@@ -27,12 +27,12 @@ GPL-3.0-or-later - see LICENSE
   <img src="https://img.shields.io/badge/License-GPL%203.0--or--later-D90429.svg" alt="GPL-3.0-or-later">
   <img src="https://img.shields.io/badge/Language-TypeScript-5E656E.svg" alt="Language: TypeScript">
   <img src="https://img.shields.io/badge/Version-0.1.6-D90429.svg" alt="Version: 0.1.6">
-  <img src="https://img.shields.io/badge/Maturity-scaffolding-0B0B0D.svg" alt="Maturity: scaffolding">
+  <img src="https://img.shields.io/badge/Maturity-functional-0B0B0D.svg" alt="Maturity: functional">
 </p>
 
 ---
 
-**Stato reale:** Questo repository è in una fase iniziale. È implementato solo quanto elencato sotto e nulla è stato eseguito su hardware SYNWAVE reale.
+**Stato reale:** Questo repository è in una fase iniziale. Al banco, funziona su un Raspberry Pi Compute Module 5. La parte radio è simulata: non ci sono FPGA, stadio RF né trasmettitore, e nulla viene trasmesso.
 
 ---
 
@@ -41,7 +41,7 @@ GPL-3.0-or-later - see LICENSE
 | | |
 |---|---|
 | Versione | `0.1.6` |
-| Maturità | Fase iniziale |
+| Maturità | Funzionante |
 | Tecnologie | Node.js 22.13+, TypeScript |
 | Destinazione | Linux sul modulo di calcolo |
 | Licenza | GPL-3.0-or-later |
@@ -105,7 +105,7 @@ Output reale dei comandi mostrati, disegnato come immagine da `tools/screenshots
 |---|---|
 | Struttura, test e CI | 🟡 |
 | Funzioni | 🟡 |
-| Validazione su hardware reale | 🔴 |
+| Validazione su hardware reale | 🟡 |
 
 🟡 avviato, 💡 previsto, 🔴 non fatto.
 

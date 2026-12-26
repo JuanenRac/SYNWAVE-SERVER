@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- Project manifest: maturity `functional` and evidence `bench`. The notes and the README files say what has been seen on real hardware and what is still simulated.
 - End to end test of the USB link: the screen reads the time of the server with its own code.
 - Screen of the equipment on its cable: with signing in by PIN off (as shipped), its token (`"panel": true`), used from this computer, may programme and configure with nobody signed in, so that the whole of FM and DAB is edited on the screen. Turning `panel.pin` on brings the PIN back. Network screens, phones and Studio are as before.
 - Clock of the screens: with internet time off, the time of the computer is given as it is, also where the system does not say it is synchronised (`synced` false), and `computer_utc_ms` and `computer_synced` are always given.
