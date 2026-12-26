@@ -28,7 +28,7 @@ node tools/run_pc.mjs          # or: node tools/run_pc.mjs COM4
 | `SYNWAVE_HMI_TOKEN_FILE` | `$CREDENTIALS_DIRECTORY/hmi.token` | file that holds only the token of the bridge |
 | `SYNWAVE_HMI_POLL_MS` | 1000 | how often the server is read, 200 to 2000 |
 | `SYNWAVE_HMI_MUTE` | 1 | 0: a mute from the screen is answered as failed |
-| `SYNWAVE_HMI_API` | 0 | 1: requests of the screen to the API |
+| `SYNWAVE_HMI_API` | 1 | requests of the screen to the API; 0 switches them off |
 | `SYNWAVE_HMI_API_TOKEN` | 1 | with the API on: a request or subscription of the screen without a person signed in goes with the token of the bridge; 0: it goes without one and is refused |
 | `SYNWAVE_HMI_LIVE` | 0 | 1: events, telemetry and levels pushed to the screen |
 | `SYNWAVE_HMI_PHONE` | 0 | 1: phones may be paired with the screen |

@@ -145,11 +145,12 @@ test("state, lists and settings follow the rules of the screen", () => {
 
 test("the link is off as shipped and only talks to this computer", () => {
   const factory = loadBridgeConfig({});
-  assert.deepEqual([factory.enabled, factory.mute, factory.api, factory.live, factory.panel, factory.port], [false, true, false, false, null, "auto"]);
+  assert.deepEqual([factory.enabled, factory.mute, factory.api, factory.live, factory.panel, factory.port], [false, true, true, false, null, "auto"]);
   assert.equal(factory.server, "http://127.0.0.1:8470");
   assert.throws(() => loadBridgeConfig({ SYNWAVE_HMI_SERVER: "http://192.168.1.2:8470" }));
   assert.throws(() => loadBridgeConfig({ SYNWAVE_HMI_PORT: "COM4; calc" }));
   assert.throws(() => loadBridgeConfig({ SYNWAVE_HMI_API: "yes" }));
+  assert.equal(loadBridgeConfig({ SYNWAVE_HMI_API: "0" }).api, false);
   assert.deepEqual(comPortsOf("USB Serial Device (COM4)\r\nUSB JTAG (interface)\r\nOther (COM12)"), ["COM4", "COM12"]);
   assert.throws(() => relayScript("COM4'; Remove-Item x #"));
   const sys = join(folder, "sys");
@@ -171,7 +172,7 @@ test("greeting, live state and heartbeat", async () => {
     assert.equal(state.rf, "MUTED");
     assert.equal(state.simulated, true);
     assert.equal(state.mute_requested, false);
-    assert.deepEqual(link.of(TYPE.HELLO_ACK)[0], { protocol: 1 });
+    assert.deepEqual(link.of(TYPE.HELLO_ACK)[0], { protocol: 1, api: 1, audio: 1, token: 1 });
     link.send(TYPE.PING);
     await link.until(() => link.of(TYPE.PONG)[0], "a pong");
     // nothing is offered that is switched off
