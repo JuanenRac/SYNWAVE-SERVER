@@ -30,6 +30,8 @@ export interface AnalyzerConfig {
 export type Link = "off" | "waiting" | "ok" | "unreachable" | "refused" | "invalid";
 export type Part = "summary" | "spectrum" | "waterfall" | "fm" | "dab";
 
+export type AnalyzerDocument = "fm/history" | "campaigns" | "campaigns/run" | "campaigns/compare";
+
 const PATHS: Record<Part, string> = {
   summary: "/api/v1/analyzer",
   spectrum: "/api/v1/analyzer/spectrum",
@@ -241,6 +243,41 @@ export class AnalyzerLink {
     }
     void this.poll();
     return document.tuning;
+  }
+
+  /**
+   * The campaigns and the FM history of the analyzer, handed on as they are: the analyzer checks every value and keeps
+   * them. A report keeps its content type (JSON, CSV or PDF). `body` is given for an order.
+   */
+  async passThrough(path: AnalyzerDocument, query: string, body?: Document): Promise<{ type: string; data: Buffer }> {
+    if (!this.enabled) throw new ApiError("UNSUPPORTED_CAPABILITY", "No analyzer is configured.", { reason: "no_analyzer" });
+    let status = 0;
+    let type = "";
+    const chunks: Uint8Array[] = [];
+    try {
+      const answer = await fetch(`${this.config.url}${PATHS.summary}/${path}${query}`, {
+        method: body === undefined ? "GET" : "POST",
+        redirect: "error",
+        signal: AbortSignal.timeout(Math.max(this.config.timeoutMs, 10_000)),
+        headers: { ...(body === undefined ? {} : { "content-type": "application/json" }), ...(this.config.token === "" ? {} : { authorization: `Bearer ${this.config.token}` }) },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+      status = answer.status;
+      type = answer.headers.get("content-type") ?? "";
+      let size = 0;
+      for await (const chunk of answer.body ?? []) {
+        size += chunk.length;
+        if (size > ANSWER_MAX) throw new Error("too large");
+        chunks.push(chunk);
+      }
+    } catch {
+      throw new ApiError("BUSY", "The analyzer is not answering.", { reason: "analyzer_unreachable" });
+    }
+    if (status === 400 || status === 413) throw new ApiError("INVALID_SCHEMA", "The analyzer does not take this.", { reason: "analyzer_not_accepted" });
+    if (status === 404) throw new ApiError("UNSUPPORTED_CAPABILITY", "This analyzer does not have this.", { reason: "analyzer_without_document" });
+    if (status === 409) throw new ApiError("INVALID_STATE", "The analyzer cannot do this now.", { reason: "analyzer_busy" });
+    if (status !== 200 || !/^(application\/(json|pdf)|text\/csv)/.test(type)) throw new ApiError("BUSY", "The analyzer did not answer.", { reason: "analyzer_refused" });
+    return { type, data: Buffer.concat(chunks) };
   }
 
   private async order(what: "tuning" | "options" | "calibration", changes: Document): Promise<{ status: number; document: unknown }> {

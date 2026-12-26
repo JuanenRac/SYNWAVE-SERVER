@@ -17,7 +17,7 @@ export const MASK_LIMITS = ["critical_area", "other_cases"] as const;
 export type MaskLimits = (typeof MASK_LIMITS)[number];
 
 /** The parts of a report the analyzer can switch off; its own setting is in force until one is chosen here. */
-export const ANALYZER_FEATURES = ["dab_tii", "dab_constellation", "dab_impulse_response", "dab_mask", "dab_mask_trace", "fm_mask"] as const;
+export const ANALYZER_FEATURES = ["dab_tii", "dab_constellation", "dab_impulse_response", "dab_mask", "dab_mask_trace", "fm_mask", "fm_figures", "fm_itu", "fm_history"] as const;
 
 type Document = Record<string, unknown>;
 type Parameter = number | string | string[];
