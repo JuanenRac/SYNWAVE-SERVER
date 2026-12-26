@@ -284,7 +284,7 @@ test("the token of the bridge for the screen can be switched off", async () => {
   try {
     link.send(TYPE.HELLO);
     await link.until(() => link.of(TYPE.HELLO_ACK)[0], "a greeting");
-    assert.deepEqual(link.of(TYPE.HELLO_ACK)[0], { protocol: 1, api: 1, live: 1 });
+    assert.deepEqual(link.of(TYPE.HELLO_ACK)[0], { protocol: 1, api: 1, live: 1, audio: 1 });
     assert.equal((await link.call(1, "GET", "/api/v1/me")).status, 401);
     link.send(TYPE.SUBSCRIBE, { topic: "levels" }, 2);
     await link.until(() => link.of(TYPE.LIVE, 2).find((item) => item.ended === "bad_request"), "a refused subscription");
