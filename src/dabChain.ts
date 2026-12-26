@@ -7,7 +7,9 @@
 // read from this computer. Off until a file is named; this module only reads.
 // Old, missing or not understood is unknown: no figure is kept to stand in for it.
 import { closeSync, constants, fstatSync, openSync, readSync } from "node:fs";
-import { CODECS, CHANNEL_MODES, INPUT_MAX, OPTIONAL_FIELDS, PSY_MODELS, type ChainCodec } from "./chainSources.ts";
+import {
+  BACKUP_SECONDS_MAX, CODECS, CHANNEL_MODES, INPUT_MAX, PACKET_ADDRESS_MAX, PACKETS_MAX, PSY_MODELS, SOURCE_FIELDS, type ChainCodec,
+} from "./chainSources.ts";
 import { isObject } from "./schema.ts";
 import type { Clock } from "./simulator.ts";
 
@@ -31,7 +33,8 @@ const PROCESS_STATES = ["running", "waiting"] as const;
 const SOURCES = ["silence", "external", "file", "none"] as const;
 const INPUT_STATES = ["ok", "silence", "stale", "buffering", "silent", "disabled"] as const;
 const DESTINATION_KINDS = ["udp", "tcp"] as const;
-const INPUT_KINDS = ["file", "sdp", "http", "https", "alsa", "rtp"] as const;
+const INPUT_KINDS = ["file", "sdp", "http", "https", "alsa", "rtp", "test"] as const;
+const STEREO_FAULTS = ["left_silent", "right_silent", "out_of_phase"] as const;
 const AUDIO_STATES = ["waiting", "starting", "ok", "silent", "no_audio"] as const;
 /** destination.1 to destination.16 of synwave-muxd. */
 const DESTINATION_MAX = 16;
@@ -71,13 +74,20 @@ export interface ChainAudio {
   restarts: number | null;
   starved_frames: number | null;
   /** VU meters as synwave-encoderd reports them, left and right. */
-  level: { peak_dbfs: number[]; rms_dbfs: number[]; hold_dbfs: number[]; clip: boolean[]; silent: boolean; silent_s: number } | null;
+  level: {
+    peak_dbfs: number[]; rms_dbfs: number[]; hold_dbfs: number[]; clip: boolean[]; silent: boolean; silent_s: number;
+    /** Only while the stereo alarm of the source is set. */
+    stereo_fault?: (typeof STEREO_FAULTS)[number] | null;
+  } | null;
+  /** Only while a backup input is named: whether it is what goes out, and how often it has taken over. */
+  backup?: { active: boolean; switches: number | null };
 }
 
 /** An aac: or mp2: source as it is set; `input` is null for who may only read. */
 export interface ChainAudioSetting {
   subchannel: number;
-  codec: ChainCodec;
+  codec: ChainCodec | "packets";
+  /** null for who may only read, and for a packets source, which names its inputs by address. */
   input: string | null;
   channel_mode: string | null;
   sbr: boolean;
@@ -88,6 +98,12 @@ export interface ChainAudioSetting {
   psy_model?: (typeof PSY_MODELS)[number];
   resample?: boolean;
   input_rate?: number;
+  /** null for who may only read. */
+  input_backup?: string | null;
+  backup_after_s?: number;
+  backup_return_s?: number;
+  stereo_alarm_after_s?: number;
+  packets?: { address: number; input: string | null }[];
 }
 
 /** One further place the EDI is sent to. The multiplexer does not write its address. */
@@ -275,11 +291,30 @@ const audio = (item: Document): ChainAudio => ({
     return {
       peak_dbfs: decibels(meter.peak_dbfs), rms_dbfs: decibels(meter.rms_dbfs), hold_dbfs: decibels(meter.hold_dbfs),
       clip: meter.clip.map(flag), silent: flag(meter.silent), silent_s: count(meter.silent_s),
+      ...(meter.stereo_fault === undefined ? {} : { stereo_fault: optional(meter.stereo_fault, (value) => oneOf(STEREO_FAULTS, value)) }),
     };
+  }),
+  ...(item.backup === undefined || item.backup === null ? {} : {
+    backup: { active: flag(object(item.backup).active), switches: optional(object(item.backup).switches, count) },
   }),
 });
 const mode = (codec: ChainCodec, value: unknown): string => oneOf(CHANNEL_MODES[codec] as readonly string[], value);
+const seconds3600 = (value: unknown): number => {
+  const found = count(value);
+  if (found > BACKUP_SECONDS_MAX) throw new Invalid();
+  return found;
+};
+const packetsSetting = (item: Document): ChainAudioSetting => ({
+  subchannel: ident(item.subchannel), codec: "packets", input: null, channel_mode: null, sbr: false, silence_after_s: null,
+  tls_verify: false, chosen: flag(item.chosen),
+  packets: list(item.packets, PACKETS_MAX).map((entry) => {
+    const address = count(entry.address);
+    if (address < 1 || address > PACKET_ADDRESS_MAX) throw new Invalid();
+    return { address, input: text(entry.input, INPUT_MAX + 256) };
+  }),
+});
 const audioSetting = (item: Document): ChainAudioSetting => {
+  if (item.codec === "packets") return packetsSetting(item);
   const codec = oneOf(CODECS, item.codec);
   return {
     subchannel: ident(item.subchannel), codec, input: text(item.input, INPUT_MAX + 256),
@@ -288,6 +323,11 @@ const audioSetting = (item: Document): ChainAudioSetting => {
     ...(item.psy_model === undefined || item.psy_model === null ? {} : { psy_model: oneOf(PSY_MODELS, item.psy_model) }),
     ...(item.resample === undefined || item.resample === null ? {} : { resample: flag(item.resample) }),
     ...(item.input_rate === undefined || item.input_rate === null ? {} : { input_rate: count(item.input_rate) }),
+    ...(item.input_backup === undefined || item.input_backup === null ? {} : { input_backup: text(item.input_backup, INPUT_MAX + 256) }),
+    ...(item.backup_after_s === undefined || item.backup_after_s === null ? {} : { backup_after_s: seconds3600(item.backup_after_s) }),
+    ...(item.backup_return_s === undefined || item.backup_return_s === null ? {} : { backup_return_s: seconds3600(item.backup_return_s) }),
+    ...(item.stereo_alarm_after_s === undefined || item.stereo_alarm_after_s === null
+      ? {} : { stereo_alarm_after_s: seconds3600(item.stereo_alarm_after_s) }),
   };
 };
 
@@ -433,7 +473,7 @@ export function readDabApply(config: DabChainConfig, clock: Clock): { link: Chai
       can_revert: given.can_revert === true,
       takes_network: given.takes_network === true,
       takes_sources: given.takes_sources === true,
-      source_fields: Array.isArray(given.source_fields) ? OPTIONAL_FIELDS.filter((name) => (given.source_fields as unknown[]).includes(name)) : [],
+      source_fields: Array.isArray(given.source_fields) ? SOURCE_FIELDS.filter((name) => (given.source_fields as unknown[]).includes(name)) : [],
     };
     return { link: "ok", apply };
   } catch {

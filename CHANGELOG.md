@@ -4,6 +4,9 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- Audio sources of the DAB chain: a backup input with its times, `test:` signals, a stereo alarm and packet data sources, each taken only while the chain service lists it in `source_fields`, and all off unless written. The reading says the backup state and the stereo fault.
+- `GET /api/v1/clock` says `time_quality` (`SYNCED`, `HOLDOVER`, `UNSYNCED`); `SYNWAVE_TIME_HOLDOVER_S` sets how long the time counts as holdover (24 hours).
+
 ## [0.1.6] - Screen over USB, equipment profile, programme grid and RDS2 plan
 
 - The preference `rds_profile` also takes `rds2`: everything of `complete` and the plan of the RDS2 carriers. It is only a view.

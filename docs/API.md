@@ -452,7 +452,7 @@ A client shows the RF as silenced only on `CONFIRMED`. `UNCONFIRMED` raises a la
 
 ### Time without a reference
 
-`GET /api/v1/clock` gives the same `reference` and, in `ocxo`, how much of the tuning range of the oven oscillator is used (`tune_used_percent`) and the date it is expected to run out (`exhaustion_date`). Both are `null` without a fresh reading; the date is also `null` without drift or more than a hundred years ahead. **Simulation:** the figures are made up and nothing measures an oscillator.
+`GET /api/v1/clock` gives the same `reference`, `time_quality` (`SYNCED` with a reference, `HOLDOVER` without one for up to `SYNWAVE_TIME_HOLDOVER_S`, `UNSYNCED` after that or when it cannot be told) and, in `ocxo`, how much of the tuning range of the oven oscillator is used (`tune_used_percent`) and the date it is expected to run out (`exhaustion_date`). Both are `null` without a fresh reading; the date is also `null` without drift or more than a hundred years ahead. **Simulation:** the figures are made up and nothing measures an oscillator.
 
 `reference` of `GET /api/v1/transmitter` shows since when the time reference is lost and what is left. `POST /api/v1/clock/holdover/renew` with `parameters.confirm` true starts a new period, by order of a person and for FM only. It is refused with `INVALID_STATE` (`details.reason`: `confirmation_required`, `reference_present`, `dab_needs_reference` while a DAB channel is enabled, or `period_not_configured`), `LOCAL_ONLY` or `BUSY`. It arms and starts nothing and closes no alarm.
 
@@ -629,7 +629,7 @@ With `SYNWAVE_DAB_CHAIN_FILE` set ([CONFIGURATION.md](CONFIGURATION.md)), `GET /
 
 `chain` also carries what the multiplexer of SYNWAVE-MUX writes about its network use, which is switched on only in the settings of the chain service (`mux.zmq_enabled`, `mux.watch_multiplex`, `mux.destination.N` and `mux.destination.N.enabled`, all off as shipped): `level_left` and `level_right` of a sub-channel fed by a ZeroMQ encoder (highest sample, 0 to 32767), the input state `disabled` (a ZeroMQ input whose switch is off), `multiplex_updates`, `multiplex_refused` and `destinations` (`id`, `kind`, `enabled`, `packets`, and `errors` for UDP or `connected`, `connections` and `discarded` for TCP). `chain.network` is the object of the settings in use (`zmq_enabled`, `watch_multiplex`, `inputs`, `destinations` with address and port), or null from a service that does not write it. `multiplex.apply` writes them (below).
 
-For the audio that the chain codes itself (`aac:` and `mp2:`), a sub-channel of `chain` also carries `codec`, `input_kind` (`file`, `sdp`, `http`, `https`, `alsa`, `rtp`), `channel_mode` and `audio` (`state`, `restarts`, `starved_frames`, `level` with the VU meters), and `chain.audio_settings` lists each source as it is set (`subchannel`, `codec`, `input`, `channel_mode`, `sbr`, `silence_after_s`, `tls_verify`, `chosen`).
+For the audio that the chain codes itself (`aac:` and `mp2:`), a sub-channel of `chain` also carries `codec`, `input_kind` (`file`, `sdp`, `http`, `https`, `alsa`, `rtp`, `test`), `channel_mode` and `audio` (`state`, `restarts`, `starved_frames`, `level` with the VU meters), and `chain.audio_settings` lists each source as it is set (`subchannel`, `codec`, `input`, `channel_mode`, `sbr`, `silence_after_s`, `tls_verify`, `chosen`).
 
 **Addresses and users who only read.** A user whose role holds no permission beyond reading (a viewer, or the screen before a PIN) is not told where the EDI is sent or where audio is taken from: `edi.destination` of the DAB telemetry is null (HTTP and WebSocket), the addresses of `chain.network` are empty, `chain.audio_settings[].input` is null, the settings `dab.N.edi_destination` are empty in `/api/v1/settings` and `/api/v1/configs`, and the station report has empty EDI destinations.
 
@@ -874,6 +874,17 @@ The answer has `channel` and, for `reload` and `reconfigure`, `updated` and `rec
 ## Encoder options of an audio source
 
 A source of `multiplex.apply` also takes `psy_model` (`improved`, `classic`, `tuned`), `resample` (true or false, `file:` inputs) and `input_rate` (8000 to 192000, a raw file with `resample`), **only** when the chain service lists them in `source_fields` of its `apply` report; `GET /api/v1/dab/multiplex` repeats that list, and a field not listed is refused with `source_field_not_taken`. `audio_settings` of the chain reading carries them when the service writes them.
+
+Further things, each **only** with its name in `source_fields`, all off unless written:
+
+| `source_fields` | What a source may then carry |
+|---|---|
+| `test_input` | `input` or `input_backup` as `test:tone`, `test:tone:HZ` (20 to 20000), `test:sweep`, `test:noise` or `test:channels` |
+| `input_backup` | `input_backup` (any input), `backup_after_s` (1 to 3600; 10 when left out) and `backup_return_s` (0 to 3600; 5) |
+| `stereo_alarm_after_s` | `stereo_alarm_after_s` (0 to 3600; 0 is off): one side silent or the two in opposite phase |
+| `packets` | `{subchannel, codec: "packets", packets: [{address, input}]}`: 1 to 16 addresses (1 to 1021), each `dir:FOLDER` inside the audio folder or `udp:ADDRESS:PORT` |
+
+The chain reading then says `audio.level.stereo_fault` (`left_silent`, `right_silent`, `out_of_phase` or null) and `audio.backup` (`active`, `switches`). Users who only read are not told `input_backup` or the inputs of packet addresses.
 
 ## Single programme grid
 

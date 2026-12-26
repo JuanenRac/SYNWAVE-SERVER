@@ -29,7 +29,10 @@ export function hideChainAddresses(chain: DabChain): DabChain {
     inputs: chain.network.inputs.map((input) => ({ ...input, address: "" })),
     destinations: chain.network.destinations.map((destination) => ({ ...destination, address: "" })),
   };
-  return { ...chain, network, ...(chain.audio_settings === undefined ? {} : { audio_settings: chain.audio_settings.map((item) => ({ ...item, input: null })) }) };
+  return { ...chain, network, ...(chain.audio_settings === undefined ? {} : { audio_settings: chain.audio_settings.map((item) => ({
+    ...item, input: null, ...(item.input_backup === undefined ? {} : { input_backup: null }),
+    ...(item.packets === undefined ? {} : { packets: item.packets.map((entry) => ({ ...entry, input: null })) }),
+  })) }) };
 }
 
 /** Values of the settings catalog without the EDI destinations. */
