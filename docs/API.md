@@ -8,12 +8,17 @@ Configuration transactions are set in the environment (see `.env.example`): `SYN
 
 ## Clock of the screens
 
-`GET /api/v1/time` answers `synced`, `source` (`internet`, `system` or null), `utc_ms` (null when not synced), `zone`,
+`GET /api/v1/time` answers `synced`, `source` (`internet`, `system` or null), `utc_ms`, `computer_utc_ms`,
+`computer_synced`, `zone`,
 `zone_chosen` ("" is the zone of the computer), `machine_zone`, `offset_minutes`, `internet` and `ntp_server`.
 `GET /api/v1/time/zones` lists the IANA zones. `POST /api/v1/time`, a command with `action` `time.write` and `target` `time`
 (permission `programme`), takes `zone`, `internet` and `ntp_server` in its parameters; they are kept in
 `SYNWAVE_DATA_DIR`. The server never sets the clock of the computer: the internet time is an SNTP query used for this
 answer only, and a system clock counts as right only where systemd-timesyncd says so.
+
+The source is chosen with `internet`. On (internet time), `utc_ms` is null while neither the query nor the system can be
+trusted. Off (computer time), `utc_ms` is the clock of the computer as it is, on any system and without internet, and
+`synced` says whether the system has synchronised it.
 
 ## Contract
 

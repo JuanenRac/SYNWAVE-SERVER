@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- Clock of the screens: with internet time off, the time of the computer is given as it is, also where the system does not say it is synchronised (`synced` false), and `computer_utc_ms` and `computer_synced` are always given.
 - `hmi-bridge`: `SYNWAVE_HMI_API` is on as shipped, so that a screen on the USB cable works every page with the permissions of the server; `SYNWAVE_HMI_API=0` switches it off. The link itself and phone pairing stay off as shipped.
 - Clock of the screens: `GET /api/v1/time` gives the time, the time zone (that of the computer until one is chosen, summer time included) and whether it can be trusted; `POST /api/v1/time` chooses the zone, switches the internet time on or off and names its NTP server (permission `programme`); `GET /api/v1/time/zones` lists the zones. The internet time (on as shipped, `pool.ntp.org`) is an SNTP query that never sets the clock of the computer. With neither it nor a synchronised system clock no time is given; on Windows only the query counts.
 - Meters and listening at chosen points (`/api/audio`): for a streaming station what arrives, what goes into the encoder and what comes out of it; for a unit of the audio processor its input and output. Listening is off as shipped, switched by who configures, one point at a time for each client; a point is marked as simulated unless the station service measures that very audio. The screen listens over the USB cable (16 kHz, one channel).

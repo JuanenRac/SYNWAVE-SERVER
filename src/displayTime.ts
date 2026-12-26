@@ -129,12 +129,14 @@ export class DisplayTime {
 
   view() {
     const fresh = this.settings.internet && this.measured !== null && this.now() - this.measured.at < TRUSTED_MS ? this.measured : null;
-    const source = fresh !== null ? ("internet" as const) : this.systemSynced() ? ("system" as const) : null;
+    // "Computer time" gives the clock of the computer as it is, and says whether the system has synchronised it.
+    const computer = this.systemSynced();
+    const source = !this.settings.internet ? ("system" as const) : fresh !== null ? ("internet" as const) : computer ? ("system" as const) : null;
     const utc = source === null ? null : this.now() + (fresh?.offset ?? 0);
     const machine = new Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
     const zone = this.settings.zone || machine;
     return {
-      synced: source !== null, source, utc_ms: utc, zone, zone_chosen: this.settings.zone, machine_zone: machine,
+      synced: this.settings.internet ? source !== null : computer, source, utc_ms: utc, computer_utc_ms: this.now(), computer_synced: computer, zone, zone_chosen: this.settings.zone, machine_zone: machine,
       offset_minutes: offsetMinutes(zone, utc ?? this.now()), internet: this.settings.internet, ntp_server: this.settings.ntp_server,
     };
   }

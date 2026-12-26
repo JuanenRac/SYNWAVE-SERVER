@@ -1757,7 +1757,7 @@ paths:
       operationId: getDisplayTime
       tags: [read]
       summary: "The clock of the screens"
-      description: "The time and the time zone a screen shows. synced says whether the time can be trusted: from an SNTP query (internet) or a system clock that says it is synchronised (system). Without either, utc_ms is null. The clock of the computer is never set."
+      description: "The time and the time zone a screen shows. synced says whether the time can be trusted: from an SNTP query (internet) or a system clock that says it is synchronised (system). With internet on and neither, utc_ms is null; with internet off (computer time) the clock of the computer is given as it is and synced says whether the system has synchronised it. The clock of the computer is never set."
       x-synwave-permission: read
       responses:
         "200":
@@ -4397,7 +4397,7 @@ components:
           description: "When the range is expected to run out at the present drift; null when it cannot be told: no reading, no drift, or more than a hundred years ahead."
     DisplayTimeView:
       type: object
-      required: [synced, source, utc_ms, zone, zone_chosen, machine_zone, offset_minutes, internet, ntp_server]
+      required: [synced, source, utc_ms, computer_utc_ms, computer_synced, zone, zone_chosen, machine_zone, offset_minutes, internet, ntp_server]
       properties:
         synced:
           type: boolean
@@ -4406,7 +4406,13 @@ components:
           enum: [internet, system, null]
         utc_ms:
           type: [integer, "null"]
-          description: "Milliseconds since 1970; null when not synced."
+          description: "Milliseconds since 1970 of the chosen source. With internet on, null while nothing can be trusted; with internet off, the clock of the computer, whether synced or not."
+        computer_utc_ms:
+          type: integer
+          description: "The clock of the computer as it is, for a screen that chooses the computer time on its own."
+        computer_synced:
+          type: boolean
+          description: "Whether the system says that clock is synchronised."
         zone:
           type: string
         zone_chosen:
