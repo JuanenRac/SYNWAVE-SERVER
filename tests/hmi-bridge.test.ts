@@ -164,7 +164,7 @@ test("the link is off as shipped and only talks to this computer", () => {
 });
 
 test("greeting, live state and heartbeat", async () => {
-  const link = await bench();
+  const link = await bench({ SYNWAVE_HMI_API: "0" });
   try {
     link.send(TYPE.HELLO);
     const state = await link.until(() => link.of(TYPE.STATE).find((item) => item.state !== "UNKNOWN"), "a state");
@@ -172,7 +172,7 @@ test("greeting, live state and heartbeat", async () => {
     assert.equal(state.rf, "MUTED");
     assert.equal(state.simulated, true);
     assert.equal(state.mute_requested, false);
-    assert.deepEqual(link.of(TYPE.HELLO_ACK)[0], { protocol: 1, api: 1, audio: 1, token: 1 });
+    assert.deepEqual(link.of(TYPE.HELLO_ACK)[0], { protocol: 1 });
     link.send(TYPE.PING);
     await link.until(() => link.of(TYPE.PONG)[0], "a pong");
     // nothing is offered that is switched off
