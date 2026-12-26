@@ -11,16 +11,19 @@ import { findPorts, openPort, type Port } from "./port.ts";
 import { LinkService } from "./service.ts";
 
 const TURN_MS = 20;
+const FIRST_WORD_MS = 10_000;
 
 export async function runBridge(config: BridgeConfig, stop: AbortSignal, log: (line: string) => void = console.log): Promise<void> {
   const service = new LinkService({ config, log });
   let port: Port | null = null;
   let retryMs = 1000;
-  let said = "";
   let linked = false;
+  let openedAtMs = 0;
+  // each line once until the screen answers again
+  const said = new Set<string>();
   const say = (line: string) => {
-    if (line !== said) log(line);
-    said = line;
+    if (!said.has(line)) log(line);
+    said.add(line);
   };
   const wait = async () => {
     await sleep(retryMs, undefined, { signal: stop }).catch(() => {});
@@ -33,6 +36,7 @@ export async function runBridge(config: BridgeConfig, stop: AbortSignal, log: (l
         try {
           port = openPort(found[0]!);
           service.reset();
+          openedAtMs = Date.now();
           say(`port ${found[0]} opened`);
         } catch (error) {
           say(`port ${found[0]} cannot be opened: ${(error as Error).message}`);
@@ -51,13 +55,17 @@ export async function runBridge(config: BridgeConfig, stop: AbortSignal, log: (l
         if (next === null) break;
         port.write(next);
       }
-      if (service.linked()) retryMs = 1000;
+      if (service.linked()) {
+        retryMs = 1000;
+        said.clear();
+      }
       if (service.linked() !== linked) {
         linked = service.linked();
         log(linked ? "the screen answers" : "the screen is silent");
       }
       // a silent screen: the port is opened again, each time after a longer wait
-      if (!service.silent()) {
+      // a port just opened may take a few seconds to carry anything (the relay of Windows has to start)
+      if (!service.silent() || (!service.everHeard() && Date.now() - openedAtMs < FIRST_WORD_MS)) {
         await sleep(TURN_MS);
         continue;
       }

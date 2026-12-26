@@ -107,6 +107,11 @@ export class LinkService {
     return this.heard && this.now() - this.lastHeardMs <= LINK_LOST_MS;
   }
 
+  /** Something arrived since the port was opened. */
+  everHeard(): boolean {
+    return this.heard;
+  }
+
   /** Nothing was received for 3 s: the port should be opened again. */
   silent(): boolean {
     return this.now() - this.lastHeardMs > LINK_LOST_MS;
