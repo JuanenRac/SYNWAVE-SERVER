@@ -59,7 +59,7 @@ export function loadBridgeConfig(env: NodeJS.ProcessEnv): BridgeConfig {
     tokenFile: env.SYNWAVE_HMI_TOKEN_FILE || (env.CREDENTIALS_DIRECTORY ? join(env.CREDENTIALS_DIRECTORY, "hmi.token") : ""),
     pollMs: whole("SYNWAVE_HMI_POLL_MS", 1000, 200, 2000),
     mute: flag("SYNWAVE_HMI_MUTE", true),
-    api: flag("SYNWAVE_HMI_API", false),
+    api: flag("SYNWAVE_HMI_API", true),
     apiToken: flag("SYNWAVE_HMI_API_TOKEN", true),
     live: flag("SYNWAVE_HMI_LIVE", false),
     phone: {
