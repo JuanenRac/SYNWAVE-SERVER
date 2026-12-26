@@ -22,6 +22,8 @@ export interface BridgeConfig {
   mute: boolean;
   /** Requests of the screen to the API, with the session of the person at the screen. */
   api: boolean;
+  /** A request or a subscription of the screen without a session goes with the token of the bridge. */
+  apiToken: boolean;
   /** Events, telemetry and levels pushed to the screen. */
   live: boolean;
   /** Phones paired with the screen: off as shipped. */
@@ -57,7 +59,8 @@ export function loadBridgeConfig(env: NodeJS.ProcessEnv): BridgeConfig {
     tokenFile: env.SYNWAVE_HMI_TOKEN_FILE || (env.CREDENTIALS_DIRECTORY ? join(env.CREDENTIALS_DIRECTORY, "hmi.token") : ""),
     pollMs: whole("SYNWAVE_HMI_POLL_MS", 1000, 200, 2000),
     mute: flag("SYNWAVE_HMI_MUTE", true),
-    api: flag("SYNWAVE_HMI_API", false),
+    api: flag("SYNWAVE_HMI_API", true),
+    apiToken: flag("SYNWAVE_HMI_API_TOKEN", true),
     live: flag("SYNWAVE_HMI_LIVE", false),
     phone: {
       enabled: flag("SYNWAVE_HMI_PHONE", false),

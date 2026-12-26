@@ -145,11 +145,12 @@ test("state, lists and settings follow the rules of the screen", () => {
 
 test("the link is off as shipped and only talks to this computer", () => {
   const factory = loadBridgeConfig({});
-  assert.deepEqual([factory.enabled, factory.mute, factory.api, factory.live, factory.panel, factory.port], [false, true, false, false, null, "auto"]);
+  assert.deepEqual([factory.enabled, factory.mute, factory.api, factory.live, factory.panel, factory.port], [false, true, true, false, null, "auto"]);
   assert.equal(factory.server, "http://127.0.0.1:8470");
   assert.throws(() => loadBridgeConfig({ SYNWAVE_HMI_SERVER: "http://192.168.1.2:8470" }));
   assert.throws(() => loadBridgeConfig({ SYNWAVE_HMI_PORT: "COM4; calc" }));
   assert.throws(() => loadBridgeConfig({ SYNWAVE_HMI_API: "yes" }));
+  assert.equal(loadBridgeConfig({ SYNWAVE_HMI_API: "0" }).api, false);
   assert.deepEqual(comPortsOf("USB Serial Device (COM4)\r\nUSB JTAG (interface)\r\nOther (COM12)"), ["COM4", "COM12"]);
   assert.throws(() => relayScript("COM4'; Remove-Item x #"));
   const sys = join(folder, "sys");
@@ -163,7 +164,7 @@ test("the link is off as shipped and only talks to this computer", () => {
 });
 
 test("greeting, live state and heartbeat", async () => {
-  const link = await bench();
+  const link = await bench({ SYNWAVE_HMI_API: "0" });
   try {
     link.send(TYPE.HELLO);
     const state = await link.until(() => link.of(TYPE.STATE).find((item) => item.state !== "UNKNOWN"), "a state");
@@ -240,14 +241,18 @@ test("a mute that is switched off or has no server is never claimed", async () =
   }
 });
 
-test("requests of the screen have the rights of the person, never those of the bridge", async () => {
+test("requests of the screen have the rights of the person, else those of the bridge", async () => {
   const link = await bench({ SYNWAVE_HMI_API: "1" });
   try {
     link.send(TYPE.HELLO);
     await link.until(() => link.of(TYPE.HELLO_ACK)[0], "a greeting");
     assert.equal(link.of(TYPE.HELLO_ACK)[0].api, 1);
+    assert.equal(link.of(TYPE.HELLO_ACK)[0].token, 1);
     assert.equal((await link.call(1, "GET", "/api/v1/me", TOKENS.viewer)).body.data.actor, "viewer-1");
-    assert.equal((await link.call(2, "GET", "/api/v1/me")).status, 401);
+    // without a session the request goes with the token of the bridge: the screen holds none
+    assert.equal((await link.call(2, "GET", "/api/v1/me")).body.data.actor, "hmi-bridge");
+    // a route with "streams" in its name is no stream
+    assert.notEqual((await link.call(20, "GET", "/api/v1/streams")).error, "path_not_allowed");
     // an order without the permission is refused and audited, as from the web
     const order = { command_id: randomUUID(), actor: "viewer-1", target: "transmitter", action: "transmitter.stop", timestamp_utc: new Date().toISOString() };
     assert.equal((await link.call(3, "POST", "/api/v1/transmitter/stop", TOKENS.viewer, order)).status, 403);
@@ -270,6 +275,31 @@ test("requests of the screen have the rights of the person, never those of the b
       assert.equal((await link.call(id, "GET", path, TOKENS.viewer)).error, "path_not_allowed", path);
     }
     assert.equal((await link.call(11, "DELETE", "/api/v1/me", TOKENS.viewer)).error, "bad_request");
+  } finally {
+    link.close();
+  }
+});
+
+test("the token of the bridge for the screen can be switched off", async () => {
+  const link = await bench({ SYNWAVE_HMI_API: "1", SYNWAVE_HMI_API_TOKEN: "0", SYNWAVE_HMI_LIVE: "1" });
+  try {
+    link.send(TYPE.HELLO);
+    await link.until(() => link.of(TYPE.HELLO_ACK)[0], "a greeting");
+    assert.deepEqual(link.of(TYPE.HELLO_ACK)[0], { protocol: 1, api: 1, live: 1, audio: 1 });
+    assert.equal((await link.call(1, "GET", "/api/v1/me")).status, 401);
+    link.send(TYPE.SUBSCRIBE, { topic: "levels" }, 2);
+    await link.until(() => link.of(TYPE.LIVE, 2).find((item) => item.ended === "bad_request"), "a refused subscription");
+  } finally {
+    link.close();
+  }
+});
+
+test("levels are pushed to a screen that holds no token", async () => {
+  const link = await bench({ SYNWAVE_HMI_API: "1", SYNWAVE_HMI_LIVE: "1" });
+  try {
+    link.send(TYPE.HELLO);
+    link.send(TYPE.SUBSCRIBE, { topic: "levels", rate: 10 }, 7);
+    await link.until(() => link.of(TYPE.LIVE, 7).find((item) => typeof item.data === "string"), "a level message");
   } finally {
     link.close();
   }

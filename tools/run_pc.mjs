@@ -34,6 +34,15 @@ writeFileSync(securityFile, JSON.stringify({
   tokens: [{ actor: "hmi-bridge", role: "operator", panel: true, token_sha256: createHash("sha256").update(token).digest("hex") }],
 }), { mode: 0o600 });
 
+// The simulated unit of this bench has a model name, so that the screens have one to show. No figure of a real one.
+const equipmentFile = join(data, "equipment.json");
+if (!existsSync(equipmentFile)) {
+  writeFileSync(equipmentFile, JSON.stringify({
+    version: 1, revision: 1, set_by: "run_pc", set_at: new Date().toISOString(),
+    profile: { purpose: "FM_DAB", dac_module: null, power_model: { id: "SIMULATED-BENCH" } },
+  }));
+}
+
 const env = {
   ...process.env,
   SYNWAVE_HOST: "127.0.0.1",

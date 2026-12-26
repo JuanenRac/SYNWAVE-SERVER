@@ -5,14 +5,16 @@
 // =============================================================================
 // This computer's end of the USB link with the screen. It owns no port: bytes in, frames out. Everything it does goes
 // through the API of the server on this computer, so that users, roles, confirmations, audit and switches are those of
-// any other client. The token of the bridge only reads and mutes; what the screen orders goes with the token of the
-// person at the screen, never with that of the bridge.
+// any other client. The token of the bridge is what the screen holds over the network: what the screen asks without a
+// person signed in goes with it (and the server decides what it may), and it is never sent to the screen. A request of
+// a paired phone goes with the session of its person and never with this token.
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { isObject } from "../schema.ts";
 import type { BridgeConfig } from "./config.ts";
 import { encodeFrame, FrameReader, pieces, PROTOCOL_VERSION, TYPE, type Frame } from "./frame.ts";
 import { CHUNK, Phones, type Answer, type Request } from "./phone.ts";
+import { AudioLink } from "./audioLink.ts";
 import { answerData, configPayload, LISTS, muteRequestOf, pageFromServer, reportFromServer, settingsCrc, UNKNOWN_STATE, type StateReport } from "./views.ts";
 
 export const HEARTBEAT_MS = 1000;
@@ -176,6 +178,7 @@ export class LinkService {
     this.settingsTries = 0;
     this.leds = "";
     this.phones.forget();
+    this.audioLink?.close();
     this.unsubscribe();
   }
 
@@ -206,7 +209,7 @@ export class LinkService {
     switch (frame.type) {
       case TYPE.HELLO:
         this.forget();
-        this.send(TYPE.HELLO_ACK, 0, JSON.stringify({ protocol: PROTOCOL_VERSION, ...(this.config.api ? { api: 1 } : {}), ...(this.config.live ? { live: 1 } : {}), ...(this.config.phone.enabled ? { phone: 1 } : {}) }));
+        this.send(TYPE.HELLO_ACK, 0, JSON.stringify({ protocol: PROTOCOL_VERSION, ...(this.config.api ? { api: 1, audio: 1, ...(this.config.apiToken ? { token: 1 } : {}) } : {}), ...(this.config.live ? { live: 1 } : {}), ...(this.config.phone.enabled ? { phone: 1 } : {}) }));
         this.sendState();
         this.sendSettings();
         break;
@@ -247,6 +250,9 @@ export class LinkService {
         if (this.config.api) this.apiRequest(frame.commandId, document);
         else this.apiError(frame.commandId, "off");
         break;
+      case TYPE.AUDIO_LISTEN:
+        if (this.config.api) this.listening().listen(frame.commandId, document);
+        break;
       case TYPE.SUBSCRIBE:
         this.subscribe(frame.commandId, document);
         break;
@@ -268,6 +274,20 @@ export class LinkService {
   }
 
   // ---- what goes out by itself -------------------------------------------------------------------------------------
+
+  private audioLink: AudioLink | null = null;
+
+  /** The listening of the screen (audioLink.ts). */
+  private listening(): AudioLink {
+    this.audioLink ??= new AudioLink({
+      server: this.config.server,
+      own: () => this.ownAuthorization(),
+      // sound that cannot go soon is of no use: it is dropped, and the rest of the link goes first
+      data: (id, payload) => { if (this.bulk.length < 6) this.send(TYPE.AUDIO_DATA, id, payload, true); },
+      ended: (id, payload) => this.send(TYPE.AUDIO_END, id, payload),
+    });
+    return this.audioLink;
+  }
 
   /** Call often. */
   tick(): void {
@@ -495,7 +515,7 @@ export class LinkService {
   /** The path of a request of the screen or of a phone: under /api/, never a stream; null otherwise. */
   private apiUrl(path: string): string | null {
     const url = URL.parse(path, this.config.server);
-    if (url === null || url.origin !== this.config.server || !url.pathname.startsWith("/api/") || url.pathname.toLowerCase().includes("/stream")) return null;
+    if (url === null || url.origin !== this.config.server || !url.pathname.startsWith("/api/") || /\/stream(\/|$)/i.test(url.pathname)) return null;
     return url.pathname + url.search;
   }
 
@@ -529,13 +549,20 @@ export class LinkService {
   private async pass(id: number, request: Request): Promise<void> {
     const session = this.session;
     this.running++;
-    const answer = await this.forward(request);
+    // the screen over the cable holds no token: without a person signed in it asks with that of the bridge
+    const answer = await this.forward(request.authorization === "" ? { ...request, authorization: this.ownAuthorization() } : request);
     if (session !== this.session) return;
     this.running--;
     if ("error" in answer) return this.apiError(id, answer.error);
     const parts = pieces(answer.body);
     parts.forEach((part, index) =>
       this.send(TYPE.API_RESPONSE, id, JSON.stringify({ status: answer.status, part: index, more: index + 1 < parts.length, body: part }), true));
+  }
+
+  /** The token of the bridge for a request of the screen; empty when that is switched off or there is none. */
+  private ownAuthorization(): string {
+    const token = this.config.apiToken ? this.token() : "";
+    return token === "" ? "" : `Bearer ${token}`;
   }
 
   // ---- live data ---------------------------------------------------------------------------------------------------
@@ -550,12 +577,13 @@ export class LinkService {
     this.send(TYPE.LIVE, id, JSON.stringify({ ended: reason }), true);
   }
 
-  /** The server checks the token of the screen itself and ends the channel with the session. */
+  /** The server checks the token itself (that of a person, else that of the bridge) and ends the channel with the session. */
   private subscribe(id: number, document: Record<string, unknown>): void {
     const { topic, authorization, rate } = document;
     if (topic === "none") return this.unsubscribe();
     if (!this.config.live) return this.ended(id, "off");
-    const token = typeof authorization === "string" ? /^Bearer (\S{1,512})$/.exec(authorization)?.[1] : undefined;
+    const given = authorization === undefined || authorization === "" ? this.ownAuthorization() : authorization;
+    const token = typeof given === "string" ? /^Bearer (\S{1,512})$/.exec(given)?.[1] : undefined;
     if ((topic !== "events" && topic !== "levels") || id === 0 || token === undefined) return this.ended(id, "bad_request");
     this.subscriptions.get(topic)?.();
     let open = true;

@@ -34,7 +34,10 @@ test("the screen's own code talks to the built bridge and server", { skip: SCREE
   const system = keep(new System(loadConfig({})));
   const document = securityDocument();
   document.tokens.push({ actor: "hmi-bridge", role: "operator", token_sha256: createHash("sha256").update(token).digest("hex") });
-  const server = createSynwaveServer(new Api(system, parseSecurity(document)));
+  const api = new Api(system, parseSecurity(document));
+  // the time of the computer: given with or without internet
+  api.displayTime.change({ internet: false });
+  const server = createSynwaveServer(api);
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   const ticks = setInterval(() => system.tick(), 100);
   system.tick();
@@ -43,10 +46,14 @@ test("the screen's own code talks to the built bridge and server", { skip: SCREE
   let port = "";
   let shows: any = {};
   const frames: any[] = [];
+  let got: any = null;
+  let clock: any = null;
   createInterface({ input: screen.stdout! }).on("line", (line) => {
     const said = JSON.parse(line);
     if (said.port) port = said.port;
     if (said.shows) shows = said.shows;
+    if (said.got) got = said.got;
+    if (said.clock) clock = said.clock;
     if (said.frame) frames.push({ ...said.frame, payload: JSON.parse(said.frame.payload || "{}") });
   });
   const order = (line: string) => screen.stdin!.write(line + "\n");
@@ -87,6 +94,18 @@ test("the screen's own code talks to the built bridge and server", { skip: SCREE
     assert.equal(JSON.parse(frames.find((frame) => frame.type === 33 && frame.id === 100).payload.body).data.actor, "viewer-1");
     order(`send 34 101 ${JSON.stringify({ topic: "events", authorization: `Bearer ${TOKENS.viewer}` })}`);
     await until(() => frames.some((frame) => frame.type === 35 && frame.id === 101), "live data");
+
+    // the pages of the screen's own code, with no token on the screen
+    order("get /api/v1/me");
+    await until(() => got, "a page of the screen");
+    assert.equal(got.status, 200);
+    assert.equal(JSON.parse(got.body).data.actor, "hmi-bridge");
+
+    // the clock in the corner, read from the real answer with the screen's own parser
+    order("clock");
+    await until(() => clock, "the time");
+    assert.equal(clock.valid, true);
+    assert.ok(clock.minute >= 0, "the screen has a time to show");
 
     order("mute");
     await until(() => shows.mute === "completed", "a confirmed mute");

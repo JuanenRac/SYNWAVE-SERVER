@@ -24,6 +24,8 @@ export interface Identity {
   arm?: boolean;
   /** The token of the screen of the equipment ("panel": true in the security file), while signing in with a PIN is on. */
   panel?: boolean;
+  /** The token of the screen of the equipment, used from this computer, while signing in with a PIN is off (as shipped). */
+  local?: boolean;
 }
 
 /**
@@ -36,10 +38,21 @@ export const SCREEN_AIR_ACTIONS: readonly Action[] = ["arm", "transmit"];
 /** What the token of the screen may do while people sign in with a PIN: what needs a person goes with their session. */
 export const PANEL_ACTIONS: readonly Action[] = ["read", "inhibit"];
 
+/**
+ * What the screen built into the equipment does on its cable without anybody signed in, while signing in with a PIN is
+ * off: what is programmed and configured, whatever the role of its token. It adds nothing for the air, the output
+ * ceiling, the accounts, the updates or the factory: those stay with the role.
+ */
+export const LOCAL_ACTIONS: readonly Action[] = ["read", "acknowledge", "inhibit", "programme", "configure", "clear_fault"];
+
 /** The permissions that hold for who is asking: those of the security file, fewer for the screen and its PIN sessions. */
 export function permissionsOf(security: Security, identity: Identity): Permissions {
   const allowed = identity.screen === true ? [...SCREEN_ACTIONS, ...(identity.arm === true ? SCREEN_AIR_ACTIONS : [])]
     : identity.panel === true ? PANEL_ACTIONS : null;
+  if (identity.local === true) {
+    return Object.fromEntries(ACTIONS.map((action) => [action, LOCAL_ACTIONS.includes(action) && !security.permissions[action].includes(identity.role)
+      ? [...security.permissions[action], identity.role] : security.permissions[action]])) as unknown as Permissions;
+  }
   if (allowed === null) return security.permissions;
   return Object.fromEntries(ACTIONS.map((action) => [action, allowed.includes(action) ? security.permissions[action] : []])) as unknown as Permissions;
 }
