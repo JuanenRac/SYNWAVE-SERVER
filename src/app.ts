@@ -18,6 +18,7 @@ import { maintenanceRoutes, type Maintenance } from "./maintenance.ts";
 import { blackboxRoutes, continuityRoutes, recorderRoutes } from "./equipmentRoutes.ts";
 import { ApiError } from "./errors.ts";
 import { processorRoutes, processorWatch } from "./processorRoutes.ts";
+import { audioRoutes } from "./audioRoutes.ts";
 import { muxControlRoutes } from "./muxControlRoutes.ts";
 import { muxStatusRoutes } from "./muxStatusRoutes.ts";
 import { nodeRoutes } from "./nodeRoutes.ts";
@@ -113,6 +114,7 @@ export function createSynwaveServer(
   app.use("/api/multiplex/control", muxControlRoutes(api));
   app.use("/api/broadcast", broadcastRoutes(api));
   app.use("/api/processor", processorRoutes(api));
+  app.use("/api/audio", audioRoutes(api));
   app.use("/api/continuity", continuityRoutes(api));
   app.use("/api/recorder", recorderRoutes(api));
   app.use("/api/blackbox", blackboxRoutes(api));
