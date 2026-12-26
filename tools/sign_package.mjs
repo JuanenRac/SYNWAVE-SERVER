@@ -9,7 +9,7 @@
 //
 //   node tools/sign_package.mjs --key /path/outside/key.pem synwave-server-X.Y.Z.tgz [more...]
 //
-// The other parts (mux, encoder, tools, os, agent) are synwave-<part>-X.Y.Z.tgz. The wheel of SYNWAVE-RF-ANALYZER (synwave_analyzer-X.Y.Z-py3-none-any.whl) is signed the same way, as "analyzer".
+// The other parts (mux, encoder, tools, os, agent, broadcast, control) are synwave-<part>-X.Y.Z.tgz. The wheel of SYNWAVE-RF-ANALYZER (synwave_analyzer-X.Y.Z-py3-none-any.whl) is signed the same way, as "analyzer".
 //
 // A key is made with: openssl genpkey -algorithm ed25519 -out key.pem
 import { createHash, createPrivateKey, createPublicKey, sign } from "node:crypto";
@@ -24,7 +24,7 @@ if (flag !== "--key" || !keyFile || packages.length === 0) {
 const key = createPrivateKey(readFileSync(keyFile));
 for (const file of packages) {
   const name = basename(file);
-  const program = /^synwave-(server|studio|mux|encoder|tools|os|agent)-((?:[0-9]+\.){2,3}[0-9]+)\.tgz$/.exec(name);
+  const program = /^synwave-(server|studio|mux|encoder|tools|os|agent|broadcast|control)-((?:[0-9]+\.){2,3}[0-9]+)\.tgz$/.exec(name);
   const wheel = /^synwave_analyzer-((?:[0-9]+\.){2,3}[0-9]+)-py3-none-any\.whl$/.exec(name);
   if (program === null && wheel === null) throw new Error(`not a package name: ${name}`);
   const [component, version] = program === null ? ["analyzer", wheel[1]] : [program[1], program[2]];

@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- The signing tool also signs the packages of SYNWAVE-BROADCAST and SYNWAVE-CONTROL, which the install command of SYNWAVE-OS verifies.
+
 ## [0.1.4] - Emergency warning routes, updates from a client and MUX remote control
 
 - Emergency warning: a warning in force can survive a restart of the server (`ews.resume`, `SYNWAVE_EWS_RESUME`, off as shipped). It comes back with the RDS signalling, the order file and its end time; it is dropped when its time is over, it is switched off, the kept file cannot be read or the clock reads earlier than its launch.
