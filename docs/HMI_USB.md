@@ -71,3 +71,7 @@ The command identifier of the frame names the request or the subscription.
 A phone reaches this computer through the Wi-Fi of the screen; the screen only carries the bytes (messages 36 to 40) and the encrypted channel ends here. The contract is `docs/PHONE_LINK.md` of SYNWAVE-CORE. Pairing is opened at the screen, a paired phone is revoked there, and the person still signs in: the server decides what each request may do. A request of a phone is passed to the server as those of the screen are, with the token of that person, under the same hold on refused sign-ins. The file of the paired phones holds their keys, not encrypted, readable by its owner only. Tried with tests on a PC only, not with a screen, a radio or a phone.
 
 Audit lines do not say whether an order came over USB or over the network, except `screen` for a PIN session.
+
+## Listening
+
+With the API on, `HELLO_ACK` also says `"audio":1`. The screen sends `AUDIO_LISTEN` (45) `{"source","point","authorization"?}` (an empty source stops); the computer asks `/api/audio/listen`, so the server decides, and answers with `AUDIO_DATA` (46) `{"d": base64}`, 80 ms of 16 kHz, one channel, 16 bit PCM (about 44 kB each second on the cable), and `AUDIO_END` (47) `{"reason"}`. The audio gives way to the rest: a piece that cannot go soon is dropped. Not measured on a display.

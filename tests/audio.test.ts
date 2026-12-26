@@ -8,9 +8,11 @@ import { mkdtempSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { after, test } from "node:test";
 import { createSynwaveServer } from "../src/app.ts";
 import { AudioListenStore, decodedOf, stationLevels, stationSource, stationsOf, toneChunk } from "../src/audioPoints.ts";
+import { AudioLink, PIECE_BYTES, shrink } from "../src/hmi/audioLink.ts";
 import { build, removeFolder, TOKENS } from "./helpers.ts";
 
 const folders: string[] = [];
@@ -35,7 +37,7 @@ async function serve() {
     server.closeAllConnections();
     server.close();
   };
-  return { ...built, get, post, close };
+  return { ...built, base, get, post, close };
 }
 
 test("the points of the processor units are listed, measured and marked as simulated", async () => {
@@ -101,4 +103,30 @@ test("the made up sound stays inside 16 bit and the switch is kept", () => {
   const store = new AudioListenStore(where, () => 1);
   store.set({ listen: true });
   assert.equal(new AudioListenStore(where, () => 1).listen, true);
+});
+
+test("the screen gets the sound smaller, and the reason when it may not", async () => {
+  const stereo = Buffer.alloc(30);
+  for (let at = 0; at < 30; at += 2) stereo.writeInt16LE(600, at);
+  const made = shrink(stereo);
+  assert.equal(made.sound.length, 4);
+  assert.equal(made.sound.readInt16LE(0), 600);
+  assert.equal(made.rest.length, 6);
+  const server = await serve();
+  const data: any[] = [];
+  const ended: any[] = [];
+  const link = new AudioLink({ server: server.base, token: () => TOKENS.viewer, data: (_id, payload) => data.push(JSON.parse(payload)), ended: (_id, payload) => ended.push(JSON.parse(payload)) });
+  try {
+    link.listen(1, { source: "fm:1", point: "processor_out" });
+    for (let turns = 0; turns < 100 && ended.length === 0; turns++) await sleep(20);
+    assert.deepEqual(ended, [{ reason: "feature_off" }]);
+    await server.post("/api/audio/settings", TOKENS.administrator, { listen: true });
+    link.listen(2, { source: "fm:1", point: "processor_out" });
+    for (let turns = 0; turns < 200 && data.length === 0; turns++) await sleep(20);
+    assert.equal(Buffer.from(data[0].d, "base64").length, PIECE_BYTES);
+    link.listen(3, { source: "" });
+  } finally {
+    link.close();
+    server.close();
+  }
 });
