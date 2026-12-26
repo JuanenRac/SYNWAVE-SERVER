@@ -303,6 +303,21 @@ Beside the first fields the settings hold `ps_mode` (`static`, `frames`, `scroll
 
 A source has `id`, `type` (`mqtt`, `http`, `stream`, `file`), `enabled`, `url`, `topic`, `path` (place of the value in JSON), `file`, `username`, `password`, `insecure` (accept a link without TLS), `ps_template` and `rt_template` (`{artist}`, `{title}`, `{value}`, `{station}`, `{date}`, `{time}`), `priority`, `refresh_s`, `max_age_s`, `fallback_ps`, `fallback_rt`, `blocked_words`, `replacements` and `title_case`. Redirects are not followed.
 
+## Emergency warning (EWS)
+
+Off as shipped (`ews.enabled` of the server settings, or `SYNWAVE_EWS=1`). Simulated: nothing is transmitted by it.
+
+| Route | Permission | Notes |
+|---|---|---|
+| `GET /api/v1/ews` | `read` | `enabled`, `active`, `since`, `until`, `actor`, `audio`, `rds`, `text`, `broadcast`, `max_minutes`, `simulated` |
+| `POST /api/v1/ews` | `programme` | Command `ews.start` or `ews.stop`, target `ews`, `parameters.confirm` true |
+
+While a warning is in force the RDS settings text carries programme type 31, TP and TA, and the warning text in place of the radio text. With the RDS off (`rds` false) that text has no FM signalling. With `SYNWAVE_EWS_FILE` set to the `ews_file` of SYNWAVE-BROADCAST, the server writes `on` and the message there (printable ASCII; accents are dropped), and `off` at its end and at a restart; `broadcast` says `ok`, `failed` or null. With `ews.audio` on, every programme with an emergency file plays it; its selection is kept and comes back when the warning ends. It never arms, activates or mutes the transmitter. It ends by itself after `ews.max_minutes`, when it is switched off and with a restart of the server. On a screen with PIN sign-in only a person signed in with their PIN can launch it; without PIN sign-in the screen asks for its technician code. DAB signalling is not done.
+
+## Figures of SYNWAVE-BROADCAST (`GET /api/broadcast`)
+
+Every role that reads. What `synwave-fm` says it is generating, from its status file (`SYNWAVE_BROADCAST_STATUS_FILE`): `enabled`, `link` (`off`, `ok`, `stale` after 5 s without a new status, `unreadable`), `origin` (`SIMULATED` or `FILE`, never hardware), `age_ms`, `mpx` with its `rds`, `rds_set`, `uecp` and `ews`. A part that is switched off there is null. What the RF analyzer receives is under `/api/analyzer`.
+
 ## Programs, streams and input modules
 
 A model of what feeds the signal, on a simulated subsystem: no stream is opened, no audio or multiplex is received, no file is read and nothing is played. None of these routes touches the transmitter.

@@ -43,6 +43,8 @@ export interface Config {
   panelArm: boolean;
   /** How long a session signed in with a PIN lasts. */
   panelSessionMs: number;
+  /** The emergency warning (ews.ts): whether it may be launched, its audio, its text and its longest time. */
+  ews: { enabled: boolean; audio: boolean; text: string; minutes: number; file: string };
   /** Entries of the audit kept in memory, in the state file and in backups; without a data folder, all there is. */
   auditKept: number;
   /** Days a line of the audit stays in the database; 0: it is never removed. */
@@ -133,6 +135,8 @@ export interface Config {
   levelStreams: number;
   /** ETI and EDI files to look at besides those the station service names. */
   outputFiles: string[];
+  /** The status file of synwave-fm (SYNWAVE-BROADCAST); empty: none. */
+  broadcastStatusFile: string;
   /** The services whose processor and memory are shown, and where the control groups are. */
   serviceUnits: string[];
   cgroupRoot: string;
@@ -153,6 +157,14 @@ function integer(env: Env, name: string, fallback: number, min: number, max: num
     throw new Error(`${name} must be a whole number from ${min} to ${max}`);
   }
   return value;
+}
+
+/** The radio text of an emergency warning: at most the 64 characters of RDS. */
+function warningText(raw: string): string {
+  const text = raw === "" ? "EMERGENCY WARNING" : raw;
+  // eslint-disable-next-line no-control-regex
+  if (text.length > 64 || /[\u0000-\u001f\u007f]/.test(text)) throw new Error("SYNWAVE_EWS_TEXT must be at most 64 characters without control codes");
+  return text;
 }
 
 function flag(env: Env, name: string): boolean {
@@ -281,6 +293,13 @@ export function loadConfig(env: Env = process.env): Config {
     panelPin: flag(env, "SYNWAVE_PANEL_PIN"),
     panelArm: flag(env, "SYNWAVE_PANEL_ARM"),
     panelSessionMs: integer(env, "SYNWAVE_PANEL_SESSION_S", 300, 60, 1800) * 1000,
+    ews: {
+      enabled: flag(env, "SYNWAVE_EWS"),
+      audio: flag(env, "SYNWAVE_EWS_AUDIO"),
+      text: warningText(env.SYNWAVE_EWS_TEXT ?? ""),
+      minutes: integer(env, "SYNWAVE_EWS_MINUTES", 30, 1, 240),
+      file: env.SYNWAVE_EWS_FILE ?? "",
+    },
     auditKept: integer(env, "SYNWAVE_AUDIT_KEPT", 1000, 100, 10_000),
     auditRetentionDays: integer(env, "SYNWAVE_AUDIT_RETENTION_DAYS", 365, 0, 3650),
     auditSigningKey: signingKeyFrom(env.SYNWAVE_AUDIT_SIGNING_KEY_FILE ?? ""),
@@ -330,6 +349,7 @@ export function loadConfig(env: Env = process.env): Config {
       certFile: env.SYNWAVE_CERT_FILE ?? "",
     },
     levelStreams: integer(env, "SYNWAVE_LEVEL_STREAMS", 16, 0, 256),
+    broadcastStatusFile: env.SYNWAVE_BROADCAST_STATUS_FILE ?? "",
     outputFiles: (env.SYNWAVE_OUTPUT_FILES ?? "").split(",").map((path) => path.trim()).filter(Boolean),
     serviceUnits: serviceUnitsFrom(env.SYNWAVE_SERVICE_UNITS ?? ""),
     cgroupRoot: env.SYNWAVE_CGROUP_ROOT || "/sys/fs/cgroup",

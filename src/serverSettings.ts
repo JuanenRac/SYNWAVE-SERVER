@@ -18,7 +18,7 @@ import { isObject } from "./schema.ts";
 import { JsonFile } from "./store.ts";
 
 export const SETTINGS_FILE = "server-settings.json";
-export const GROUPS = ["session", "network", "stations", "analyzer", "mqtt", "updates", "notices", "system"] as const;
+export const GROUPS = ["session", "ews", "network", "stations", "analyzer", "mqtt", "updates", "notices", "system"] as const;
 
 type Env = Record<string, string | undefined>;
 type Value = number | boolean | string;
@@ -153,6 +153,23 @@ const SPECS: readonly Spec[] = [
   open({
     key: "security.login_failures_per_address", group: "session", type: "integer", env: "SYNWAVE_LOGIN_FAILURES_PER_ADDRESS", min: 0, max: 10_000,
     get: (c) => c.loginFailuresPerAddress, apply: (running, next) => { running.loginFailuresPerAddress = next.loginFailuresPerAddress; },
+  }),
+
+  open({
+    key: "ews.enabled", group: "ews", type: "boolean", env: "SYNWAVE_EWS",
+    get: (c) => c.ews.enabled, apply: (running, next) => { running.ews.enabled = next.ews.enabled; },
+  }),
+  open({
+    key: "ews.audio", group: "ews", type: "boolean", env: "SYNWAVE_EWS_AUDIO",
+    get: (c) => c.ews.audio, apply: (running, next) => { running.ews.audio = next.ews.audio; },
+  }),
+  open({
+    key: "ews.text", group: "ews", type: "text", env: "SYNWAVE_EWS_TEXT", max: 64,
+    get: (c) => c.ews.text, apply: (running, next) => { running.ews.text = next.ews.text; },
+  }),
+  open({
+    key: "ews.max_minutes", group: "ews", type: "integer", env: "SYNWAVE_EWS_MINUTES", min: 1, max: 240, unit: "min",
+    get: (c) => c.ews.minutes, apply: (running, next) => { running.ews.minutes = next.ews.minutes; },
   }),
 
   shown({ key: "network.host", group: "network", type: "text", env: "SYNWAVE_HOST", get: (c) => c.host }),

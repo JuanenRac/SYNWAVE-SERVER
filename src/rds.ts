@@ -7,6 +7,7 @@
 // changes, the traffic announcement and the settings text for SYNWAVE-MUX.
 // It is given the clock and the programme, and nothing else: it cannot arm,
 // enable or mute the transmitter, and nothing here is sent to an encoder.
+import { EWS_PTY } from "./ews.ts";
 import { ApiError } from "./errors.ts";
 import { localText } from "./programme/time.ts";
 import {
@@ -285,10 +286,13 @@ export class RdsService {
   private readonly programme: () => { programme: Programme; time_zone: string };
   private readonly external: (when: When) => { ps?: string; radiotext?: string };
   private readonly equipment: () => { synced: boolean; frequency: number | null };
+  private readonly warning: () => string | null;
 
   constructor(clock: Clock, dataDir: string, programme: () => { programme: Programme; time_zone: string },
     external: (when: When) => { ps?: string; radiotext?: string } = () => ({}),
-    equipment: () => { synced: boolean; frequency: number | null } = () => ({ synced: true, frequency: null })) {
+    equipment: () => { synced: boolean; frequency: number | null } = () => ({ synced: true, frequency: null }),
+    warning: () => string | null = () => null) {
+    this.warning = warning;
     this.equipment = equipment;
     this.clock = clock;
     this.external = external;
@@ -387,7 +391,9 @@ export class RdsService {
       return airable(settings.switches.placeholders ? fillPlaceholders(chosen, when) ?? settings.unknown_text : chosen, max);
     };
     const ps = shown("ps", "short_label", 8);
-    const radiotext = shown("radiotext", "radiotext", 64);
+    // The text of an emergency warning goes before every other source of the radio text.
+    const warned = this.warning();
+    const radiotext = warned === null ? shown("radiotext", "radiotext", 64) : airable(warned, 64);
     return {
       ps, radiotext, ta, ta_source: !ta ? "none" : manual ? "manual" : "programme", altered,
       ...(scheduled.length > 0 ? { scheduled } : {}),
@@ -406,9 +412,9 @@ export class RdsService {
       ...(settings.pi === "" ? [] : [`rds_pi = ${settings.pi}`]),
       `rds_ps = ${effective.ps}`,
       `rds_radiotext = ${effective.radiotext}`,
-      `rds_pty = ${settings.pty}`,
-      `rds_tp = ${settings.tp}`,
-      `rds_ta = ${effective.ta}`,
+      `rds_pty = ${this.warning() === null ? settings.pty : EWS_PTY}`,
+      `rds_tp = ${settings.tp || this.warning() !== null}`,
+      `rds_ta = ${effective.ta || this.warning() !== null}`,
       `rds_music = ${settings.music}`,
       `rds_af = ${list(settings.switches.af ? settings.af : [])}`,
       `rds_ct = ${settings.clock_time}`,

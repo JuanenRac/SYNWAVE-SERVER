@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- `GET /api/broadcast`: what SYNWAVE-BROADCAST says it is generating (multiplex figures, RDS, UECP and warning), from its status file (`SYNWAVE_BROADCAST_STATUS_FILE`, off when empty). Read only.
+- Emergency warning (EWS), off as shipped: `GET` and `POST /api/v1/ews`, launched and ended by a person with a confirmation (on a screen with PIN sign-in, the person's own session). On FM the RDS carries programme type 31 and the warning text, `SYNWAVE_EWS_FILE` hands the order to SYNWAVE-BROADCAST, and, when switched on too, each programme with an emergency file plays it. Text, audio and longest time are server settings; it never arms, activates or mutes the transmitter and ends with a restart.
 - RDS day and month names (`station_language`) in ten more European languages the RDS character set can write: Dutch, Danish, Swedish, Norwegian, Finnish, Catalan, Polish, Czech, Romanian and Hungarian (written without accents, like the rest).
 - RF analyzer: its measurement campaigns and FM history are reached through the server (`/api/analyzer/campaigns`, `/campaigns/run`, `/campaigns/compare`, `/fm/history`), reports in CSV and PDF keep their content type, and the parts `fm_figures`, `fm_itu` and `fm_history` of its report can be switched on or off.
 - Packages of the operating system (Debian) from a client, administrator only and off by default (`SYNWAVE_UPDATE_SYSTEM`): list what would change, then upgrade exactly that list in two steps with the transmitter muted and disarmed; never a new release of the distribution and never a restart of the machine by itself.

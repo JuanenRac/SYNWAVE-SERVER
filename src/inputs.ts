@@ -242,10 +242,13 @@ export class InputsService {
   private readonly source: SimulatedInputs;
   private readonly announce: Announce;
   private readonly scheduled: () => string | null;
+  private readonly warned: () => boolean;
   private readonly chosen = new Map<string, string>();
 
   /** `scheduled`: the audio source the programme in force names, only to be shown. */
-  constructor(clock: Clock, source: SimulatedInputs, dataDir: string, announce: Announce, scheduled: () => string | null) {
+  constructor(clock: Clock, source: SimulatedInputs, dataDir: string, announce: Announce, scheduled: () => string | null,
+    warned: () => boolean = () => false) {
+    this.warned = warned;
     this.source = source;
     this.announce = announce;
     this.scheduled = scheduled;
@@ -307,7 +310,8 @@ export class InputsService {
       return stream !== undefined && this.streamState(stream) === "ok";
     };
     const order = selected === "auto" ? (["primary", "backup"] as const) : selected === "emergency" ? [] : [selected];
-    const source = order.find(good) ?? (file === null ? "none" : "emergency");
+    // An emergency warning with audio puts the file on; a program without one keeps what it had. The selection is kept.
+    const source = this.warned() && file !== null ? "emergency" : order.find(good) ?? (file === null ? "none" : "emergency");
     const warnings: string[] = [];
     if (file === null) warnings.push("NO_EMERGENCY_FILE");
     if (source === "backup") warnings.push("ON_BACKUP");

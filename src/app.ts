@@ -8,6 +8,7 @@ import express, { type NextFunction, type Request, type Response } from "express
 import { WebSocket, WebSocketServer } from "ws";
 import { adminRoutes } from "./admin.ts";
 import { analyzerRoutes } from "./analyzerRoutes.ts";
+import { broadcastRoutes } from "./broadcastRoutes.ts";
 import { Api } from "./api.ts";
 import { loadConfig } from "./config.ts";
 import { LogBook } from "./logbook.ts";
@@ -104,6 +105,7 @@ export function createSynwaveServer(
   app.use("/api/reception", receptionRoutes(api));
   app.use("/api/levels", levelsRoutes(api));
   app.use("/api/mux-status", muxStatusRoutes(api));
+  app.use("/api/broadcast", broadcastRoutes(api));
   app.use("/api", adminRoutes(api));
   // A whole timetable is larger than any other command; the reader below then finds the body already read.
   app.use("/api/v1/programme/timetable", express.json({ limit: "256kb" }));
