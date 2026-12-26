@@ -148,6 +148,8 @@ export interface Config {
   rolesEdit: { enabled: boolean; air: boolean };
   /** The offers after a mains cut and as the reserve unit; off unless switched on. */
   continuity: ContinuityConfig;
+  /** Lets the factory fix the equipment profile; off unless switched on, and it also needs the permission "factory". */
+  factoryMode: boolean;
   /** The recorder of what goes on the air; off unless switched on. */
   recorder: RecorderConfig;
   /** The folder of the captures of the black box; empty: they are not shown. */
@@ -379,6 +381,7 @@ export function loadConfig(env: Env = process.env): Config {
     muxControl: muxControlConfigFrom(env),
     rolesEdit: { enabled: flag(env, "SYNWAVE_ROLES_EDIT"), air: flag(env, "SYNWAVE_ROLES_EDIT_AIR") },
     continuity: continuityConfigFrom(env),
+    factoryMode: flag(env, "SYNWAVE_FACTORY_MODE"),
     recorder: recorderConfigFrom(env),
     blackboxDir: env.SYNWAVE_BLACKBOX_DIR ?? "",
     outputFiles: (env.SYNWAVE_OUTPUT_FILES ?? "").split(",").map((path) => path.trim()).filter(Boolean),

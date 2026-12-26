@@ -5,6 +5,9 @@ All notable changes to this project are documented here.
 ## [Unreleased]
 
 - Single programme grid (`/api/grid`), off as shipped: programme, RDS preset and timed texts, announcements and output level by slots of a weekly calendar with holidays and by dated events. While on, what it sets goes before the earlier timetables; the rest and their manual overrides work as before. `GET /api/grid/import` proposes a grid from the current timetables without changing them, `GET /api/grid/preview` shows what is coming, and a backup carries it. Simulation only.
+- Equipment profile: `GET /api/v1/equipment` says what the unit is for (FM, DAB or both), its power model and the functions available. Until the factory fixes one, everything is available.
+- Fixing the profile is an operation of the factory, apart from the normal users: off as shipped (`SYNWAVE_FACTORY_MODE`), with the permission `factory` that no role holds, only with a token of the security file, a reason, a confirmation and the RF off.
+- With a profile, a channel of an excluded band cannot be enabled or armed, a multiplex is not applied without DAB and the ceiling of the output level stays within the power model. Nothing is removed and stored settings are kept.
 - RDS data sources: a new `tcp` source reads one line from `tcp://host:port` (`artist<TAB>title`, `artist - title`, a text or JSON with a path), with the same size, time and internal-host limits as the others. Off as every source.
 - RDS data sources: new filters, off as a source starts: `strip_brackets`, `min_chars` and `hide_words` (an item with one of them is not shown). Brackets of a template left empty by a missing artist or title are removed.
 - Fixed: `blocked_words` of a data source takes out whole words only, so a short word no longer cuts longer ones; a text that is not UTF-8 is read as Latin-1 instead of showing `?`.

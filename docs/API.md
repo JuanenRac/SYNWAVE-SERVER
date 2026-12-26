@@ -253,6 +253,8 @@ With `SYNWAVE_METRICS_TOKEN_SHA256`, `GET /metrics` answers figures in the text 
 | `POST /api/v1/transmitter/activate-request` | `transmit` |
 | `POST /api/v1/transmitter/stop` | `inhibit` |
 | `POST /api/v1/clock/holdover/renew` | `arm` |
+| `GET /api/v1/equipment` | `read` |
+| `POST /api/v1/equipment` | `factory` |
 | `GET /api/v1/transmitter/level-ceiling` | `read` |
 | `POST /api/v1/transmitter/level-ceiling` | `level_ceiling` |
 | `GET /api/v1/programs` | `read` |
@@ -299,6 +301,28 @@ The body of every `POST` is a command of [command.schema.json](../schemas/comman
 The answer holds `data.command` (`command_id`, `operation_id`, `outcome`: `ACCEPTED`, `REJECTED` or `CONFLICT`) and, when accepted, `data.resource`.
 Sending the same `command_id` again returns the same answer and does nothing; the same identifier with other content is a conflict. A command whose time differs
 from the server's by more than `SYNWAVE_COMMAND_MAX_AGE_MS` is refused, except a request to mute.
+
+## Equipment profile (`/api/v1/equipment`)
+
+What the unit is for and its power model, as the factory fixed it. `GET` (permission `read`) answers:
+
+| Field | Meaning |
+|---|---|
+| `profile_version`, `revision` | version of the catalog; number to send back as `base_revision` |
+| `source` | `default` (nothing fixed: everything available), `factory`, or `unreadable` |
+| `purpose` | `FM`, `DAB`, `FM_DAB`; null when unreadable |
+| `dac_module` | `ECO`, `PRO` or null |
+| `power_model` | `id`, `pa_module_type`, `pa_modules` (1, 2, 3, 4 or 6), `max_fm_w`, `max_dab_w`, `max_level_dbm`; each null when not set |
+| `features` | `fm`, `rds`, `dab`, `dab_multiplex`, `dab_streaming`, `eti_edi`, `fm_and_dab` (true or false) |
+| `outputs` | `fm` and `dab`: how many outputs to show |
+| `setting_groups` | the groups of the settings catalog to show |
+| `factory_writable`, `set_by`, `set_at` | whether the factory switch is on; who fixed it and when |
+
+A client hides or disables what `features` says is not available. Nothing is removed: the routes stay and stored values are kept.
+
+The server itself refuses, with `MODE_NOT_SUPPORTED`: enabling a channel of an excluded band (settings and going back), arming or activating while one is enabled, and applying a multiplex to a unit without DAB. With `max_level_dbm` set, a higher ceiling of the output level is refused and nothing is armed above it (`INVALID_STATE`, reason `above_equipment_model`). `max_fm_w` and `max_dab_w` are published and not checked: no power is measured or set here.
+
+`POST` is an operation of the factory, apart from the normal users. It needs, all of them: `SYNWAVE_FACTORY_MODE=1` (off as shipped), a token of the security file (never an account or a PIN session) whose role holds the permission `factory` (none does as shipped; `"permissions": {"factory": ["service"]}` in the security file), a `reason` in the command, `confirm` true, and the RF off and disarmed. The command is `equipment.set` on target `equipment` with `base_revision`, `profile` (null goes back to the default) and `confirm`. It is kept in `equipment.json` of the data folder, a backup does not change it, and it is written to the audit with the profile before and after. A stored profile that cannot be read makes nothing that goes on air available until the factory fixes it again. No client can change who holds `factory`.
 
 ## Programme and timetable
 

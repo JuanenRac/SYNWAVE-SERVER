@@ -421,3 +421,18 @@ test("a person signed in with a PIN arms and activates from the screen only when
     }
   }
 });
+
+test("nothing is armed outside the equipment profile", () => bench_(async (bench, stand) => {
+  // The ceiling is in force, and the profile of the factory excludes the band of a channel already in use.
+  bench.system.simulator.values["dab.1.enabled"] = true;
+  bench.system.equipment.replace(0, { purpose: "FM", dac_module: null, power_model: {
+    id: null, pa_module_type: null, pa_modules: null, max_fm_w: null, max_dab_w: null, max_level_dbm: null,
+  } }, "test", bench.clock.wall());
+  const refused = error(armRequest(bench));
+  assert.equal(refused.code, "MODE_NOT_SUPPORTED");
+  assert.deepEqual(refused.details.settings, ["dab.1.enabled"]);
+  bench.system.simulator.values["dab.1.enabled"] = false;
+  assert.equal(armRequest(bench).status, 202);
+  await settle(bench);
+  assert.deepEqual(stand.orders, ["arm"]);
+}));
