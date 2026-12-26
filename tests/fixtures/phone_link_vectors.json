@@ -1,0 +1,31 @@
+{
+  "about": "Fixed values of the phone link v1 (PHONE_LINK.md). Made up for the tests; never used by any equipment. Bytes are base64url without padding.",
+  "mode": "pair",
+  "id": "0a1b2c3d",
+  "psk": "ycrLzM3Oz9DR0tPU1dbX2A",
+  "phone_private": "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA",
+  "phone_public": "BFFcPW6545a5BNP-yn9U_c0MwemXvzddylFa0KbDtANfRTa-OlDzGPv5pUdZAqIhUCvvDVfgjFOyzApW8X2fk1Q",
+  "server_private": "ZWZnaGlqa2xtbm9wcXJzdHV2d3h5ent8fX5_gIGCg4Q",
+  "server_public": "BCVO5tG60cdM4v0orFKaFmr0lQoOPaC8U9lr9A3OOOvn31k38R6GnUU3KaIi9j5wnQdAuXVE4UFrHlpAGzhfuVA",
+  "phone_nonce": "CwwNDg8QERITFBUWFxgZGg",
+  "server_nonce": "KSorLC0uLzAxMjM0NTY3OA",
+  "hello_mac": "rEJHd6uQOAx95uxDs_FX8YD1_70UX6yOo09yHDlNe14",
+  "reply_mac": "2Aq93Dg110amP8Sbux7kINOoSJg3_vtpCrDD1zKwlgc",
+  "shared_secret": "Bv_oN5TinS8Bxr9DZuV9o3SgmUAbeBLT18ovB4Kk6W4",
+  "key_phone_to_computer": "WkUojz-EsLJx8k3j_Xvn0-oJ_1Ym-2fjp0IpgtSR6Mk",
+  "key_computer_to_phone": "YwIqeVfSS2-NJXrmYH_ll67HU-yla6rsFCtc73e5n1Q",
+  "records": [
+    {
+      "direction": "phone_to_computer",
+      "counter": 0,
+      "clear": "{\"t\":\"name\",\"name\":\"Phone\"}",
+      "sealed": "Ob7FykfYaluh_6rpQQilwE-BP4T-mxG3iNh7kBJqu8Hv8Z4bTy7Dl3Ibew"
+    },
+    {
+      "direction": "computer_to_phone",
+      "counter": 1,
+      "clear": "{\"t\":\"ready\",\"control\":true}",
+      "sealed": "wTXtd66iOD0u9tXiYIozthaHGhiXTuyOVm-aX11leamoKBETqJzTpL5Oauw"
+    }
+  ]
+}
