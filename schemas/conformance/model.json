@@ -176,7 +176,8 @@
       "administer",
       "arm",
       "transmit",
-      "level_ceiling"
+      "level_ceiling",
+      "factory"
     ]
   },
   "transitions": {
@@ -670,6 +671,7 @@
     ],
     "level_ceiling": [
       "administrator"
-    ]
+    ],
+    "factory": []
   }
 }

@@ -19,7 +19,7 @@ export const CHANGES_MAX = 64;
 
 export interface SettingError {
   setting: string;
-  code: "INVALID_SCHEMA" | "PERMISSION_DENIED" | "INVALID_STATE" | "RF_PLAN_CONFLICT";
+  code: "INVALID_SCHEMA" | "PERMISSION_DENIED" | "INVALID_STATE" | "RF_PLAN_CONFLICT" | "MODE_NOT_SUPPORTED";
   reason: string;
 }
 

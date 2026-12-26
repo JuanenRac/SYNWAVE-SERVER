@@ -13,7 +13,7 @@ import { API_ERROR_CODES } from "../src/shared.ts";
 
 /** Codes no route of this server gives yet: the contract of SYNWAVE-CORE says why for each one. */
 const NOT_GIVEN = [
-  "LICENSE_DENIED", "MODE_NOT_SUPPORTED", "PA_ROUTE_UNAVAILABLE", "CALIBRATION_INVALID", "INTEGRITY_ERROR", "RF_CHAIN_OPEN",
+  "LICENSE_DENIED", "PA_ROUTE_UNAVAILABLE", "CALIBRATION_INVALID", "INTEGRITY_ERROR", "RF_CHAIN_OPEN",
   "SYNC_NOT_READY", "TIMEOUT",
 ];
 

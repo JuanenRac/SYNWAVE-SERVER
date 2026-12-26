@@ -33,6 +33,7 @@ import { VERSION } from "./status.ts";
 import { JsonFile, keepCopy } from "./store.ts";
 import { Pairing } from "./pairing.ts";
 import { PreferencesStore } from "./preferences.ts";
+import { EquipmentStore, parseProfile, refusedChanges, type EquipmentProfile } from "./equipment.ts";
 import { ReceptionLinkage } from "./reception.ts";
 import { StationSwitchStore } from "./stationSwitches.ts";
 import { violations } from "./limits.ts";
@@ -261,6 +262,7 @@ export class System {
   readonly inputs: InputsService;
   /** What each user likes to see. */
   readonly preferences: PreferencesStore;
+  readonly equipment: EquipmentStore;
   readonly ews: EwsService;
   /** The switches of pairing by QR and discovery, and the codes of the QR. */
   readonly pairing: Pairing;
@@ -364,6 +366,7 @@ export class System {
     this.inputs = new InputsService(clock, this.inputSource, config.dataDir, (type, payload) => this.emit(type, "INFO", payload),
       () => this.programme.view().programme.audio_source ?? null, () => this.ews.audio());
     this.preferences = new PreferencesStore(config.dataDir, () => clock.wall().getTime());
+    this.equipment = new EquipmentStore(config.dataDir);
     this.pairing = new Pairing(config.pairing, clock, config.dataDir);
     this.reception = new ReceptionLinkage(config.reception);
     this.stationSwitches = new StationSwitchStore(config.dataDir, () => clock.wall().getTime());
@@ -381,7 +384,7 @@ export class System {
         this.watchAir();
       };
     }
-    if (!restored || this.programme.loadFailed || this.rds.loadFailed || this.rdsSources.loadFailed || this.power.loadFailed || this.nodes.loadFailed || this.inputs.loadFailed || this.preferences.loadFailed || this.stationSwitches.loadFailed || this.analyzer.alarms.loadFailed) this.raise("STATE_NOT_RESTORED");
+    if (!restored || this.programme.loadFailed || this.rds.loadFailed || this.rdsSources.loadFailed || this.power.loadFailed || this.nodes.loadFailed || this.inputs.loadFailed || this.preferences.loadFailed || this.equipment.loadFailed || this.stationSwitches.loadFailed || this.analyzer.alarms.loadFailed) this.raise("STATE_NOT_RESTORED");
   }
 
   /** false when there was a saved state and it could not be used; the file is kept aside. */
@@ -572,6 +575,10 @@ export class System {
     if (typeof level !== "number" || !(level >= CEILING_MIN_DBM && level <= CEILING_MAX_DBM)) {
       throw new ApiError("INVALID_SCHEMA", `level_dbm is a number from ${CEILING_MIN_DBM} to ${CEILING_MAX_DBM}.`);
     }
+    const max = this.equipment.maxLevelDbm;
+    if (max !== null && level > max) {
+      throw new ApiError("INVALID_STATE", "The ceiling is above what the power model allows.", { reason: "above_equipment_model", max_level_dbm: max });
+    }
     const off = this.rfOff();
     if (off === null) throw new ApiError("BUSY", "Without a fresh reading it is unknown whether RF is off.");
     if (!off) throw new ApiError("INVALID_STATE", "The ceiling changes only with the RF off and disarmed.", { reason: "rf_not_off" });
@@ -617,6 +624,48 @@ export class System {
   private useCeiling(ceiling: LevelCeiling | null): void {
     this.levelCeiling = ceiling;
     this.simulator.levelCeiling = ceiling?.level_dbm ?? null;
+  }
+
+  /**
+   * Factory operation: fixes what the unit is for and its power model, or with null goes back to the default. Only with
+   * the switch on, a reason, a confirmation and the RF off. It changes no setting, arms nothing and starts nothing.
+   */
+  setEquipment(who: { actor: string; role: AuditEntry["role"] }, reason: string | undefined, parameters: Record<string, unknown>) {
+    if (!this.config.factoryMode) throw new ApiError("UNSUPPORTED_CAPABILITY", "The factory operations are switched off.");
+    const refuse = (why: string, message: string) => new ApiError("INVALID_STATE", message, { reason: why });
+    if (reason === undefined) throw refuse("reason_required", "A factory operation needs a reason.");
+    if (parameters.confirm !== true) throw refuse("confirmation_required", "Fixing the equipment profile needs a confirmation.");
+    const off = this.rfOff();
+    if (off === null) throw new ApiError("BUSY", "Without a fresh reading it is unknown whether RF is off.");
+    if (!off) throw refuse("rf_not_off", "The equipment profile changes only with the RF off and disarmed.");
+    let profile: EquipmentProfile | null = null;
+    if (parameters.profile !== null) {
+      const parsed = parseProfile(parameters.profile);
+      const level = "field" in parsed ? null : parsed.power_model.max_level_dbm;
+      const field = "field" in parsed ? parsed.field
+        : level !== null && !(level >= CEILING_MIN_DBM && level <= CEILING_MAX_DBM) ? "power_model.max_level_dbm" : null;
+      if (field !== null) throw new ApiError("INVALID_SCHEMA", "The equipment profile is not valid.", { field });
+      profile = parsed as EquipmentProfile;
+    }
+    const { before, after } = this.equipment.replace(parameters.base_revision, profile, who.actor, this.clock.wall());
+    this.record({ actor: who.actor, role: who.role, action: "equipment.profile", target: "equipment", outcome: "ACCEPTED",
+      reason: `${reason}: ${JSON.stringify(before)} -> ${JSON.stringify(after)}` });
+    this.emit("EQUIPMENT_PROFILE_SET", "WARNING", { actor: who.actor, purpose: this.equipment.purpose });
+    return this.equipment.view(this.config.factoryMode);
+  }
+
+  /** Nothing is armed or activated outside what the equipment profile gives. */
+  private equipmentGate(): void {
+    const purpose = this.equipment.purpose;
+    const channels = refusedChanges(purpose, this.simulator.values);
+    if (purpose === null || channels.length > 0) {
+      throw new ApiError("MODE_NOT_SUPPORTED", "The equipment profile does not include it.", { reason: "not_in_equipment_profile", settings: channels });
+    }
+    const max = this.equipment.maxLevelDbm;
+    const ceiling = this.levelCeilingView().level_dbm;
+    if (max !== null && ceiling !== null && ceiling > max) {
+      throw new ApiError("INVALID_STATE", "The ceiling is above what the power model allows.", { reason: "above_equipment_model", max_level_dbm: max });
+    }
   }
 
   /** True only when RF is confirmed off; null when it cannot be known. A pretend carrier counts as RF on. */
@@ -682,6 +731,9 @@ export class System {
       errors.push({ setting: key, code: "INVALID_STATE", reason: `above the licensed limit of ${limit} dB` });
       overLimit = true;
     }
+    for (const key of refusedChanges(this.equipment.purpose, changes)) {
+      if (!errors.some((error) => error.setting === key)) errors.push({ setting: key, code: "MODE_NOT_SUPPORTED", reason: "not in the equipment profile" });
+    }
     const days = changes["system.history_days"];
     const space = this.history.space();
     // Keeping more days than before needs room for them on the disk; keeping fewer is always possible.
@@ -690,7 +742,7 @@ export class System {
       errors.push({ setting: "system.history_days", code: "INVALID_STATE", reason: `the disk has room for at most ${space.days_max} days` });
     }
     if (errors.length > 0) {
-      const code = (["PERMISSION_DENIED", "INVALID_SCHEMA", "RF_PLAN_CONFLICT", "INVALID_STATE"] as const)
+      const code = (["PERMISSION_DENIED", "INVALID_SCHEMA", "MODE_NOT_SUPPORTED", "RF_PLAN_CONFLICT", "INVALID_STATE"] as const)
         .find((item) => errors.some((error) => error.setting !== "" && error.code === item)) ?? "INVALID_SCHEMA";
       throw new ApiError(code, "The change is refused; nothing was applied.",
         { errors, ...(overLimit ? { reason: "above_licensed_limit", licensed_limit_db: limit } : {}) });
@@ -810,6 +862,9 @@ export class System {
 
   /** An order of a person to change the multiplex of one DAB chain, or to take the last change back. */
   sendMultiplex(who: { actor: string; role: AuditEntry["role"] }, action: MultiplexAction, confirm: unknown, text?: unknown, network?: unknown, sources?: unknown, channel?: unknown) {
+    if (this.equipment.purpose === null || this.equipment.purpose === "FM") {
+      throw new ApiError("MODE_NOT_SUPPORTED", "The equipment profile has no DAB.", { reason: "not_in_equipment_profile" });
+    }
     const number = this.multiplexChannel(channel);
     // An empty list only takes the chosen sources away, which is never refused.
     if (sources !== undefined && !(Array.isArray(sources) && sources.length === 0)) this.stationSwitches.need("sources");
@@ -1168,6 +1223,7 @@ export class System {
     const unmet = link.blockers() ?? [];
     if (unmet.includes("CLOCKS_VALID")) throw new ApiError("CLOCK_NOT_READY");
     if (unmet.includes("REFERENCE_OK")) throw new ApiError("REFERENCE_REQUIRED");
+    this.equipmentGate();
     if (this.ceilingMissing()) {
       throw new ApiError("INVALID_STATE", "No ceiling of the output level is set.", { reason: "no_level_ceiling" });
     }

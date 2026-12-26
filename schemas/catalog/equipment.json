@@ -1,0 +1,66 @@
+{
+  "equipment_version": "1.0",
+  "note": "What the factory fixes for a unit: what it is for and its power model. Until the factory fixes a profile every function is available, which is what development and tests use. No figure of a real power model is kept here. Nothing has run on SYNWAVE hardware.",
+  "purposes": [
+    "FM",
+    "DAB",
+    "FM_DAB"
+  ],
+  "default_purpose": "FM_DAB",
+  "dac_modules": {
+    "ECO": [
+      "FM",
+      "DAB"
+    ],
+    "PRO": [
+      "FM",
+      "DAB",
+      "FM_DAB"
+    ]
+  },
+  "pa_module_counts": [
+    1,
+    2,
+    3,
+    4,
+    6
+  ],
+  "features": {
+    "fm": [
+      "FM",
+      "FM_DAB"
+    ],
+    "rds": [
+      "FM",
+      "FM_DAB"
+    ],
+    "dab": [
+      "DAB",
+      "FM_DAB"
+    ],
+    "dab_multiplex": [
+      "DAB",
+      "FM_DAB"
+    ],
+    "dab_streaming": [
+      "DAB",
+      "FM_DAB"
+    ],
+    "eti_edi": [
+      "DAB",
+      "FM_DAB"
+    ],
+    "fm_and_dab": [
+      "FM_DAB"
+    ]
+  },
+  "setting_groups": {
+    "fm": "fm",
+    "rds": "rds",
+    "audio": null,
+    "dab": "dab",
+    "outputs": "eti_edi",
+    "reference": null,
+    "system": null
+  }
+}
