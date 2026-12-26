@@ -5,7 +5,7 @@
 // =============================================================================
 // A backup is one small file, always encrypted: AES-256-GCM with a key made
 // from a passphrase (scrypt). It holds the configuration, the alarms, the audit,
-// the users, their preferences and the server settings saved from a client. It
+// the users, their preferences, and the server settings and roles changed from a client. It
 // does not hold the security file, the key file or sessions.
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { derive, parseUser, refuse, type Accounts, type ExportedUser } from "./accounts.ts";
@@ -42,7 +42,7 @@ export async function makeBackup(system: System, accounts: Accounts, passphrase:
   const salt = randomBytes(16);
   const iv = randomBytes(12);
   const key = await derive(secret, salt);
-  const plain = JSON.stringify({ state: system.savedState(), users: accounts.exportUsers(), programme: system.programme.document(), rds: system.rds.document(), nodes: system.nodes.document(), inputs: system.inputs.document(), preferences: system.preferences.document(), stationSwitches: system.stationSwitches.document(), rfAlarms: system.analyzer.alarms.document(), serverSettings: system.serverSettings?.document() ?? undefined });
+  const plain = JSON.stringify({ state: system.savedState(), users: accounts.exportUsers(), programme: system.programme.document(), rds: system.rds.document(), nodes: system.nodes.document(), inputs: system.inputs.document(), preferences: system.preferences.document(), stationSwitches: system.stationSwitches.document(), rfAlarms: system.analyzer.alarms.document(), serverSettings: system.serverSettings?.document() ?? undefined, roles: system.roles?.document() });
   const cipher = createCipheriv("aes-256-gcm", key, iv).setAAD(Buffer.from(`${FORMAT}/1`));
   const data = Buffer.concat([cipher.update(plain, "utf8"), cipher.final()]);
   return { format: FORMAT, version: 1, salt: salt.toString("hex"), iv: iv.toString("hex"), tag: cipher.getAuthTag().toString("hex"), data: data.toString("base64") };
@@ -74,8 +74,9 @@ export async function readBackup(passphrase: unknown, document: unknown) {
   let stationSwitches: StationSwitchesDocument | null = null;
   let rfAlarms: RfDocument | null = null;
   let serverSettings: Record<string, unknown> | null = null;
+  let roles: Record<string, unknown> | null = null;
   try {
-    const parts = content as { state: unknown; users: unknown[]; programme?: unknown; rds?: unknown; nodes?: unknown; inputs?: unknown; preferences?: unknown; stationSwitches?: unknown; rfAlarms?: unknown; serverSettings?: unknown };
+    const parts = content as { state: unknown; users: unknown[]; programme?: unknown; rds?: unknown; nodes?: unknown; inputs?: unknown; preferences?: unknown; stationSwitches?: unknown; rfAlarms?: unknown; serverSettings?: unknown; roles?: unknown };
     state = parseState(parts.state);
     users = parts.users.map(parseUser);
     if (parts.programme !== undefined) programme = parseProgrammeDocument(parts.programme);
@@ -90,10 +91,15 @@ export async function readBackup(passphrase: unknown, document: unknown) {
       if (!isObject(saved) || saved.version !== 1 || !isObject(saved.values)) throw new Error("not server settings");
       serverSettings = saved.values;
     }
+    if (parts.roles !== undefined) {
+      const saved = parts.roles;
+      if (!isObject(saved) || saved.version !== 1 || !isObject(saved.permissions)) throw new Error("not roles");
+      roles = saved.permissions;
+    }
   } catch {
     throw refuse("INVALID_SCHEMA", "bad_backup");
   }
-  return { state, users, programme, rds, nodes, inputs, preferences, stationSwitches, rfAlarms, serverSettings };
+  return { state, users, programme, rds, nodes, inputs, preferences, stationSwitches, rfAlarms, serverSettings, roles };
 }
 
 /**
@@ -102,7 +108,7 @@ export async function readBackup(passphrase: unknown, document: unknown) {
  * Returns the server settings of the backup that this installation cannot take.
  */
 export async function restoreBackup(system: System, accounts: Accounts, passphrase: unknown, document: unknown, tokenAdministrator: boolean): Promise<string[]> {
-  const { state, users, programme, rds, nodes, inputs, preferences, stationSwitches, rfAlarms, serverSettings } = await readBackup(passphrase, document);
+  const { state, users, programme, rds, nodes, inputs, preferences, stationSwitches, rfAlarms, serverSettings, roles } = await readBackup(passphrase, document);
   if (!tokenAdministrator && !users.some((user) => user.role === "administrator" && !user.disabled)) {
     throw refuse("INVALID_STATE", "no_administrator");
   }
@@ -116,5 +122,6 @@ export async function restoreBackup(system: System, accounts: Accounts, passphra
   if (stationSwitches !== null) system.stationSwitches.restore(stationSwitches);
   if (rfAlarms !== null) system.analyzer.alarms.restore(rfAlarms);
   takeUsers();
-  return serverSettings === null ? [] : (system.serverSettings?.restore(serverSettings) ?? Object.keys(serverSettings));
+  const left = serverSettings === null ? [] : (system.serverSettings?.restore(serverSettings) ?? Object.keys(serverSettings));
+  return roles === null ? left : [...left, ...(system.roles?.restore(roles) ?? Object.keys(roles).map((name) => `roles.${name}`))];
 }

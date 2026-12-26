@@ -43,7 +43,10 @@ import type { Permissions } from "./security.ts";
 import type { Notices } from "./notices.ts";
 import { alarmOf, LEVELS, LimitMonitor, withOverrides, type Level } from "./watch.ts";
 import { ProgrammeService } from "./programme/service.ts";
+import { ContinuityService } from "./continuity.ts";
 import { EwsService } from "./ews.ts";
+import { Recorder } from "./recorder.ts";
+import type { RoleStore } from "./roles.ts";
 import { RdsService } from "./rds.ts";
 import { RdsSources } from "./rdsSources.ts";
 import { PowerService } from "./powerTimetable.ts";
@@ -233,6 +236,12 @@ export class System {
   readonly analyzer: AnalyzerLink;
   /** The settings saved from a client, when the server was started with them; they travel in the backups. */
   serverSettings: ServerSettings | null = null;
+  /** The roles changed from a client, set by the API; they travel in the backups. */
+  roles: RoleStore | null = null;
+  /** What the supervisor offers after a mains cut or as the reserve; it only shows. */
+  readonly continuity: ContinuityService;
+  /** The recorder of what goes on the air; it has no way to the transmitter. */
+  readonly recorder: Recorder;
   /** The readings kept over time. */
   readonly history: History;
   /** Labels, texts, audio source and announcements by the timetable; it has no way to the transmitter. */
@@ -328,6 +337,19 @@ export class System {
       };
     }, () => this.ews.text());
     this.rdsSources.wanted = () => this.rds.settings.switches.sources;
+    this.continuity = new ContinuityService(clock, {
+      socket: this.supervisor === null ? "" : config.supervisorSocket, freshnessMs: config.freshnessMs,
+      settings: () => config.continuity, blackbox: () => config.blackboxDir !== "", canArm: () => config.armEnabled,
+      announce: (type, payload) => this.emit(type, type === "RESUME_OFFER_ENDED" || type === "STANDBY_OFFER_ENDED" || type === "PEER_ALARM_CLEARED" ? "INFO" : "WARNING", payload),
+    });
+    this.recorder = new Recorder(() => config.recorder);
+    // What happened is marked in the recording, so that it is kept longer. Nothing waits for it.
+    this.subscribe((event) => {
+      const serious = event.severity === "ERROR" || event.severity === "CRITICAL";
+      if (event.event_type === "FAULT_RAISED" && serious) this.recorder.note(`alarm ${String(event.payload?.code)}`);
+      if (event.event_type === "EWS_STARTED") this.recorder.note("emergency warning started");
+      if (event.event_type === "EWS_ENDED") this.recorder.note("emergency warning ended");
+    });
     this.power = new PowerService(clock, config.dataDir, () => ({
       time_zone: this.programme.view().time_zone,
       synchronised: config.clockSyncFile === "" || existsSync(config.clockSyncFile),
@@ -833,6 +855,7 @@ export class System {
     this.watchReference();
     this.programme.tick();
     this.ews.tick();
+    this.continuity.tick();
     this.inputs.tick();
     // Without the link nothing is heard from the nodes either.
     if (!this.simulator.faults.has("link_lost")) this.nodes.tick();
