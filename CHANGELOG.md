@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.1.6] - Screen over USB, equipment profile, programme grid and RDS2 plan
+
 - The preference `rds_profile` also takes `rds2`: everything of `complete` and the plan of the RDS2 carriers. It is only a view.
 - An alarm number of a node that is not in the catalog of the bus raises the warning `NODE_ALARM_UNKNOWN` (606), with the node and the number; nothing is dropped. Simulated nodes.
 - `GET /api/v1/clock`: the time reference and the used tuning range of the OCXO with the date it is expected to run out. Simulation.
