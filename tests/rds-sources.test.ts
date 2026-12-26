@@ -4,7 +4,7 @@
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
 // The data sources of RDS against stand-ins of this computer: a web server with
-// JSON, an audio stream with titles, a broker and a watched file.
+// JSON, an audio stream with titles, a TCP line server, a broker and a watched file.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
@@ -141,6 +141,61 @@ test("a watched file of the given folder, and nothing outside it", async () => {
   } finally {
     removeFolder(folder);
   }
+});
+
+/** A server that says one thing to whoever connects, and closes or not. */
+const speaker = (bytes: Buffer | string, close = false): Server => createServer((socket: Socket) => {
+  socket.on("error", () => {});
+  if (close) socket.end(bytes);
+  else socket.write(bytes);
+});
+
+test("a TCP server gives one line, as artist and title, as text or as JSON, in UTF-8 or Latin-1", async () => {
+  const servers = [
+    speaker("Ana\tUno\r\nBea - Dos\n"), speaker(Buffer.from("José - Canción\n", "latin1")), speaker("Ana - Tres", true),
+    speaker('{"now":{"artist":"Ana","title":"Cuatro"}}\n'), speaker("x".repeat(5000)), speaker("", true),
+  ];
+  try {
+    const at = await Promise.all(servers.map(async (server) => `tcp://127.0.0.1:${await listen(server)}`));
+    const bench = build(HERE);
+    const read = (index: number, changes: Partial<Source> = {}) => test1(bench, source({ type: "tcp", url: at[index] as string, ...changes }));
+    assert.equal((await read(0, { ps_template: "{artist}" })).shown?.ps, "Ana");
+    assert.equal((await read(0)).shown?.radiotext, "Ana - Uno");
+    assert.equal((await read(1)).shown?.radiotext, "Jose - Cancion");
+    assert.equal((await read(2)).shown?.radiotext, "Ana - Tres");
+    assert.equal((await read(3, { path: "now" })).shown?.radiotext, "Ana - Cuatro");
+    assert.equal((await read(4)).error, "too_large");
+    assert.equal((await read(5)).error, "no_message");
+    assert.equal((await test1(build(), source({ type: "tcp", url: at[0] as string }))).error, "host_not_allowed");
+    put(bench, source({ type: "tcp", url: at[0] as string }));
+    await bench.system.rdsSources.tick();
+    assert.equal(shown(bench).radiotext, "Ana - Uno");
+  } finally {
+    for (const server of servers) server.close();
+  }
+});
+
+test("a TCP address is a host and a port, and is said to be without TLS", () => {
+  const bad = (changes: Partial<Source>) => "problems" in parseSource(source({ type: "tcp", ...changes }));
+  assert.ok(!bad({ url: "tcp://192.0.2.1:5000" }));
+  assert.ok(bad({ url: "tcp://192.0.2.1:5000", insecure: false }));
+  for (const url of ["tcp://192.0.2.1", "tcp://192.0.2.1:0", "http://192.0.2.1:5000", "tcp://a:b@192.0.2.1:5000", "tcp://192.0.2.1:5000/path"]) {
+    assert.ok(bad({ url }), url);
+  }
+});
+
+test("the filters: whole words, brackets, short items and words that hide an item, all off as a source starts", () => {
+  const made = (changes: Partial<Source>, value: unknown) => compose(source(changes), value, WHEN).radiotext;
+  assert.equal(made({ blocked_words: ["art"] }, "Heart - Art of it"), "Heart - of it");
+  assert.equal(made({}, "Ana - Uno (live [2])"), "Ana - Uno (live [2])");
+  assert.equal(made({ strip_brackets: true }, "Ana - Uno (live [2]) [hq]"), "Ana - Uno");
+  assert.equal(made({ min_chars: 10 }, "Ana - Uno"), "");
+  assert.equal(made({ min_chars: 6 }, "Ana - Uno"), "Ana - Uno");
+  assert.equal(made({ hide_words: ["advert"] }, "Shop - ADVERT now"), "");
+  assert.equal(made({ hide_words: ["advert"] }, { artist: "Ana", title: "Advertising" }), "Ana - Advertising");
+  assert.equal(made({ rt_template: "{title} ({artist})" }, "Only a title"), "Only a title");
+  assert.ok("problems" in parseSource(source({ url: "https://example.com/a", min_chars: 65 })));
+  assert.ok("problems" in parseSource(source({ url: "https://example.com/a", hide_words: [""] })));
 });
 
 /** A broker that accepts, takes a subscription and sends one message on the topic. */

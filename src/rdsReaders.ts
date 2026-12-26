@@ -10,7 +10,7 @@ import { lookup as resolve } from "node:dns/promises";
 import { open, realpath, stat } from "node:fs/promises";
 import { request as httpRequest, type ClientRequest, type IncomingMessage } from "node:http";
 import { request as httpsRequest } from "node:https";
-import { BlockList, isIP, type LookupFunction } from "node:net";
+import { BlockList, createConnection, isIP, type LookupFunction } from "node:net";
 import { join, sep } from "node:path";
 import { connect, type IClientOptions, type MqttClient } from "mqtt";
 import type { Source } from "./rdsSources.ts";
@@ -42,6 +42,15 @@ for (const [net, bits] of [["::", 96], ["64:ff9b::", 96], ["2002::", 16], ["fc00
   inside.addSubnet(net, bits, "ipv6");
 }
 
+/** A text that is not UTF-8 is read as Latin-1, which many players and stream servers still send. */
+export function decodeText(bytes: Buffer): string {
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return bytes.toString("latin1");
+  }
+}
+
 /** Whether an address is not of the public internet. A mapped IPv4 address is judged by the IPv4 rules. */
 export const isInternal = (address: string): boolean => inside.check(address, isIP(address) === 6 ? "ipv6" : "ipv4");
 
@@ -67,6 +76,13 @@ export function address(source: Source): URL {
     url = new URL(source.url);
   } catch {
     throw new SourceError("bad_address");
+  }
+  if (source.type === "tcp") {
+    // A plain connection has no TLS, so it has to be said; it is a host and a port and nothing else.
+    if (url.protocol !== "tcp:" || url.hostname === "" || !(Number(url.port) > 0) || !["", "/"].includes(url.pathname) ||
+      url.search !== "" || url.hash !== "" || url.username !== "" || url.password !== "") throw new SourceError("bad_address");
+    if (!source.insecure) throw new SourceError("tls_required");
+    return url;
   }
   const secure = source.type === "mqtt" ? "mqtts:" : "https:";
   const plain = source.type === "mqtt" ? "mqtt:" : "http:";
@@ -113,7 +129,7 @@ export async function readHttp(source: Source, policy: SourcePolicy): Promise<st
   } finally {
     sent.destroy();
   }
-  return Buffer.concat(parts).toString("utf8");
+  return decodeText(Buffer.concat(parts));
 }
 
 /** The StreamTitle of the metadata an Icecast or Shoutcast server puts between the audio. */
@@ -131,7 +147,7 @@ export async function readStream(source: Source, policy: SourcePolicy): Promise<
       while (pending.length > every) {
         const length = (pending[every] as number) * 16;
         if (pending.length < every + 1 + length) break;
-        const title = /StreamTitle='(.*?)';/s.exec(pending.subarray(every + 1, every + 1 + length).toString("utf8"))?.[1];
+        const title = /StreamTitle='(.*?)';/s.exec(decodeText(pending.subarray(every + 1, every + 1 + length)))?.[1];
         if (title !== undefined) return title;
         pending = pending.subarray(every + 1 + length);
         blocks += 1;
@@ -160,13 +176,49 @@ export async function readFile(source: Source, policy: SourcePolicy): Promise<{ 
       const buffer = Buffer.alloc(PAYLOAD_MAX + 1);
       const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0);
       if (bytesRead > PAYLOAD_MAX) throw new SourceError("too_large");
-      return { text: buffer.subarray(0, bytesRead).toString("utf8"), at: facts.mtimeMs };
+      return { text: decodeText(buffer.subarray(0, bytesRead)), at: facts.mtimeMs };
     } finally {
       await handle.close();
     }
   } catch (error) {
     throw error instanceof SourceError ? error : new SourceError("unreadable");
   }
+}
+
+/** One line from a TCP server: the server connects, takes what comes up to the end of a line and closes. */
+export async function readTcp(source: Source, policy: SourcePolicy): Promise<string> {
+  const url = address(source);
+  const target = await allowedAddress(url.hostname, policy);
+  return new Promise<string>((done, fail) => {
+    const socket = createConnection({ host: target.address, port: Number(url.port) });
+    const parts: Buffer[] = [];
+    let size = 0;
+    let connected = false;
+    let settled = false;
+    const end = (run: () => void) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(limit);
+      socket.destroy();
+      run();
+    };
+    const give = (bytes: Buffer) => end(() => done(decodeText(bytes).replace(/\r$/, "")));
+    const limit = setTimeout(() => end(() => fail(new SourceError(connected ? "no_message" : "unreachable"))), TIMEOUT_MS);
+    socket.on("connect", () => {
+      connected = true;
+    });
+    socket.on("data", (part: Buffer) => {
+      parts.push(part);
+      size += part.length;
+      const all = Buffer.concat(parts);
+      const stop = all.indexOf(0x0a);
+      if (stop >= 0 && stop <= PAYLOAD_MAX) give(all.subarray(0, stop));
+      else if (size > PAYLOAD_MAX) end(() => fail(new SourceError("too_large")));
+    });
+    // A server that closes without ending the line has still said it.
+    socket.on("end", () => (size > 0 ? give(Buffer.concat(parts)) : end(() => fail(new SourceError("no_message")))));
+    socket.on("error", () => end(() => fail(new SourceError("unreachable"))));
+  });
 }
 
 export async function mqttClient(source: Source, policy: SourcePolicy, reconnect: number): Promise<MqttClient> {
@@ -194,7 +246,7 @@ export async function readMqttOnce(source: Source, policy: SourcePolicy): Promis
       client.on("message", (_topic, payload) => {
         clearTimeout(limit);
         if (payload.length > PAYLOAD_MAX) fail(new SourceError("too_large"));
-        else done(payload.toString("utf8"));
+        else done(decodeText(payload));
       });
       client.on("error", () => {
         clearTimeout(limit);
