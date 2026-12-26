@@ -1687,6 +1687,33 @@ paths:
           $ref: "#/components/responses/PayloadTooLarge"
         "500":
           $ref: "#/components/responses/InternalFault"
+  /api/v1/clock:
+    get:
+      operationId: getClock
+      tags: [read]
+      summary: "The time reference and the tuning of the oscillator"
+      description: "The external time reference and the time left without it, and how much of the tuning range of the oven oscillator (OCXO) is used with the date it is expected to run out. Simulation: nothing measures an oscillator."
+      x-synwave-permission: read
+      responses:
+        "200":
+          description: "The clock."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/ClockView"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalFault"
   /api/v1/clock/holdover/renew:
     post:
       operationId: renewHoldover
@@ -2086,7 +2113,7 @@ paths:
       operationId: orderEws
       tags: [rds]
       summary: "Launch or end the emergency warning"
-      description: "Two actions on one route: ews.start and, to end it, ews.stop (x-synwave-also-action). parameters carry confirm true (else INVALID_STATE with details.reason confirmation_required). ews.start is INVALID_STATE with details.reason feature_off while the warning is switched off, and already_active while one is in force; ending is taken also when it is switched off. On FM the RDS carries programme type 31 and the warning text, and the programmes with an emergency file play it when the warning audio is switched on. It never arms, activates or mutes the transmitter. It ends by itself after its longest time and with a restart of the server."
+      description: "Two actions on one route: ews.start and, to end it, ews.stop (x-synwave-also-action). parameters carry confirm true (else INVALID_STATE with details.reason confirmation_required). ews.start is INVALID_STATE with details.reason feature_off while the warning is switched off, and already_active while one is in force; ending is taken also when it is switched off. On FM the RDS carries programme type 31 and the warning text, and the programmes with an emergency file play it when the warning audio is switched on. It never arms, activates or mutes the transmitter. It ends by itself after its longest time and, unless the server is set to resume it (ews.resume), with a restart of the server. With ews.resume on, a restart brings back a warning that still has time left: it ends at the time it already had and EWS_STARTED is announced again with resumed true."
       x-synwave-permission: programme
       x-synwave-action: ews.start
       x-synwave-also-action: ews.stop
@@ -4149,6 +4176,30 @@ components:
               type: [number, "null"]
             dab:
               type: [number, "null"]
+    ClockView:
+      type: object
+      required: [simulated, reference, ocxo]
+      properties:
+        simulated:
+          const: true
+        reference:
+          $ref: "#/components/schemas/ReferenceView"
+        ocxo:
+          $ref: "#/components/schemas/OcxoView"
+    OcxoView:
+      type: object
+      description: "The tuning of the oven oscillator. null when it cannot be read."
+      required: [tune_used_percent, exhaustion_date]
+      properties:
+        tune_used_percent:
+          type: [number, "null"]
+          minimum: 0
+          maximum: 100
+          description: "How much of the tuning range is used, towards the end it is drifting to."
+        exhaustion_date:
+          type: [string, "null"]
+          format: date
+          description: "When the range is expected to run out at the present drift; null when it cannot be told: no reading, no drift, or more than a hundred years ahead."
     LocalOnly:
       type: object
       description: "The local only lock, set on the unit itself. A lock that cannot be read is taken as set."

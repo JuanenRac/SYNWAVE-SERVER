@@ -8,6 +8,7 @@
 // The registry is given a clock, a source of announcements and a way to announce
 // events, and nothing else: enrolling a node cannot arm, enable or mute the
 // transmitter.
+import can from "../schemas/catalog/can.json" with { type: "json" };
 import { refuse } from "./accounts.ts";
 import { ApiError } from "./errors.ts";
 import { isObject } from "./schema.ts";
@@ -24,6 +25,10 @@ export type NodeKind = (typeof NODE_KINDS)[number];
 export const NODE_STATUSES = ["discovered", "online", "silent", "fault", "replaced", "conflict"] as const;
 export type NodeStatus = (typeof NODE_STATUSES)[number];
 
+/** The alarm numbers of the bus that have a meaning; any other is reported as unknown, never dropped. */
+const KNOWN_ALARMS: ReadonlySet<number> = new Set(can.alarms.map((alarm) => alarm.code));
+const ALARMS_MAX = 16;
+
 export const ENROLLED_MAX = 64;
 const HEARD_MAX = 128;
 
@@ -34,6 +39,8 @@ export interface Announcement {
   fingerprint: string;
   firmware: string;
   fault: boolean;
+  /** The numbers of the alarms the node is sending now (catalog of the bus, can.json). */
+  alarms?: number[];
 }
 
 export interface NodeSource {
@@ -114,6 +121,8 @@ export class NodeRegistry {
   private readonly heard = new Map<string, { unit: Announcement; at: number }>();
   /** The status of each enrolled node at the last look, to tell of changes. */
   private readonly last = new Map<string, NodeStatus>();
+  /** The unknown alarm numbers in the last answer of each place; a silent node keeps what it said. */
+  private readonly unknown = new Map<string, ReadonlySet<number>>();
   private readonly clock: Clock;
   private readonly source: NodeSource;
   private readonly freshMs: number;
@@ -140,10 +149,19 @@ export class NodeRegistry {
   /** Takes in what is answering now and announces what changed for the enrolled nodes. */
   tick(): void {
     const now = this.clock.mono();
+    const said = new Map<string, Set<number>>();
     for (const unit of this.source.poll()) {
       const key = `${unit.node_id} ${unit.fingerprint}`;
       if (!NODE_ID.test(unit.node_id) || !FINGERPRINT.test(unit.fingerprint) || !NODE_KINDS.includes(unit.kind)) continue;
       if (this.heard.has(key) || this.heard.size < HEARD_MAX) this.heard.set(key, { unit, at: now });
+      const numbers = said.get(unit.node_id) ?? new Set<number>();
+      said.set(unit.node_id, numbers);
+      for (const number of unit.alarms ?? []) {
+        if (numbers.size < ALARMS_MAX && Number.isInteger(number) && number >= 0 && number <= 0xffff && !KNOWN_ALARMS.has(number)) numbers.add(number);
+      }
+    }
+    for (const [nodeId, numbers] of said) {
+      if (this.unknown.has(nodeId) || this.unknown.size < HEARD_MAX) this.unknown.set(nodeId, numbers);
     }
     for (const [key, entry] of this.heard) {
       // Kept while somebody may still want to know when it was last heard; an enrolled unit keeps that.
@@ -157,6 +175,11 @@ export class NodeRegistry {
       if (status === before || (before === undefined && status === "online")) continue;
       this.announce("NODE_STATUS", status === "online" ? "INFO" : "WARNING", { node_id: node.node_id, status });
     }
+  }
+
+  /** The unknown alarm numbers of each place that has answered since the start. */
+  unknownAlarms(): ReadonlyMap<string, ReadonlySet<number>> {
+    return this.unknown;
   }
 
   /** The units answering at a place now. */

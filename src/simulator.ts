@@ -124,6 +124,15 @@ export class Simulator {
     return age === null || age > this.freshnessMs ? null : this.faults.has("reference_lost") ? "NONE" : "GNSS";
   }
 
+  /** The tuning of the oven oscillator of the pretend unit: the share of its range already used and how fast it drifts. */
+  oscillator = { used_percent: 58, percent_per_day: 0.01 };
+
+  /** null: the last reading is too old to trust. */
+  ocxo(): { used_percent: number; percent_per_day: number } | null {
+    const age = this.ageMs();
+    return age === null || age > this.freshnessMs ? null : this.oscillator;
+  }
+
   /** The local only lock as the unit reads it; null when it cannot be read. */
   localOnly(): boolean | null {
     return this.fresh(this.faults.has("local_only"));

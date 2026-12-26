@@ -7,7 +7,7 @@
     "catalog/can.json": "4dbf744af46af67fc61e563eaa7113af8bc79bc7345844b8772745ca104edcb1",
     "catalog/equipment-cases.json": "41735e7340ef7e8da2ada6564457c02f0c58a811c6d51be46680a06be75518e5",
     "catalog/equipment.json": "6487b34bae01f11d3e527c6884bfcff9dcadce4e29220d63e36202be61a433b3",
-    "catalog/faults.json": "d3f25ae77c633d932515590ccfb0552ca74200c740867ce3d706618ea2a3d43e",
+    "catalog/faults.json": "bd0bd6b757eb94c212aa6bcf3756a89fa10755a5a37bc18992ee12384f52d1c3",
     "catalog/frame-cases.json": "21c86e7816ded53e0d8f3b39567b3d14bf55ba88c07f79afc81d6d6d93761eb0",
     "catalog/frame.json": "1ee74955935472b868b43907fbaa51871afe6831133e1c08f67276409f67a3df",
     "catalog/multiplex-cases.json": "cfa38529faab2d0404243551f60f0bebeeffb051e6c15b17cc83fcb5a8745497",
@@ -50,7 +50,7 @@
     "telemetry.schema.json": "6d20165bd07bc9a7bf50297f56f8bf1daa311b407069757a8b7cab67861f8c04"
   },
   "openapi": {
-    "synwave-server.yaml": "bdb2b0ff6bd4f18db9b8354f020d16f9446631ee9b5421d20555ea1113b1c54f",
+    "synwave-server.yaml": "a4ee39df5ac75e6bf13ab1cfb5494a9a55d9c7bb8394aeab5023db9873b7a7b9",
     "synwave-server-async.yaml": "e75093ea8f0c47471f7393b2ed9d49e7689cef441c87ebef8be7afb5434b7044"
   },
   "generated": {
