@@ -24,6 +24,7 @@ import { pairingRoutes } from "./pairingRoutes.ts";
 import { receptionRoutes } from "./receptionRoutes.ts";
 import type { ServerSettings } from "./serverSettings.ts";
 import { serverSettingsRoutes } from "./serverSettingsRoutes.ts";
+import { gridRoutes } from "./gridRoutes.ts";
 import { powerRoutes } from "./powerRoutes.ts";
 import { rdsSourceRoutes } from "./rdsSourceRoutes.ts";
 import { stationRoutes } from "./stationRoutes.ts";
@@ -103,6 +104,7 @@ export function createSynwaveServer(
   app.use("/api/analyzer", analyzerRoutes(api));
   app.use("/api/rds/sources", rdsSourceRoutes(api));
   app.use("/api/power", powerRoutes(api));
+  app.use("/api/grid", gridRoutes(api));
   app.use("/api/pairing", pairingRoutes(api));
   app.use("/api/reception", receptionRoutes(api));
   app.use("/api/levels", levelsRoutes(api));

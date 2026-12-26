@@ -846,6 +846,41 @@ The answer has `channel` and, for `reload` and `reconfigure`, `updated` and `rec
 
 A source of `multiplex.apply` also takes `psy_model` (`improved`, `classic`, `tuned`), `resample` (true or false, `file:` inputs) and `input_rate` (8000 to 192000, a raw file with `resample`), **only** when the chain service lists them in `source_fields` of its `apply` report; `GET /api/v1/dab/multiplex` repeats that list, and a field not listed is refused with `source_field_not_taken`. `audio_settings` of the chain reading carries them when the service writes them.
 
+## Single programme grid
+
+One grid for what goes by the time of day: programme (names, texts, audio source, announcements), RDS preset and timed RDS texts, and output level, as
+slots of a weekly calendar with holidays and as dated events. It is off from the factory, and while it is off nothing changes. It arms, enables and mutes
+nothing. Simulation: nothing is sent to an encoder or a transmitter. With `SYNWAVE_DATA_DIR` it is kept in `grid.json`, and a backup carries it.
+
+While it is on, **field by field**: what the grid sets goes before the programme timetable, the RDS timetable, the timed RDS messages and the level
+timetable; what it does not set is left to them, so they work as before. A manual override of the programme, of the RDS timetable or of the level
+timetable still goes before the grid. The licensed level limit always applies, and the level of the grid only lowers that of the settings. An
+`audio_source` is shown and announced; it switches no audio input, as with the programme timetable.
+
+| Route | Permission | Body and answer |
+|---|---|---|
+| `GET /api/grid` | `read` | `revision`, `grid`, `time_zone`, `now_utc`, `now_local`, `holiday`, `in_force` (`changes`, `sources`), `missing_presets`, `simulated` |
+| `GET /api/grid/preview` | `read` | The changes of the next `days` (1 to 31, 7 by default) from `from` (UTC, now by default), at most 200 |
+| `GET /api/grid/import` | `read` | `revision`, a `grid` made from the earlier timetables (off, not saved) and `left_out` with the reason of what it does not take |
+| `POST /api/grid` | `configure` | `base_revision`, `grid`. Body up to 256 kB |
+
+`grid`: `enabled`, `ramp_seconds` (0 to 600, the change of level while on air), `holidays`, `defaults`, `week` and `events`.
+
+- A holiday is `date` (`YYYY-MM-DD`, or `MM-DD` for every year), `name` and `as`: the column of the week that day takes, 1 (Monday) to 7 (Sunday), or
+  8 (its own, by default). A date with the year goes before a yearly one.
+- A `week` slot is `id`, `name`, `enabled`, `priority` (0 to 9), `days` (1 to 7, and 8 for holidays), `start`, `end` (`24:00` is the end of the day; an
+  end before the start is on the next day, and the slot belongs to the day it starts) and `changes`.
+- An event is `id`, `name`, `enabled`, `priority`, `start`, `end` (`YYYY-MM-DDTHH:MM`, at most 31 days) and `changes`.
+- `changes` and `defaults`: `service_label`, `short_label`, `radiotext`, `dls`, `audio_source`, `announcements` (as in the programme), `rds_preset` (a
+  saved preset), `rds_ps` and `rds_radiotext` (timed texts, before data sources, the programme and the fixed text) and `level_db` (-60 to 0, not above
+  the licensed limit).
+
+Order for each field: `defaults`, then the week, then the events; within each, the higher priority, then the first of the list. Times are those of the
+station: the `time_zone` of the programme timetable.
+
+The programme in force and its preview show the fields of the grid with the source `grid:<id>`. In the RDS answer `active` names the preset of the grid
+with the reason `week`, `date` or `default`. A change of the grid is announced (`GRID_CHANGED`, `revision`) and audited (`grid.write`).
+
 ## Output level timetable
 
 The output level of `fm.1` by time of day. It only lowers: the level in force is the least of the level setting `fm.1.level_db`, the licensed limit of the
@@ -861,7 +896,7 @@ Simulation: the level is that of the simulated output. No transmitter is command
 
 | Route | Permission | Body and answer |
 |---|---|---|
-| `GET /api/power/timetable` | `read` | `revision`, `timetable`, `max_level_db`, `configured_level_db`, `level_db` (in force), `target_level_db`, `reason` (`off`, `week`, `date`, `override`, `default`, `clock`), `ramping`, `on_air`, `clock`, `simulated` |
+| `GET /api/power/timetable` | `read` | `revision`, `timetable`, `max_level_db`, `configured_level_db`, `level_db` (in force), `target_level_db`, `reason` (`off`, `week`, `date`, `override`, `default`, `grid`, `clock`), `ramping`, `on_air`, `clock`, `simulated` |
 | `POST /api/power/timetable` | `configure` | `base_revision`, `timetable` |
 | `POST /api/power/limit` | `level_ceiling` | `base_revision`, `max_level_db` (-60 to 0, or null) |
 

@@ -42,6 +42,7 @@ import { CHANGES_MAX, checkChanges, specOf, writtenSettings, type SettingError }
 import type { Permissions } from "./security.ts";
 import type { Notices } from "./notices.ts";
 import { alarmOf, LEVELS, LimitMonitor, withOverrides, type Level } from "./watch.ts";
+import { GridService } from "./grid.ts";
 import { ProgrammeService } from "./programme/service.ts";
 import { ContinuityService } from "./continuity.ts";
 import { EwsService } from "./ews.ts";
@@ -207,7 +208,7 @@ const CONDITIONS: Record<string, {
   // Notices have not been delivered for a long time: somebody is not being told (see notices.ts).
   NOTIFY_CHANNEL_FAILED: { severity: "WARNING", latched: false, holds: (s) => s.noticesFailing },
   // The disk does not take the state: a restart now would lose the last changes.
-  STATE_NOT_SAVED: { severity: "ERROR", latched: false, holds: (s) => s.saveFailed || s.auditNotSaved || s.history.saveFailed || s.programme.saveFailed || s.rds.saveFailed || s.rdsSources.saveFailed || s.power.saveFailed || s.nodes.saveFailed || s.inputs.saveFailed || s.preferences.saveFailed || s.stationSwitches.saveFailed || s.analyzer.alarms.saveFailed },
+  STATE_NOT_SAVED: { severity: "ERROR", latched: false, holds: (s) => s.saveFailed || s.auditNotSaved || s.history.saveFailed || s.programme.saveFailed || s.grid.saveFailed || s.rds.saveFailed || s.rdsSources.saveFailed || s.power.saveFailed || s.nodes.saveFailed || s.inputs.saveFailed || s.preferences.saveFailed || s.stationSwitches.saveFailed || s.analyzer.alarms.saveFailed },
 };
 
 /** The level behind an alarm of the limits of a quantity (the first word of its activation condition); null for any other. */
@@ -246,6 +247,8 @@ export class System {
   readonly history: History;
   /** Labels, texts, audio source and announcements by the timetable; it has no way to the transmitter. */
   readonly programme: ProgrammeService;
+  /** The single grid over the programme, the RDS and the output level; off as shipped. */
+  readonly grid: GridService;
   /** The RDS data of the FM signal; it has no way to the transmitter either. */
   readonly rds: RdsService;
   /** Data from outside for the station name and the radio text. */
@@ -323,6 +326,11 @@ export class System {
     const loaded = this.load();
     const restored = this.openTrail() && loaded;
     this.programme = new ProgrammeService(clock, config.dataDir, (type, payload) => this.emit(type, "INFO", payload));
+    this.grid = new GridService(clock, config.dataDir, () => this.programme.timetable.time_zone, (revision) => {
+      this.emit("GRID_CHANGED", "INFO", { revision });
+      this.programme.reconsider();
+    });
+    this.programme.setOverlay(this.grid);
     this.dabMultiplexes = config.dabChains.map((chain) => new DabMultiplex(chain, clock));
     this.rdsSources = new RdsSources(clock, config.dataDir, config.rdsSources);
     this.ews = new EwsService(clock, () => config.ews, (type, payload) => this.emit(type, "WARNING", payload));
@@ -335,7 +343,7 @@ export class System {
         synced: config.clockSyncFile === "" || existsSync(config.clockSyncFile),
         frequency: Number.isFinite(hz) && hz > 0 ? Math.round(hz / 100_000) / 10 : null,
       };
-    }, () => this.ews.text());
+    }, () => this.ews.text(), () => this.grid.rds());
     this.rdsSources.wanted = () => this.rds.settings.switches.sources;
     this.continuity = new ContinuityService(clock, {
       socket: this.supervisor === null ? "" : config.supervisorSocket, freshnessMs: config.freshnessMs,
@@ -359,7 +367,7 @@ export class System {
       const text = (level: number | null) => (level === null ? "none" : `${level} dB`);
       this.record({ actor: "power-timetable", role: "service", action: "power.level", target: "transmitter", outcome: "ACCEPTED", reason: `${text(from)} -> ${text(to)} (${reason})` });
       this.emit("POWER_LEVEL_CHANGED", "INFO", { from_db: from, to_db: to, reason });
-    });
+    }, () => this.grid.power());
     this.nodes = new NodeRegistry(clock, this.nodeSource, config.freshnessMs, config.dataDir, (type, severity, payload) => this.emit(type, severity, payload));
     this.inputs = new InputsService(clock, this.inputSource, config.dataDir, (type, payload) => this.emit(type, "INFO", payload),
       () => this.programme.view().programme.audio_source ?? null, () => this.ews.audio());
@@ -381,7 +389,7 @@ export class System {
         this.watchAir();
       };
     }
-    if (!restored || this.programme.loadFailed || this.rds.loadFailed || this.rdsSources.loadFailed || this.power.loadFailed || this.nodes.loadFailed || this.inputs.loadFailed || this.preferences.loadFailed || this.stationSwitches.loadFailed || this.analyzer.alarms.loadFailed) this.raise("STATE_NOT_RESTORED");
+    if (!restored || this.programme.loadFailed || this.grid.loadFailed || this.rds.loadFailed || this.rdsSources.loadFailed || this.power.loadFailed || this.nodes.loadFailed || this.inputs.loadFailed || this.preferences.loadFailed || this.stationSwitches.loadFailed || this.analyzer.alarms.loadFailed) this.raise("STATE_NOT_RESTORED");
   }
 
   /** false when there was a saved state and it could not be used; the file is kept aside. */

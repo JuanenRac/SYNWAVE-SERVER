@@ -10,7 +10,9 @@
 import { localText } from "./programme/time.ts";
 import { isObject } from "./schema.ts";
 
-const PLACEHOLDER_MARK = /\{(station|time|date|weekday|wd|day_month|freq|freq_fm|freqfm|fm_freq|freq_mhz)\}/g;
+/** Printable ASCII that is the same in the character table of RDS: without $ ^ ` ~. */
+export const AIRABLE = /^[ -#%-\]_a-z{|}]*$/;
+export const PLACEHOLDER_MARK = /\{(station|time|date|weekday|wd|day_month|freq|freq_fm|freqfm|fm_freq|freq_mhz)\}/g;
 export const PS_MODES = ["static", "frames", "scroll", "words", "blocks"] as const;
 export const PS_ALIGNS = ["left", "center", "right"] as const;
 export const SEQUENCE_GROUPS = ["0A", "2A", "14A"] as const;
