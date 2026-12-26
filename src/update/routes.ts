@@ -68,6 +68,23 @@ export function updateRoutes(api: Api, updates: UpdateManager): Router {
   };
 
   route("get", "/", "update.view", () => updates.view());
+  // The operating system of the machine: an administrator only, also to look.
+  const administrator = (identity: Identity) => {
+    if (identity.role !== "administrator") throw new ApiError("PERMISSION_DENIED");
+  };
+  route("get", "/system", "update.system_view", (_request, identity) => {
+    administrator(identity);
+    return updates.systemView();
+  });
+  route("post", "/system/check", "update.system_check", (_request, identity) => {
+    administrator(identity);
+    return updates.systemCheck();
+  });
+  route("post", "/system/apply", "update.system_upgrade", (request, identity) => {
+    administrator(identity);
+    const input = confirmed(request);
+    return updates.systemApply(input.digest, order(input, identity));
+  });
   route("post", "/upload", "update.upload", async (request) => {
     updates.gateUpload();
     if (!request.is("application/octet-stream")) throw updateError("bad_request");

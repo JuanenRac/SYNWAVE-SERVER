@@ -215,6 +215,10 @@ const SPECS: readonly Spec[] = [
     key: "updates.github", group: "updates", type: "boolean", env: "SYNWAVE_UPDATE_GITHUB",
     get: (c) => c.update.github, apply: (running, next) => { running.update.github = next.update.github; },
   }),
+  open({
+    key: "updates.system", group: "updates", type: "boolean", env: "SYNWAVE_UPDATE_SYSTEM",
+    get: (c) => c.update.system === true, apply: (running, next) => { running.update.system = next.update.system; },
+  }),
   shown({ key: "updates.simulate", group: "updates", type: "boolean", env: "SYNWAVE_UPDATE_SIMULATE", get: (c) => c.update.simulate }),
   open({
     key: "updates.check_hours", group: "updates", type: "integer", env: "SYNWAVE_UPDATE_CHECK_HOURS", min: 0, max: 720, unit: "h",
