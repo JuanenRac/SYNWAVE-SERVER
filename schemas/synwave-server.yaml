@@ -2844,8 +2844,8 @@ components:
           enum: [watt, dbm]
         rds_profile:
           type: string
-          enum: [basic, intermediate, advanced, complete]
-          description: "How much of the RDS editor the user sees; it grants nothing."
+          enum: [basic, intermediate, advanced, complete, rds2]
+          description: "How much of the RDS editor the user sees. rds2 shows everything complete shows and the plan of the RDS2 carriers; the other four hide RDS2. It is only a view: it grants nothing and switches nothing on, and RDS2 stays off and simulated."
     WritePreferencesParameters:
       type: object
       required: [changes]
