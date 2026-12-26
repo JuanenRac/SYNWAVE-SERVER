@@ -3,7 +3,7 @@
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
-export const VERSION = "0.1.3";
+export const VERSION = "0.1.4";
 
 /** What the server says about itself. There is no transmit path, so it is always inhibited. */
 export function status() {

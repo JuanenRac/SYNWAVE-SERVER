@@ -26,7 +26,7 @@ GPL-3.0-or-later - see LICENSE
 <p align="center">
   <img src="https://img.shields.io/badge/License-GPL%203.0--or--later-D90429.svg" alt="GPL-3.0-or-later">
   <img src="https://img.shields.io/badge/Language-TypeScript-5E656E.svg" alt="Language: TypeScript">
-  <img src="https://img.shields.io/badge/Version-0.1.3-D90429.svg" alt="Version: 0.1.3">
+  <img src="https://img.shields.io/badge/Version-0.1.4-D90429.svg" alt="Version: 0.1.4">
   <img src="https://img.shields.io/badge/Maturity-scaffolding-0B0B0D.svg" alt="Maturity: scaffolding">
 </p>
 
@@ -40,12 +40,12 @@ GPL-3.0-or-later - see LICENSE
 
 | | |
 |---|---|
-| 版本 | `0.1.3` |
+| 版本 | `0.1.4` |
 | 成熟度 | 初期阶段 |
 | 技术栈 | Node.js 22.13+, TypeScript |
 | 目标环境 | 计算模块上的 Linux |
 | 许可证 | GPL-3.0-or-later |
-| 测试 | 470 (`node --test`) |
+| 测试 | 487 (`node --test`) |
 
 ## 📡 项目简介
 
@@ -72,6 +72,8 @@ SYNWAVE 是一个数字 FM（87-108 MHz）与 DAB（174-230 MHz）发射机/激�
 RDS 设置还包括电台名称的显示方式、轮换文本、数据源、每周时间表和保存的预设；SYNWAVE-MUX 尚不能发送的内容会如实标出。还有受许可上限约束的输出电平时间表（出厂关闭；只会降低电平，输出为仿真；超过上限的电平会被拒绝），并为网络电台复用编辑器提供服务，每项功能都有开关：这是处理真实音频的软件，不发射射频。还可通过它设置复用的网络输入输出（ZeroMQ 编码器、运行中修改、更多 EDI 目的地）；在选择之前全部关闭。射频分析仪的各项限值会产生各自的警告，每项都有开关。可同时管理最多 8 路 FM 和 4 路 DAB 输出（`GET /api/v1/outputs`），全部为模拟。
 
 应用可以在本地网络中发现服务器（UDP 18546）：发现功能出厂即开启，二维码配对出厂关闭，管理员可分别切换，且仍需登录。另有电平表、复用状态总览、SYNWAVE-TOOLS 的 EDI 接收页面（在填写其地址之前关闭）以及射频分析仪校准。
+
+管理员可从客户端修改服务器设置（更新、登录、地址）、全局响度均衡器以及电台的 ETI 和 EDI 文件，并在安装允许时开关射频分析仪服务；已保存的设置包含在备份中。
 
 ## 📸 屏幕截图
 

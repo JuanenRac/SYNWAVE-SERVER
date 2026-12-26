@@ -26,7 +26,7 @@ GPL-3.0-or-later - see LICENSE
 <p align="center">
   <img src="https://img.shields.io/badge/License-GPL%203.0--or--later-D90429.svg" alt="GPL-3.0-or-later">
   <img src="https://img.shields.io/badge/Language-TypeScript-5E656E.svg" alt="Language: TypeScript">
-  <img src="https://img.shields.io/badge/Version-0.1.3-D90429.svg" alt="Version: 0.1.3">
+  <img src="https://img.shields.io/badge/Version-0.1.4-D90429.svg" alt="Version: 0.1.4">
   <img src="https://img.shields.io/badge/Maturity-scaffolding-0B0B0D.svg" alt="Maturity: scaffolding">
 </p>
 
@@ -40,12 +40,12 @@ GPL-3.0-or-later - see LICENSE
 
 | | |
 |---|---|
-| Version | `0.1.3` |
+| Version | `0.1.4` |
 | Maturity | Scaffolding |
 | Stack | Node.js 22.13+, TypeScript |
 | Target | Linux on the compute module |
 | License | GPL-3.0-or-later |
-| Tests | 470 (`node --test`) |
+| Tests | 487 (`node --test`) |
 
 ## 📡 What it is
 
@@ -72,6 +72,8 @@ A first TypeScript server over a simulated subsystem: state, telemetry with qual
 Its RDS settings also hold ways of showing the station name, texts in turns, data sources, a weekly timetable and saved presets; what SYNWAVE-MUX cannot send yet is named as such. It also has an output level timetable under a licensed limit (off from the factory; it only lowers the level, on a simulated output; a level written above the limit is refused), and it serves the multiplex editor of internet radio streaming stations, with a switch for every function: software with real audio, no RF. The network inputs and outputs of a multiplex (ZeroMQ encoders, live changes, further EDI destinations) can also be set through it; all are off until chosen. The limits of the RF analyzer raise their own warnings, each with its switch. It handles up to 8 FM and 4 DAB outputs at once (`GET /api/v1/outputs`), all of them simulated.
 
 An app can find the server on the local network (UDP 18546): discovery is on from the factory and pairing by QR is off, an administrator switches either, and signing in is still needed. It also has level meters, the status of the multiplex at a glance, the EDI reception page of SYNWAVE-TOOLS (off until its address is set) and the calibration of the RF analyzer.
+
+From a client an administrator changes the server settings (updates, sign-in, addresses), the general leveller and the ETI and EDI files of the stations, and switches the RF analyzer service where the installation allows it; the saved settings are part of the backups.
 
 ## 📸 Screenshots
 

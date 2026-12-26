@@ -18,4 +18,6 @@ Its RDS settings also hold ways of showing the station name, texts in turns, dat
 
 An app can find the server on the local network (UDP 18546): discovery is on from the factory and pairing by QR is off, an administrator switches either, and signing in is still needed. It also has level meters, the status of the multiplex at a glance, the EDI reception page of SYNWAVE-TOOLS (off until its address is set) and the calibration of the RF analyzer.
 
+From a client an administrator changes the server settings (updates, sign-in, addresses), the general leveller and the ETI and EDI files of the stations, and switches the RF analyzer service where the installation allows it; the saved settings are part of the backups.
+
 ![Architecture](../images/architecture.svg)

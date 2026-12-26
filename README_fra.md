@@ -26,7 +26,7 @@ GPL-3.0-or-later - see LICENSE
 <p align="center">
   <img src="https://img.shields.io/badge/License-GPL%203.0--or--later-D90429.svg" alt="GPL-3.0-or-later">
   <img src="https://img.shields.io/badge/Language-TypeScript-5E656E.svg" alt="Language: TypeScript">
-  <img src="https://img.shields.io/badge/Version-0.1.3-D90429.svg" alt="Version: 0.1.3">
+  <img src="https://img.shields.io/badge/Version-0.1.4-D90429.svg" alt="Version: 0.1.4">
   <img src="https://img.shields.io/badge/Maturity-scaffolding-0B0B0D.svg" alt="Maturity: scaffolding">
 </p>
 
@@ -40,12 +40,12 @@ GPL-3.0-or-later - see LICENSE
 
 | | |
 |---|---|
-| Version | `0.1.3` |
+| Version | `0.1.4` |
 | Maturité | Phase initiale |
 | Technologies | Node.js 22.13+, TypeScript |
 | Cible | Linux sur le module de calcul |
 | Licence | GPL-3.0-or-later |
-| Tests | 470 (`node --test`) |
+| Tests | 487 (`node --test`) |
 
 ## 📡 De quoi il s'agit
 
@@ -72,6 +72,8 @@ Un premier serveur TypeScript sur un sous-système simulé : état, télémétri
 Les réglages RDS conservent aussi des façons d'afficher le nom de la station, des textes à tour de rôle, des sources de données, une grille hebdomadaire et des préréglages ; ce que SYNWAVE-MUX ne sait pas encore envoyer est signalé comme tel. Il a aussi une programmation du niveau de sortie sous une limite de licence (désactivée en usine ; elle ne fait que baisser le niveau, sur une sortie simulée ; un niveau saisi au-dessus de la limite est refusé) et il sert l'éditeur du multiplex des stations de radio par internet, avec un interrupteur par fonction : du logiciel avec un son réel, sans RF. Il permet aussi de régler les entrées et sorties réseau d'un multiplex (encodeurs ZeroMQ, changements en direct, autres destinations EDI) ; tout est désactivé tant qu'on ne le choisit pas. Les limites de l'analyseur RF déclenchent leurs propres avertissements, chacun avec son interrupteur. Il gère jusqu'à 8 sorties FM et 4 DAB à la fois (`GET /api/v1/outputs`), toutes simulées.
 
 Une application peut trouver le serveur sur le réseau local (UDP 18546) : la découverte est activée d'origine et l'appairage par QR désactivé, un administrateur change l'un ou l'autre, et il faut toujours se connecter. Il a aussi des indicateurs de niveau, l'état du multiplex en un coup d'œil, la page de réception EDI de SYNWAVE-TOOLS (désactivée tant que son adresse n'est pas renseignée) et l'étalonnage de l'analyseur RF.
+
+Depuis un client, un administrateur modifie les réglages du serveur (mises à jour, connexion, adresses), le niveleur général et les fichiers ETI et EDI des stations, et active ou désactive le service de l'analyseur RF là où l'installation le permet ; les réglages enregistrés font partie des sauvegardes.
 
 ## 📸 Captures d'écran
 
