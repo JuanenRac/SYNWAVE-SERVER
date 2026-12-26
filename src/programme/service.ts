@@ -47,6 +47,19 @@ export interface ProgrammeDocument {
   override: Override | null;
 }
 
+/** Another source of programme fields, over the timetable and under the manual override. */
+export interface Overlay {
+  /** What it says for a span of time, worked out once for all the instants of that span. */
+  window: (from: number, to: number) => OverlayWindow;
+  names: () => [string, string][];
+}
+
+export interface OverlayWindow {
+  programme: (instant: number) => { changes: Programme; sources: Effective["sources"] };
+  /** The instants of the span at which it may change. */
+  boundaries: number[];
+}
+
 type Announce = (type: "PROGRAMME_CHANGED" | "TIMETABLE_CHANGED" | "PROGRAMME_OVERRIDE", payload: Record<string, unknown>) => void;
 
 function overrideFrom(value: unknown): Override | null {
@@ -86,6 +99,8 @@ export class ProgrammeService {
   /** True when there was a saved document and it could not be used; the file is kept aside. */
   readonly loadFailed: boolean = false;
 
+  private overlay: Overlay | null = null;
+
   constructor(clock: Clock, dataDir: string, announce: Announce) {
     this.clock = clock;
     this.announce = announce;
@@ -101,6 +116,17 @@ export class ProgrammeService {
       }
     }
     this.refresh(this.clock.wall().getTime());
+  }
+
+  /** Set once, when the server is put together: it is not a change to announce. */
+  setOverlay(overlay: Overlay): void {
+    this.overlay = overlay;
+    this.refresh(this.clock.wall().getTime());
+  }
+
+  /** Recomputes after a change of the overlay. */
+  reconsider(): void {
+    this.update(this.clock.wall().getTime());
   }
 
   private apply(document: ProgrammeDocument): void {
@@ -125,7 +151,7 @@ export class ProgrammeService {
   }
 
   /** The programme at an instant, from the runs that were made for a window around it. */
-  private effectiveAt(instant: number, runs: Occurrence[], override: Override | null): Effective {
+  private effectiveAt(instant: number, runs: Occurrence[], override: Override | null, overlay: OverlayWindow | undefined): Effective {
     const programme: Programme = {};
     const sources: Effective["sources"] = {};
     const layer = (changes: Programme, source: string) => {
@@ -139,12 +165,20 @@ export class ProgrammeService {
     for (const kind of ["weekly", "event"]) {
       for (const run of runs) if (run.kind === kind && run.start <= instant && instant < run.end) layer(run.changes, run.id);
     }
+    if (overlay !== undefined) {
+      const over = overlay.programme(instant);
+      for (const field of FIELDS) {
+        if (over.changes[field] === undefined) continue;
+        Object.assign(programme, { [field]: structuredClone(over.changes[field]) });
+        sources[field] = over.sources[field] as string;
+      }
+    }
     if (override !== null && (override.until === null || instant < Date.parse(override.until))) layer(override.changes, "override");
     return { programme, sources };
   }
 
-  private boundaries(from: number, to: number, runs: Occurrence[]): number[] {
-    const found = new Set<number>();
+  private boundaries(from: number, to: number, runs: Occurrence[], overlay: OverlayWindow | undefined): number[] {
+    const found = new Set<number>(overlay?.boundaries);
     for (const run of runs) {
       if (run.start === run.end) continue;
       if (run.start > from && run.start <= to) found.add(run.start);
@@ -160,9 +194,10 @@ export class ProgrammeService {
 
   private refresh(now: number): void {
     const runs = occurrences(this.timetable, now, now + DAY_MS);
-    this.current = this.effectiveAt(now, runs, this.override);
+    const overlay = this.overlay?.window(now, now + DAY_MS);
+    this.current = this.effectiveAt(now, runs, this.override, overlay);
     this.computedAt = now;
-    this.validUntil = this.boundaries(now, now + DAY_MS, runs)[0] ?? now + DAY_MS;
+    this.validUntil = this.boundaries(now, now + DAY_MS, runs, overlay)[0] ?? now + DAY_MS;
   }
 
   /** Recomputes at now and announces what changed. */
@@ -191,10 +226,11 @@ export class ProgrammeService {
     const to = from + days * DAY_MS;
     const runs = occurrences(this.timetable, from, to);
     const changes: Change[] = [];
-    let previous = JSON.stringify(this.effectiveAt(from, runs, this.override).programme);
+    const overlay = this.overlay?.window(from, to);
+    let previous = JSON.stringify(this.effectiveAt(from, runs, this.override, overlay).programme);
     let truncated = false;
-    for (const instant of this.boundaries(from, to, runs)) {
-      const effective = this.effectiveAt(instant, runs, this.override);
+    for (const instant of this.boundaries(from, to, runs, overlay)) {
+      const effective = this.effectiveAt(instant, runs, this.override, overlay);
       const text = JSON.stringify(effective.programme);
       if (text === previous) continue;
       previous = text;
@@ -212,7 +248,10 @@ export class ProgrammeService {
   view() {
     this.tick();
     const now = this.clock.wall().getTime();
-    const names = new Map([...this.timetable.weekly, ...this.timetable.events].map((entry) => [entry.id, entry.name]));
+    const names = new Map<string, string>([
+      ...[...this.timetable.weekly, ...this.timetable.events].map((entry): [string, string] => [entry.id, entry.name]),
+      ...(this.overlay?.names() ?? []),
+    ]);
     const used = new Set(Object.values(this.current.sources));
     return {
       time_zone: this.timetable.time_zone,

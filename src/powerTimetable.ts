@@ -10,6 +10,7 @@
 // and does nothing to a mute or a fault. Simulation: the level is that of the
 // simulated output; no transmitter is commanded.
 import { ApiError } from "./errors.ts";
+import type { GridPower } from "./grid.ts";
 import { localText } from "./programme/time.ts";
 import type { Report } from "./rdsModes.ts";
 import { activeAt, parseTimetable, type Active, type RdsTimetable } from "./rdsTimetable.ts";
@@ -149,12 +150,16 @@ export class PowerService {
   private scheduled: number | null = null;
   private wanted: number | null = null;
   private ramp: { from: number; started: number; ms: number } | null = null;
-  private reason: Active["reason"] | "off" | "clock" = "off";
+  private reason: Active["reason"] | "grid" | "off" | "clock" = "off";
   private readonly clock: PowerClock;
   private readonly context: () => PowerContext;
   private readonly changed: (from: number | null, to: number | null, reason: string) => void;
 
-  constructor(clock: PowerClock, dataDir: string, context: () => PowerContext, changed: (from: number | null, to: number | null, reason: string) => void) {
+  private readonly grid: () => GridPower | null;
+
+  constructor(clock: PowerClock, dataDir: string, context: () => PowerContext, changed: (from: number | null, to: number | null, reason: string) => void,
+    grid: () => GridPower | null = () => null) {
+    this.grid = grid;
     this.clock = clock;
     this.context = context;
     this.changed = changed;
@@ -213,7 +218,8 @@ export class PowerService {
   tick(): void {
     const table = this.document.timetable;
     const context = this.context();
-    if (!table.enabled) {
+    const grid = this.grid();
+    if (!table.enabled && grid === null) {
       this.follow(null, "off", context, 0);
       this.scheduled = this.wanted = this.ramp = null;
       return;
@@ -223,8 +229,14 @@ export class PowerService {
       this.reason = "clock";
       return;
     }
-    const active = activeAt(asPresets(table), context.time_zone, this.clock.wall().getTime());
-    this.follow(active.preset === "" ? null : Number(active.preset), active.reason, context, table.ramp_seconds);
+    const active = table.enabled ? activeAt(asPresets(table), context.time_zone, this.clock.wall().getTime()) : null;
+    // A level of the grid goes before the timetable, but not before a manual override of it.
+    const level = active?.reason === "override" ? null : grid?.level ?? null;
+    if (level !== null) this.follow(level, "grid", context, grid!.ramp_seconds);
+    else {
+      this.follow(active === null || active.preset === "" ? null : Number(active.preset), active?.reason ?? "default", context,
+        table.enabled ? table.ramp_seconds : grid!.ramp_seconds);
+    }
     if (this.ramp === null) {
       this.scheduled = this.wanted;
       return;

@@ -9,10 +9,11 @@
 // enable or mute the transmitter, and nothing here is sent to an encoder.
 import { EWS_PTY } from "./ews.ts";
 import { ApiError } from "./errors.ts";
+import type { GridRds } from "./grid.ts";
 import { DEFAULT_RDS2, parseRds2, rds2View, type Rds2 } from "./rds2.ts";
 import { localText } from "./programme/time.ts";
 import {
-  inForce, isSeconds, DEFAULT_SWITCHES, parseFrames, parseMessages, parseSchedule, parseSwitches, parseSequence, PS_ALIGNS, PS_MODES, PS_TEXT_MAX,
+  AIRABLE, inForce, isSeconds, DEFAULT_SWITCHES, parseFrames, parseMessages, parseSchedule, parseSwitches, parseSequence, PS_ALIGNS, PS_MODES, PS_TEXT_MAX,
   RDS_LEVEL_MAX, RDS_LEVEL_MIN, STATION_NAME_MAX, UNSUPPORTED, type PsFrame, type RtMessage, type Scheduled,
   type Switches,
 } from "./rdsModes.ts";
@@ -113,8 +114,6 @@ export interface Problem {
   problem: string;
 }
 
-/** Printable ASCII that is the same in the character table of RDS: without $ ^ ` ~. */
-const AIRABLE = /^[ -#%-\]_a-z{|}]*$/;
 const SAME: Record<string, string> = {
   "\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"', "\u2013": "-", "\u2014": "-", "\u2026": "...",
   "\u00df": "ss", "\u00e6": "ae", "\u00c6": "AE", "\u00f8": "o", "\u00d8": "O", "\u0153": "oe", "\u0152": "OE",
@@ -292,12 +291,14 @@ export class RdsService {
   private readonly external: (when: When) => { ps?: string; radiotext?: string };
   private readonly equipment: () => { synced: boolean; frequency: number | null };
   private readonly warning: () => string | null;
+  private readonly grid: () => GridRds;
 
   constructor(clock: Clock, dataDir: string, programme: () => { programme: Programme; time_zone: string },
     external: (when: When) => { ps?: string; radiotext?: string } = () => ({}),
     equipment: () => { synced: boolean; frequency: number | null } = () => ({ synced: true, frequency: null }),
-    warning: () => string | null = () => null) {
+    warning: () => string | null = () => null, grid: () => GridRds = () => ({})) {
     this.warning = warning;
+    this.grid = grid;
     this.equipment = equipment;
     this.clock = clock;
     this.external = external;
@@ -343,11 +344,14 @@ export class RdsService {
     return found;
   }
 
-  /** The settings in force: the saved ones, with the preset the timetable asks for over them. */
+  /** The settings in force: the saved ones, with the preset the grid or the timetable asks for over them. */
   private inUse(timeZone: string): { settings: RdsSettings; active: ReturnType<typeof activeAt> } {
     const { settings } = this;
-    const active = settings.switches.timetable
+    const own = settings.switches.timetable
       ? activeAt(settings.timetable, timeZone, this.clock.wall().getTime()) : { preset: "", reason: "default" as const };
+    // The grid goes before the timetable, but not before a manual override of it, and only with a preset that exists.
+    const given = this.grid().preset;
+    const active = given !== undefined && own.reason !== "override" && settings.presets.some((item) => item.name === given.preset) ? given : own;
     const preset = settings.presets.find((item) => item.name === active.preset);
     if (preset === undefined) return { settings, active };
     const pi = settings.timetable.change_pi && preset.settings.pi !== "" ? preset.settings.pi : settings.pi;
@@ -381,9 +385,11 @@ export class RdsService {
     const when = this.when(timeZone);
     const given = settings.switches.sources ? this.external(when) : {};
     const sourced: ("ps" | "radiotext")[] = [];
-    // A timed message in force goes first, then a data source, the programme and the fixed text.
+    // A timed text of the grid or a timed message in force goes first, then a data source, the programme and the fixed text.
+    const grid = this.grid();
     const shown = (target: "ps" | "radiotext", field: "short_label" | "radiotext", max: number) => {
-      const timed = settings.switches.schedule ? inForce(settings.schedule, target, timeZone, now) : undefined;
+      const slot = grid[target];
+      const timed = slot !== undefined ? { text: slot } : settings.switches.schedule ? inForce(settings.schedule, target, timeZone, now) : undefined;
       if (timed !== undefined) scheduled.push(target);
       // What comes from outside is ready to show; no placeholder is read in it.
       const outside = timed === undefined ? given[target] : undefined;
