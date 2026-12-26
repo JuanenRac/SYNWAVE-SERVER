@@ -13,12 +13,12 @@
     "MQTT"
   ],
   "deployment_target": "Linux on the compute module",
-  "maturity": "scaffolding",
-  "evidence": "simulator",
+  "maturity": "functional",
+  "evidence": "bench",
   "hardware_bound": false,
   "family": "Platform",
   "parent": "SYNWAVE-CORE",
   "native_version": "0.1.6",
   "build": "npm ci && npm run build && npm test",
-  "notes": "TypeScript server over a simulated subsystem: state, telemetry, alarms, events, configuration transactions, user roles and a draft API. No request leads to transmission. Nothing has run on SYNWAVE hardware."
+  "notes": "TypeScript server with state, telemetry, alarms, events, configuration transactions, user roles and a draft API. Seen on a bench: it runs on a Raspberry Pi Compute Module 5. The radio part is simulated: there is no FPGA, RF stage or transmitter and nothing is transmitted."
 }

@@ -27,12 +27,12 @@ GPL-3.0-or-later - see LICENSE
   <img src="https://img.shields.io/badge/License-GPL%203.0--or--later-D90429.svg" alt="GPL-3.0-or-later">
   <img src="https://img.shields.io/badge/Language-TypeScript-5E656E.svg" alt="Language: TypeScript">
   <img src="https://img.shields.io/badge/Version-0.1.6-D90429.svg" alt="Version: 0.1.6">
-  <img src="https://img.shields.io/badge/Maturity-scaffolding-0B0B0D.svg" alt="Maturity: scaffolding">
+  <img src="https://img.shields.io/badge/Maturity-functional-0B0B0D.svg" alt="Maturity: functional">
 </p>
 
 ---
 
-**現状の正直な説明:** このリポジトリは初期段階です。実装されているのは以下に挙げる内容だけで、SYNWAVE の実機で動かしたものもありません。
+**現状の正直な説明:** このリポジトリは初期段階です。ベンチでは Raspberry Pi Compute Module 5 上で動作しています。無線部分はシミュレーションで、FPGA、RF 段、送信機はなく、何も送信されません。
 
 ---
 
@@ -41,7 +41,7 @@ GPL-3.0-or-later - see LICENSE
 | | |
 |---|---|
 | バージョン | `0.1.6` |
-| 成熟度 | 初期段階 |
+| 成熟度 | 動作する段階 |
 | 技術構成 | Node.js 22.13+, TypeScript |
 | 対象 | 演算モジュール上の Linux |
 | ライセンス | GPL-3.0-or-later |
@@ -105,7 +105,7 @@ RDS 設定には局名の表示方法、交代で流すテキスト、データ�
 |---|---|
 | 構成、テスト、CI | 🟡 |
 | 機能 | 🟡 |
-| 実機での検証 | 🔴 |
+| 実機での検証 | 🟡 |
 
 🟡 着手済み、💡 予定、🔴 未実施。
 
