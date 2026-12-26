@@ -1157,6 +1157,18 @@ export class System {
     };
   }
 
+  /** How far the time of day can be trusted. What cannot be told is UNSYNCED. */
+  private timeQuality(): "SYNCED" | "HOLDOVER" | "UNSYNCED" {
+    const lostAt = this.referenceLostAt;
+    if (lostAt === null) {
+      const source = this.simulator.referenceSource();
+      return source === null || source === "NONE" ? "UNSYNCED" : "SYNCED";
+    }
+    const elapsed = (this.clock.wall().getTime() - Date.parse(lostAt)) / 1000;
+    // A clock that reads earlier than the loss says nothing about itself.
+    return elapsed >= 0 && elapsed <= this.config.timeHoldoverS ? "HOLDOVER" : "UNSYNCED";
+  }
+
   /** The time reference and the tuning of the oscillator. Simulation. */
   clockView() {
     const found = this.simulator.ocxo();
@@ -1167,7 +1179,7 @@ export class System {
       if (days <= 36_500) exhaustion = new Date(this.clock.wall().getTime() + Math.max(0, days) * 86_400_000).toISOString().slice(0, 10);
     }
     return {
-      simulated: true as const, reference: this.referenceView(),
+      simulated: true as const, reference: this.referenceView(), time_quality: this.timeQuality(),
       ocxo: { tune_used_percent: found?.used_percent ?? null, exhaustion_date: exhaustion },
     };
   }

@@ -44,6 +44,7 @@ test("GET /api/v1/clock gives the reference and the tuning of the oscillator", a
   const clock = data(await built.get("/api/v1/clock"));
   assert.equal(clock.simulated, true);
   assert.equal(clock.reference.source, "GNSS");
+  assert.equal(clock.time_quality, "SYNCED");
   assert.equal(clock.ocxo.tune_used_percent, 58);
   // 42 % left at 0.01 % a day: 4200 days.
   assert.equal(clock.ocxo.exhaustion_date, new Date(built.clock.wall().getTime() + 4200 * 86_400_000).toISOString().slice(0, 10));
@@ -60,4 +61,18 @@ test("no drift, a date too far or a stale reading leave the date empty", async (
   built.system.simulator.faults.add("link_lost");
   built.advance(60_000);
   assert.deepEqual(await read(), { tune_used_percent: null, exhaustion_date: null });
+});
+
+test("the time of day is holdover for a while without a reference and then unsynchronised", async () => {
+  const built = build({ SYNWAVE_TIME_HOLDOVER_S: "60" });
+  built.advance(100);
+  const quality = async () => data(await built.get("/api/v1/clock")).time_quality;
+  built.system.simulator.faults.add("reference_lost");
+  built.advance(1000);
+  assert.equal(await quality(), "HOLDOVER");
+  built.advance(120_000);
+  assert.equal(await quality(), "UNSYNCED");
+  built.system.simulator.faults.delete("reference_lost");
+  built.advance(1000);
+  assert.equal(await quality(), "SYNCED");
 });

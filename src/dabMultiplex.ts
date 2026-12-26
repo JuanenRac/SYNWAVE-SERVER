@@ -11,7 +11,7 @@
 import { chmodSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { readDabApply, readBounded, type ChainApply, type ChainLink, type DabChainConfig } from "./dabChain.ts";
-import { OPTIONAL_FIELDS, sourcesProblem } from "./chainSources.ts";
+import { sourceNeeds, sourcesProblem } from "./chainSources.ts";
 import { ApiError } from "./errors.ts";
 import { isObject } from "./schema.ts";
 import type { Clock } from "./simulator.ts";
@@ -36,7 +36,7 @@ export interface MultiplexView {
   can_revert: boolean;
   takes_network: boolean;
   takes_sources: boolean;
-  /** Optional fields of a source the service takes (psy_model, resample, input_rate); left out when it takes none. */
+  /** What the service takes of a source beyond the basic fields (chainSources.ts); left out when it takes none. */
   source_fields?: string[];
 }
 
@@ -155,7 +155,7 @@ export class DabMultiplex {
     if (action === "apply" && network !== undefined && !now.takes_network) throw refuse("network_not_taken", "The DAB chain service does not take network settings.");
     if (action === "apply" && sources !== undefined && !now.takes_sources) throw refuse("sources_not_taken", "The DAB chain service does not take audio sources.");
     for (const item of action === "apply" && Array.isArray(sources) ? sources as Record<string, unknown>[] : []) {
-      const field = OPTIONAL_FIELDS.find((name) => item[name] !== undefined && !now.source_fields?.includes(name));
+      const field = sourceNeeds(item).find((name) => !now.source_fields?.includes(name));
       if (field !== undefined) throw new ApiError("INVALID_STATE", `The DAB chain service does not take ${field}.`, { reason: "source_field_not_taken", field });
     }
     if (action === "revert" && !now.can_revert) throw refuse("nothing_to_revert", "There is no earlier configuration.");

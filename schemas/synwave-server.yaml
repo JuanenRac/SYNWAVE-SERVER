@@ -1692,7 +1692,7 @@ paths:
       operationId: getClock
       tags: [read]
       summary: "The time reference and the tuning of the oscillator"
-      description: "The external time reference and the time left without it, and how much of the tuning range of the oven oscillator (OCXO) is used with the date it is expected to run out. Simulation: nothing measures an oscillator."
+      description: "The external time reference and the time left without it, and how much of the tuning range of the oven oscillator (OCXO) is used with the date it is expected to run out, and time_quality, the quality of the time of day. Simulation: nothing measures an oscillator."
       x-synwave-permission: read
       responses:
         "200":
@@ -3136,7 +3136,7 @@ components:
     ApplyMultiplexParameters:
       type: object
       required: [confirm]
-      description: "The parameters of multiplex.apply. multiplex, network or both are given."
+      description: "The parameters of multiplex.apply. multiplex, network or sources are given."
       properties:
         channel:
           type: integer
@@ -3150,6 +3150,12 @@ components:
           minLength: 1
           maxLength: 65536
           description: "The text of multiplex.conf of SYNWAVE-MUX."
+        sources:
+          type: array
+          maxItems: 64
+          description: "The sources chosen from a client, one for each sub-channel. Refused with details.reason sources_not_taken while the chain service does not say that it takes them; a field or kind of input beyond the basic ones is refused with details.reason source_field_not_taken while the service does not list it in source_fields."
+          items:
+            $ref: "#/components/schemas/ChainSource"
         confirm:
           type: boolean
           description: "true: the person confirmed it."
@@ -3207,6 +3213,114 @@ components:
           type: boolean
         can_revert:
           type: boolean
+        takes_sources:
+          type: boolean
+          description: "The chain service says that it takes audio sources with an apply."
+        source_fields:
+          type: array
+          description: "What the chain service takes of a source beyond the basic fields. test_input: test: inputs. input_backup: a backup input and its times. stereo_alarm_after_s: the alarm of a silent or out of phase side. packets: packet data sources."
+          items:
+            type: string
+            enum: [psy_model, resample, input_rate, test_input, input_backup, stereo_alarm_after_s, packets]
+    ChainSource:
+      type: object
+      description: "The source of one sub-channel of the DAB chain. Audio (aac, mp2) names an input; packets names its packet addresses instead."
+      required: [subchannel, codec]
+      properties:
+        subchannel:
+          type: integer
+          minimum: 0
+          maximum: 63
+        codec:
+          type: string
+          enum: [aac, mp2, packets]
+        input:
+          type: string
+          maxLength: 800
+          description: "file:, sdp:, http://, https://, alsa: or rtp:; with test_input also test:tone, test:tone:HZ, test:sweep, test:noise or test:channels."
+        channel_mode:
+          type: string
+          enum: [auto, mono, stereo, joint_stereo, dual_mono, parametric_stereo]
+        sbr:
+          type: boolean
+        silence_after_s:
+          type: integer
+          minimum: 0
+          maximum: 3600
+        tls_verify:
+          type: boolean
+        psy_model:
+          type: string
+          enum: [improved, classic, tuned]
+        resample:
+          type: boolean
+        input_rate:
+          type: integer
+          minimum: 8000
+          maximum: 192000
+        input_backup:
+          type: string
+          maxLength: 800
+          description: "A second input that takes over while the first gives nothing or only silence. None unless named."
+        backup_after_s:
+          type: integer
+          minimum: 1
+          maximum: 3600
+          description: "10 when left out."
+        backup_return_s:
+          type: integer
+          minimum: 0
+          maximum: 3600
+          description: "Seconds of sound before the first input is taken back; 5 when left out, 0 at once."
+        stereo_alarm_after_s:
+          type: integer
+          minimum: 0
+          maximum: 3600
+          description: "One side silent or the two in opposite phase for this long raises an alarm; 0 or left out: off."
+        packets:
+          type: array
+          minItems: 1
+          maxItems: 16
+          items:
+            type: object
+            required: [address, input]
+            properties:
+              address:
+                type: integer
+                minimum: 1
+                maximum: 1021
+              input:
+                type: string
+                maxLength: 800
+                description: "dir:FOLDER (a folder inside the audio folder, each file a data group) or udp:ADDRESS:PORT (one data group a datagram)."
+    ChainAudioSetting:
+      description: "A source as the chain service says it is set. input and input_backup are null for who may only read, as is the input of each packet address."
+      allOf:
+        - $ref: "#/components/schemas/ChainSource"
+        - type: object
+          required: [chosen]
+          properties:
+            chosen:
+              type: boolean
+              description: "Chosen from a client, not written in the settings of the chain."
+    ChainAudio:
+      type: object
+      description: "What the encoder of an audio source says of it."
+      required: [state]
+      properties:
+        state:
+          type: string
+          enum: [waiting, starting, ok, silent, no_audio]
+        restarts:
+          type: [integer, "null"]
+        starved_frames:
+          type: [integer, "null"]
+        level:
+          type: [object, "null"]
+          description: "peak_dbfs, rms_dbfs, hold_dbfs, clip, silent and silent_s; stereo_fault (left_silent, right_silent, out_of_phase or null) while the stereo alarm is set."
+        backup:
+          type: [object, "null"]
+          description: "active and switches, while a backup input is named."
     RenewHoldoverParameters:
       type: object
       description: "The parameters of holdover.renew."
@@ -4178,10 +4292,14 @@ components:
               type: [number, "null"]
     ClockView:
       type: object
-      required: [simulated, reference, ocxo]
+      required: [simulated, reference, ocxo, time_quality]
       properties:
         simulated:
           const: true
+        time_quality:
+          type: string
+          enum: [SYNCED, HOLDOVER, UNSYNCED]
+          description: "Quality of the time of day. SYNCED with an external reference; HOLDOVER without one for no longer than the server allows (24 hours unless set); UNSYNCED after that, or when it cannot be told."
         reference:
           $ref: "#/components/schemas/ReferenceView"
         ocxo:
@@ -4593,6 +4711,16 @@ components:
                 type: [integer, "null"]
               encoder_frames:
                 type: [integer, "null"]
+              codec:
+                type: string
+                enum: [aac, mp2]
+              input_kind:
+                type: string
+                enum: [file, sdp, http, https, alsa, rtp, test]
+              channel_mode:
+                type: [string, "null"]
+              audio:
+                $ref: "#/components/schemas/ChainAudio"
               level_left:
                 type: [integer, "null"]
                 description: "Highest sample of the left channel, 0 to 32767, as an encoder reports it over ZeroMQ; null from any other source."
@@ -4603,6 +4731,10 @@ components:
             - $ref: "#/components/schemas/ChainNetworkSettings"
             - type: "null"
           description: "The network settings in use; null from a service that does not write them."
+        audio_settings:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChainAudioSetting"
         multiplex_updates:
           type: [integer, "null"]
           description: "Changed multiplex files taken without stopping (watch_multiplex); null from a service that does not write it."

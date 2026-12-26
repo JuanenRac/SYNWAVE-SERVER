@@ -65,6 +65,7 @@ The server reads the environment; it does not load a file by itself (`.env.examp
 | `SYNWAVE_TXN_AUTO_REVERT` | 0 | Put the old settings back after a failed commit |
 | `SYNWAVE_TXN_LIMITS_FILE` | empty | Rules of the settings; a missing or wrong file stops the start |
 | `SYNWAVE_TIMING_FILE` | empty | Private file with the times without a time reference (fields of `timing.py` of SYNWAVE-CORE). Empty: no time is left; a missing or wrong file stops the start |
+| `SYNWAVE_TIME_HOLDOVER_S` | 86400 | Seconds `GET /api/v1/clock` calls the time of day `HOLDOVER` without a reference; after that `UNSYNCED` (0 to 604800) |
 | `SYNWAVE_ALARM_DELAYS_FILE` | empty | How long some alarms wait; empty: none waits; a missing or wrong file stops the start |
 | `SYNWAVE_NOTICE_WEBHOOK_URL` | empty | Signed webhook for alarms; empty: no notice |
 | `SYNWAVE_NOTICE_KEY_FILE` | empty | File with the signing key (16 characters or more); needed with an address |

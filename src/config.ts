@@ -94,6 +94,8 @@ export interface Config {
   transactionLimits: Limits | null;
   /** Times of the reference, from the private file of the installation; empty: no time without a reference. */
   timing: Timing;
+  /** How long the time of day is called HOLDOVER without a reference, before UNSYNCED. */
+  timeHoldoverS: number;
   /** Time a request to mute has to be confirmed by a mute reading before the alarm. A simulator value. */
   muteConfirmMs: number;
   /** How long the alarms that do not protect the RF wait; empty: none waits. */
@@ -350,6 +352,7 @@ export function loadConfig(env: Env = process.env): Config {
     transactionAutoRevert: flag(env, "SYNWAVE_TXN_AUTO_REVERT"),
     transactionLimits: limitsFrom(env.SYNWAVE_TXN_LIMITS_FILE ?? ""),
     timing: timingFrom(env.SYNWAVE_TIMING_FILE ?? ""),
+    timeHoldoverS: integer(env, "SYNWAVE_TIME_HOLDOVER_S", 86_400, 0, 604_800),
     alarmDelays: delaysFrom(env.SYNWAVE_ALARM_DELAYS_FILE ?? ""),
     notices: noticesFrom(env),
     commandMaxAgeMs: integer(env, "SYNWAVE_COMMAND_MAX_AGE_MS", 60_000, 1000, 600_000),
