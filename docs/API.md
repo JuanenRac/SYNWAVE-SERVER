@@ -445,6 +445,18 @@ Only `server` and `studio` are installed where they are missing; for the rest th
 
 The server only receives and checks. The installation is done by the update agent (`dist/update-agent.mjs`), started by systemd when the request file appears, with its own settings in a file only root can write: `SYNWAVE_AGENT_ENABLED=1`, `SYNWAVE_UPDATE_PUBLIC_KEY`, and optionally `SYNWAVE_AGENT_ALLOW_DOWNGRADE=1`, `SYNWAVE_UPDATE_PREFIX` (default `/opt/synwave`), `SYNWAVE_UPDATE_DIR`, `SYNWAVE_UPDATE_STATE_DIR` and `SYNWAVE_AGENT_HEALTH_URL`. It installs into `<prefix>/releases` and switches the link `<prefix>/<component>`; the previous version is kept.
 
+### Packages of the operating system
+
+For an administrator only, off unless `SYNWAVE_UPDATE_SYSTEM=1`; the machine needs the program of SYNWAVE-OS that does it (`SYNWAVE_CONTROL_DIR`).
+
+| Route | What it does |
+|---|---|
+| `GET /api/admin/update/system` | `enabled`, `available`, `pending`, `quiet` and `report`: `state`, `action`, `finished_at`, `packages` (`name`, `from`, `to`), `digest`, `reboot_required`, `blocked`, `error` and `log` (last lines of apt) |
+| `POST /api/admin/update/system/check` | `{}`: reads the package lists again and lists what would be upgraded; installs nothing |
+| `POST /api/admin/update/system/apply` | `{"digest": <report.digest>, "confirm": true}`, in two steps: upgrades exactly that list. Needs the transmitter muted and disarmed |
+
+Never a new release of the distribution (`blocked: new_distribution`), never a package removed and never a restart of the machine: `reboot_required` says one is waiting. Upgrading may restart services and interrupt the programme.
+
 ## The server program
 
 For an administrator only, apart from `/api/v1`. Nothing here touches the transmitter.

@@ -5,6 +5,7 @@ All notable changes to this project are documented here.
 ## [Unreleased]
 
 - RF analyzer: its measurement campaigns and FM history are reached through the server (`/api/analyzer/campaigns`, `/campaigns/run`, `/campaigns/compare`, `/fm/history`), reports in CSV and PDF keep their content type, and the parts `fm_figures`, `fm_itu` and `fm_history` of its report can be switched on or off.
+- Packages of the operating system (Debian) from a client, administrator only and off by default (`SYNWAVE_UPDATE_SYSTEM`): list what would change, then upgrade exactly that list in two steps with the transmitter muted and disarmed; never a new release of the distribution and never a restart of the machine by itself.
 
 - Updates of every program of the machine: besides the server and Studio, the RF analyzer, the multiplexer and station service, the encoder, the tools, the operating system files and the update agent itself can be searched on GitHub or uploaded as a signed package, installed, restarted and taken back. Parts the machine does not have are refused (`not_installed`).
 
