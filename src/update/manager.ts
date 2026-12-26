@@ -15,11 +15,14 @@ import { VERSION } from "../status.ts";
 import { readJson, writeWhole } from "./files.ts";
 import { latestPackage } from "./github.ts";
 import { versionOf } from "./installer.ts";
+import { SystemPackages } from "./system.ts";
 import { compareVersions, COMPONENTS, installable, isComponent, isPublicKey, PackageError, parseName, verifyPackage, type Component } from "./package.ts";
 
 export interface UpdateConfig {
   upload: boolean;
   github: boolean;
+  /** The packages of the operating system may be listed and upgraded. */
+  system?: boolean;
   simulate: boolean;
   /** Folder for the request and the package; empty: nothing can be updated (unless simulated). */
   dir: string;
@@ -87,6 +90,7 @@ const REFUSALS: Record<string, ApiErrorCode> = {
   nothing_to_restore: "INVALID_STATE",
   no_key: "INVALID_STATE",
   not_installed: "INVALID_STATE",
+  new_distribution: "INVALID_STATE",
   busy: "BUSY",
   github_unreachable: "BUSY",
 };
@@ -327,6 +331,39 @@ export class UpdateManager {
       this.request({ action: "rollback", component });
     }
     return this.view();
+  }
+
+  private readonly packages = SystemPackages.from(process.env);
+
+  /** Lists what Debian would upgrade. Nothing changes but the lists of apt. */
+  systemCheck(): Record<string, unknown> {
+    this.gateSystem();
+    this.packages.request({ action: "list" });
+    return this.systemView();
+  }
+
+  /** Upgrades the packages of the list the person saw, in two steps; the transmitter has to be quiet. */
+  systemApply(digest: unknown, order: Order): Record<string, unknown> {
+    this.gateSystem();
+    const report = this.packages.view(true).report;
+    if (report === null || report.state !== "done" || report.packages.length === 0 || report.digest !== digest) throw updateError("plan_changed");
+    if (report.blocked !== null) throw updateError("new_distribution");
+    if (!this.hooks.quiet()) throw updateError("not_quiet");
+    const first = this.confirm(`system ${report.digest}`, order);
+    if (first !== null) return { ...this.systemView(), confirmation: first.confirmation };
+    this.packages.request({ action: "upgrade", digest: report.digest });
+    return this.systemView();
+  }
+
+  systemView(): Record<string, unknown> {
+    return { ...this.packages.view(this.config.system === true), quiet: this.hooks.quiet() };
+  }
+
+  private gateSystem(): void {
+    if (this.config.system !== true) throw updateError("disabled");
+    const view = this.packages.view(true);
+    if (!view.available) throw updateError("unavailable");
+    if (view.pending || this.busy()) throw updateError("busy");
   }
 
   /** Called every so often by the server: runs a scheduled installation and searches for newer releases. */

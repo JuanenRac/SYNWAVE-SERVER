@@ -336,6 +336,7 @@ export function loadConfig(env: Env = process.env): Config {
     update: {
       upload: flag(env, "SYNWAVE_UPDATE_UPLOAD"),
       github: flag(env, "SYNWAVE_UPDATE_GITHUB"),
+      system: flag(env, "SYNWAVE_UPDATE_SYSTEM"),
       simulate: flag(env, "SYNWAVE_UPDATE_SIMULATE"),
       dir: env.SYNWAVE_UPDATE_DIR ?? "",
       stateDir: env.SYNWAVE_UPDATE_STATE_DIR ?? "",

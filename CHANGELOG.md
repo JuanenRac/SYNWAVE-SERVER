@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- Packages of the operating system (Debian) from a client, administrator only and off by default (`SYNWAVE_UPDATE_SYSTEM`): list what would change, then upgrade exactly that list in two steps with the transmitter muted and disarmed; never a new release of the distribution and never a restart of the machine by itself.
+
 - Updates of every program of the machine: besides the server and Studio, the RF analyzer, the multiplexer and station service, the encoder, the tools, the operating system files and the update agent itself can be searched on GitHub or uploaded as a signed package, installed, restarted and taken back. Parts the machine does not have are refused (`not_installed`).
 
 ## [0.1.3] - Server settings and restart from a client, and backups that keep them

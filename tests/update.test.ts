@@ -455,3 +455,35 @@ test("a part is updated only where the machine has it, its service restarted, an
     rmSync(bench.root, { recursive: true, force: true });
   }
 });
+
+test("the packages of the system: off by default, administrator only, the list that was seen and two steps", async () => {
+  const root = mkdtempSync(join(tmpdir(), "synwave-system-"));
+  process.env.SYNWAVE_CONTROL_DIR = join(root, "control");
+  process.env.SYNWAVE_CONTROL_STATE_DIR = root;
+  try {
+    const config: UpdateConfig = { upload: false, github: false, simulate: false, dir: join(root, "spool"), stateDir: root, publicKey: KEY, maxBytes: 1024, checkHours: 0 };
+    const refused = (expected: string) => (error: { details?: { reason?: string } }) => error.details?.reason === expected;
+    assert.throws(() => new UpdateManager(config, undefined, undefined, QUIET).systemCheck(), refused("disabled"));
+    const manager = new UpdateManager({ ...config, system: true }, undefined, undefined, QUIET);
+    manager.systemCheck();
+    assert.deepEqual(JSON.parse(readFileSync(join(root, "control", "system.json"), "utf8")), { action: "list" });
+    assert.throws(() => manager.systemCheck(), refused("busy"));
+    rmSync(join(root, "control", "system.json"));
+    const report = {
+      state: "done", action: "list", finished_at: "2026-01-01T00:00:00Z", packages: [{ name: "openssl", from: "1", to: "2" }],
+      digest: "abc", reboot_required: false, blocked: null, error: null, log: [],
+    };
+    writeFileSync(join(root, "system.json"), JSON.stringify({ ...report, blocked: "new_distribution" }));
+    assert.throws(() => manager.systemApply("abc", { actor: "a" }), refused("new_distribution"));
+    writeFileSync(join(root, "system.json"), JSON.stringify(report));
+    assert.throws(() => manager.systemApply("other", { actor: "a" }), refused("plan_changed"));
+    const asked = manager.systemApply("abc", { actor: "a" }) as { confirmation: { id: string } };
+    assert.equal(existsSync(join(root, "control", "system.json")), false);
+    manager.systemApply("abc", { actor: "a", confirmation: asked.confirmation.id });
+    assert.deepEqual(JSON.parse(readFileSync(join(root, "control", "system.json"), "utf8")), { action: "upgrade", digest: "abc" });
+  } finally {
+    delete process.env.SYNWAVE_CONTROL_DIR;
+    delete process.env.SYNWAVE_CONTROL_STATE_DIR;
+    rmSync(root, { recursive: true, force: true });
+  }
+});
