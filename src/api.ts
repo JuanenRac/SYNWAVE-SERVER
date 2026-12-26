@@ -547,6 +547,7 @@ export class Api {
         target: (_params, parameters) => (typeof parameters.alarm_id === "string" ? parameters.alarm_id : undefined),
         run: (command) => system.clearFault(command.target),
       },
+      { method: "GET", path: "/api/v1/clock", permission: "read", run: () => system.clockView() },
       {
         // The command is the order of a person: nothing else in the server sends it.
         method: "POST", path: "/api/v1/clock/holdover/renew", permission: "arm", action: "holdover.renew",

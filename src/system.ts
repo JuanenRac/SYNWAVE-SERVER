@@ -173,6 +173,9 @@ function supervisorNotice(code: string) {
   };
 }
 
+/** The alarm for a number of a node that is not in the catalog of the bus: one for each node and number. */
+const NODE_ALARM = "NODE_ALARM_UNKNOWN";
+
 /** Why the alarm of each code is still there; an alarm is closed only when this turns false. */
 const CONDITIONS: Record<string, {
   severity: Severity; latched: boolean; holds: (system: System) => boolean;
@@ -922,6 +925,7 @@ export class System {
     this.inputs.tick();
     // Without the link nothing is heard from the nodes either.
     if (!this.simulator.faults.has("link_lost")) this.nodes.tick();
+    this.watchNodeAlarms();
     this.trail?.flush();
     this.watchConditions();
     this.watchLimits();
@@ -946,6 +950,26 @@ export class System {
       this.changing.delete(code);
       if (holds) this.raise(code);
       else this.close(code);
+    }
+  }
+
+  /** Warns of every alarm number a node sends that nothing knows. Only an answer of the node without it closes it. */
+  private watchNodeAlarms(): void {
+    const said = this.nodes.unknownAlarms();
+    for (const alarm of this.activeAlarms()) {
+      if (alarm.code !== NODE_ALARM) continue;
+      const numbers = said.get(alarm.source);
+      if (numbers !== undefined && !numbers.has(Number(alarm.instance_id))) this.retire(alarm);
+    }
+    for (const [nodeId, numbers] of said) {
+      for (const number of numbers) {
+        const instance = String(number);
+        if (this.activeAlarms().some((alarm) => alarm.code === NODE_ALARM && alarm.source === nodeId && alarm.instance_id === instance)) continue;
+        this.open({
+          code: NODE_ALARM, severity: "WARNING", source: nodeId, instance_id: instance, latched: false,
+          activation_condition: `node ${nodeId} sends alarm number ${number}, which is not in the catalog of the bus`,
+        });
+      }
     }
   }
 
@@ -1069,7 +1093,9 @@ export class System {
     const alarm = this.alarm(id);
     if (!alarm.active) throw new ApiError("INVALID_STATE", "The alarm is already closed.");
     if (this.simulator.health() === "UNKNOWN") throw new ApiError("BUSY", "Without fresh telemetry the cause cannot be verified.");
-    const holds = levelOf(alarm) !== null ? this.limitHolds(alarm) : CONDITIONS[alarm.code]?.holds(this);
+    const holds = levelOf(alarm) !== null ? this.limitHolds(alarm)
+      : alarm.code === NODE_ALARM ? this.nodes.unknownAlarms().get(alarm.source)?.has(Number(alarm.instance_id)) === true
+        : CONDITIONS[alarm.code]?.holds(this);
     if (holds !== false) throw new ApiError("INTERLOCK_OPEN", "The cause of the fault is still there.");
     this.retire(alarm);
     this.recover();
@@ -1128,6 +1154,21 @@ export class System {
       source: this.simulator.referenceSource(),
       lost_at: lostAt,
       remaining_s: { fm: left(this.config.timing.holdover_fm_s), dab: left(this.config.timing.holdover_dab_s) },
+    };
+  }
+
+  /** The time reference and the tuning of the oscillator. Simulation. */
+  clockView() {
+    const found = this.simulator.ocxo();
+    let exhaustion: string | null = null;
+    if (found !== null && found.percent_per_day > 0) {
+      const days = (100 - found.used_percent) / found.percent_per_day;
+      // Further than a hundred years says nothing.
+      if (days <= 36_500) exhaustion = new Date(this.clock.wall().getTime() + Math.max(0, days) * 86_400_000).toISOString().slice(0, 10);
+    }
+    return {
+      simulated: true as const, reference: this.referenceView(),
+      ocxo: { tune_used_percent: found?.used_percent ?? null, exhaustion_date: exhaustion },
     };
   }
 

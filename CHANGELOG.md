@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- An alarm number of a node that is not in the catalog of the bus raises the warning `NODE_ALARM_UNKNOWN` (606), with the node and the number; nothing is dropped. Simulated nodes.
+- `GET /api/v1/clock`: the time reference and the used tuning range of the OCXO with the date it is expected to run out. Simulation.
 - Single programme grid (`/api/grid`), off as shipped: programme, RDS preset and timed texts, announcements and output level by slots of a weekly calendar with holidays and by dated events. While on, what it sets goes before the earlier timetables; the rest and their manual overrides work as before. `GET /api/grid/import` proposes a grid from the current timetables without changing them, `GET /api/grid/preview` shows what is coming, and a backup carries it. Simulation only.
 - Equipment profile: `GET /api/v1/equipment` says what the unit is for (FM, DAB or both), its power model and the functions available. Until the factory fixes one, everything is available.
 - Fixing the profile is an operation of the factory, apart from the normal users: off as shipped (`SYNWAVE_FACTORY_MODE`), with the permission `factory` that no role holds, only with a token of the security file, a reason, a confirmation and the RF off.

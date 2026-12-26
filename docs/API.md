@@ -252,6 +252,7 @@ With `SYNWAVE_METRICS_TOKEN_SHA256`, `GET /metrics` answers figures in the text 
 | `POST /api/v1/transmitter/arm-request` | `arm` |
 | `POST /api/v1/transmitter/activate-request` | `transmit` |
 | `POST /api/v1/transmitter/stop` | `inhibit` |
+| `GET /api/v1/clock` | `read` |
 | `POST /api/v1/clock/holdover/renew` | `arm` |
 | `GET /api/v1/equipment` | `read` |
 | `POST /api/v1/equipment` | `factory` |
@@ -451,6 +452,8 @@ A client shows the RF as silenced only on `CONFIRMED`. `UNCONFIRMED` raises a la
 
 ### Time without a reference
 
+`GET /api/v1/clock` gives the same `reference` and, in `ocxo`, how much of the tuning range of the oven oscillator is used (`tune_used_percent`) and the date it is expected to run out (`exhaustion_date`). Both are `null` without a fresh reading; the date is also `null` without drift or more than a hundred years ahead. **Simulation:** the figures are made up and nothing measures an oscillator.
+
 `reference` of `GET /api/v1/transmitter` shows since when the time reference is lost and what is left. `POST /api/v1/clock/holdover/renew` with `parameters.confirm` true starts a new period, by order of a person and for FM only. It is refused with `INVALID_STATE` (`details.reason`: `confirmation_required`, `reference_present`, `dab_needs_reference` while a DAB channel is enabled, or `period_not_configured`), `LOCAL_ONLY` or `BUSY`. It arms and starts nothing and closes no alarm.
 
 The ceiling of the output level (`/api/v1/transmitter/level-ceiling`) changes only with the RF off. Changing it needs `level_ceiling` (administrator by default), and raising it or setting the first one also `confirm` true. Unless `SYNWAVE_REQUIRE_CEILING=0`, `arm-request` and `activate-request` answer `INVALID_STATE` with reason `no_level_ceiling` while none is in force. It is written to the audit and kept across restarts; a backup does not change it. Simulation: no level is measured or limited.
@@ -609,6 +612,8 @@ Each node has `node_id` (its place), `kind`, `fingerprint`, `firmware`, `enrolle
 | `conflict` | Two units answer at the same place; neither can be enrolled |
 
 A change of status of an enrolled node is the event `NODE_STATUS`; `NODE_ENROLLED` and `NODE_REMOVED` record the orders, which are also written to the audit. The enrolled list is kept in `nodes.json` of the data folder and goes into backups. A refusal carries `details.reason`: `confirmation_missing`, `already_enrolled`, `fingerprint_mismatch` or `address_conflict`; a place where nothing answers is `NOT_FOUND`.
+
+A node that sends an alarm number that is not in the catalog of the bus raises `NODE_ALARM_UNKNOWN`: a warning that latches nothing, with the node in `source` and the number in `instance_id`, one for each node and number. An answer of that node without the number closes it; silence does not.
 
 ## Live readings
 
