@@ -792,6 +792,19 @@ Not part of `/api/v1` nor of the OpenAPI contract yet. Answers have the usual en
 
 Every function of the editor can be turned off: `edit` (add, change, remove, logos), `ensemble`, `order`, `setups` (saved multiplexes), `output` (starting it), `preview`, `listen`, `monitor`, `levels` (the fast level meters) and `network`. All are on as shipped, and work only where the station service is set up. The general leveller belongs to `edit` and the ETI and EDI files to `output`; stopping a file is never refused. `POST /api/stations/switches` takes one or more of them as true or false; they are kept in the data folder and in the backups, and the order is audited (`station.switches`). An order of a function that is off answers `INVALID_STATE` with `details.reason` `feature_off` and `details.feature`. Stopping the output, the monitor or the stream under test is never refused, and neither is a network order that only switches ZeroMQ or live changes off or takes every destination away. None of them reaches a transmitter.
 
+## Audio points (`/api/audio`)
+
+Meters and listening at chosen points of the audio path. The sound is heard by the client that asks for it.
+
+| Route | Permission | What |
+|---|---|---|
+| `GET /api/audio` | `read` | `listen` (the switch) and `sources`: `station:N` with `stream`, `encoder_in`, `encoder_out`; `fm:N` and `dab:N` with `processor_in`, `processor_out`; each point says whether it is `simulated` |
+| `GET /api/audio/meters?source=` | `read` | `peak_dbfs` and `rms_dbfs` (left, right) of each point of the source; null without sound |
+| `GET /api/audio/listen?source=&point=` | `read` | 16 bit PCM, 48 kHz, stereo, while the session lasts; `X-Audio-Simulated` says which kind |
+| `POST /api/audio/settings` `{"listen": bool}` | `configure` or `administer` | switches listening, off as shipped, kept in the data folder |
+
+Real points are those of a station whose audio passes through the station service: `encoder_in` (after its loudness leveller) and, without a leveller, `stream`. The decoded output of the encoder and both sides of the audio processor are made up: a plain tune and figures, marked as such. A station with an external encoder has no points. A second `listen` of the same token or session ends the first; at most 8 clients listen at once (`BUSY`). The switches `levels` and `listen` of the multiplex editor hold here too.
+
 ## Level meters (`/api/levels`)
 
 Levels often enough for a meter to move smoothly. Permission `read`. Not part of `/api/v1` nor of the OpenAPI contract yet.

@@ -14,6 +14,7 @@ import { isObject } from "../schema.ts";
 import type { BridgeConfig } from "./config.ts";
 import { encodeFrame, FrameReader, pieces, PROTOCOL_VERSION, TYPE, type Frame } from "./frame.ts";
 import { CHUNK, Phones, type Answer, type Request } from "./phone.ts";
+import { AudioLink } from "./audioLink.ts";
 import { answerData, configPayload, LISTS, muteRequestOf, pageFromServer, reportFromServer, settingsCrc, UNKNOWN_STATE, type StateReport } from "./views.ts";
 
 export const HEARTBEAT_MS = 1000;
@@ -177,6 +178,7 @@ export class LinkService {
     this.settingsTries = 0;
     this.leds = "";
     this.phones.forget();
+    this.audioLink?.close();
     this.unsubscribe();
   }
 
@@ -207,7 +209,7 @@ export class LinkService {
     switch (frame.type) {
       case TYPE.HELLO:
         this.forget();
-        this.send(TYPE.HELLO_ACK, 0, JSON.stringify({ protocol: PROTOCOL_VERSION, ...(this.config.api ? { api: 1, ...(this.config.apiToken ? { token: 1 } : {}) } : {}), ...(this.config.live ? { live: 1 } : {}), ...(this.config.phone.enabled ? { phone: 1 } : {}) }));
+        this.send(TYPE.HELLO_ACK, 0, JSON.stringify({ protocol: PROTOCOL_VERSION, ...(this.config.api ? { api: 1, audio: 1, ...(this.config.apiToken ? { token: 1 } : {}) } : {}), ...(this.config.live ? { live: 1 } : {}), ...(this.config.phone.enabled ? { phone: 1 } : {}) }));
         this.sendState();
         this.sendSettings();
         break;
@@ -248,6 +250,9 @@ export class LinkService {
         if (this.config.api) this.apiRequest(frame.commandId, document);
         else this.apiError(frame.commandId, "off");
         break;
+      case TYPE.AUDIO_LISTEN:
+        if (this.config.api) this.listening().listen(frame.commandId, document);
+        break;
       case TYPE.SUBSCRIBE:
         this.subscribe(frame.commandId, document);
         break;
@@ -269,6 +274,20 @@ export class LinkService {
   }
 
   // ---- what goes out by itself -------------------------------------------------------------------------------------
+
+  private audioLink: AudioLink | null = null;
+
+  /** The listening of the screen (audioLink.ts). */
+  private listening(): AudioLink {
+    this.audioLink ??= new AudioLink({
+      server: this.config.server,
+      own: () => this.ownAuthorization(),
+      // sound that cannot go soon is of no use: it is dropped, and the rest of the link goes first
+      data: (id, payload) => { if (this.bulk.length < 6) this.send(TYPE.AUDIO_DATA, id, payload, true); },
+      ended: (id, payload) => this.send(TYPE.AUDIO_END, id, payload),
+    });
+    return this.audioLink;
+  }
 
   /** Call often. */
   tick(): void {
