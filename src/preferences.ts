@@ -15,8 +15,8 @@ export const PREFERENCE_VALUES = {
   theme: ["system", "light", "dark"],
   temperature_unit: ["celsius", "fahrenheit"],
   power_unit: ["watt", "dbm"],
-  /** How much of the RDS editor the user sees; it grants nothing. */
-  rds_profile: ["basic", "intermediate", "advanced", "complete"],
+  /** How much of the RDS editor the user sees; `rds2` is `complete` with the RDS2 carriers. It grants and switches nothing. */
+  rds_profile: ["basic", "intermediate", "advanced", "complete", "rds2"],
 } as const;
 
 export type PreferenceName = keyof typeof PREFERENCE_VALUES;

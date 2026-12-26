@@ -155,6 +155,8 @@ test("each user keeps the profile of the editor, which grants nothing", () => {
   assert.equal(data(bench.get("/api/v1/preferences")).preferences.rds_profile, "basic");
   assert.equal(resource(choose("viewer", "complete")).preferences.rds_profile, "complete");
   assert.equal(data(bench.get("/api/v1/preferences", "engineer")).preferences.rds_profile, "basic");
+  assert.equal(resource(choose("viewer", "rds2")).preferences.rds_profile, "rds2");
+  assert.equal(data(bench.get("/api/v1/rds")).settings.rds2.on, false);
   assert.equal(error(choose("viewer", "expert")).code, "INVALID_SCHEMA");
   const answer = bench.post("/api/v1/rds/settings", "viewer", bench.command("viewer", "rds.settings", "rds", { base_revision: 0, settings: settings() }));
   assert.equal(answer.status, 403);

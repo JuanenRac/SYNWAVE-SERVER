@@ -195,7 +195,7 @@ With `SYNWAVE_BACKUP_DIR` the server also makes a backup by itself every `SYNWAV
 
 `GET /api/v1/reports/monthly?month=2030-01` answers the hours recorded and with forward power, the interruptions of the readings, the alarms raised and the requests to mute. It is made from what is kept: the history (`SYNWAVE_HISTORY_DAYS`), the latest 1000 closed alarms and the audit kept, from `audit.since`. A figure without data is null, and every figure comes from the simulator.
 
-`GET /api/v1/preferences` answers the language, the theme and the units of whoever asks, with the choices. `POST /api/v1/preferences` with the action `preferences.write`, the target `preferences` and `parameters.changes` changes them. With `SYNWAVE_DATA_DIR` they are kept in `preferences.json`.
+`GET /api/v1/preferences` answers the language, the theme and the units of whoever asks, with the choices. `POST /api/v1/preferences` with the action `preferences.write`, the target `preferences` and `parameters.changes` changes them. With `SYNWAVE_DATA_DIR` they are kept in `preferences.json`. `rds_profile` says how much of the RDS editor a client shows: `basic`, `intermediate`, `advanced`, `complete` or `rds2`, which is `complete` with the plan of the RDS2 carriers; the other four hide RDS2. It is only a view: it grants nothing and switches nothing on, and RDS2 stays off and simulated.
 
 ## Metrics
 
