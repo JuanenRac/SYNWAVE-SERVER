@@ -564,6 +564,8 @@ Unless the link is `ok`, `reading` is `null`: no old figure stands in for a miss
 
 ### Tuning the receiver
 
+**Campaigns and FM history.** `GET /api/analyzer/campaigns`, `/campaigns/run?id=&format=json|csv|pdf&lang=`, `/campaigns/compare?a=&b=&format=&lang=` and `/fm/history` (permission `read`) and `POST /api/analyzer/campaigns` and `/fm/history` (who tunes the receiver) hand the documents and the orders of SYNWAVE-RF-ANALYZER on unchanged; CSV and PDF reports keep their content type. Refusals: `analyzer_not_accepted`, `analyzer_without_document`, `analyzer_busy`, `analyzer_unreachable`. The features `fm_figures`, `fm_itu` and `fm_history` are switched with `POST /api/analyzer/options`; all of it is as the analyzer comes until switched on.
+
 `POST /api/analyzer/tuning` (apart from `/api/v1`, like the routes of the stations) takes one or more of `frequency_hz`, `sample_rate_hz` (the width seen) and `gain_db`, as numbers, and passes them to the analyzer, which checks their ranges. It is **reception only**: nothing of it touches the transmitter. It takes the permission of the stations (`configure` or `administer`: by default the engineer and the administrator) or the role `service`; never a PIN session of the screen. Every order is written to the audit (`analyzer.tune`) and at most 60 per minute are taken from one address. The answer carries `tuning` (`tunable`, `frequency_hz`, `sample_rate_hz`, `gain_db`, `spans_hz`), which is also in the `reading` of `GET /api/v1/analyzer`.
 
 | Error | Meaning |

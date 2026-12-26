@@ -10,6 +10,7 @@
 // every role that reads may look at the limits.
 import express, { type Request, type Response, type Router } from "express";
 import { ipKeyGenerator, rateLimit } from "express-rate-limit";
+import type { AnalyzerDocument } from "./analyzer.ts";
 import type { Api } from "./api.ts";
 import { calibrationOrder } from "./calibrationOrder.ts";
 import { ApiError } from "./errors.ts";
@@ -114,5 +115,32 @@ export function analyzerRoutes(api: Api): Router {
     if (sent.features !== undefined) api.system.analyzer.alarms.write({ features: sent.features });
     return { options: await api.system.analyzer.options(sent) };
   });
+  // The campaigns and the FM history, which the analyzer keeps: read by every role that reads, ordered like the rest.
+  const passed = (path: AnalyzerDocument) =>
+    router.get(`/${path}`, reads, async (request: Request, response: Response) => {
+      try {
+        authorise(api.security, api.authenticate(api.clientAddress(request), request.headers.authorization), "read");
+        const asked = new URLSearchParams();
+        for (const name of ["id", "a", "b", "format", "lang"]) {
+          const value = request.query[name];
+          if (typeof value === "string" && value.length <= 128) asked.set(name, value);
+        }
+        const found = await api.system.analyzer.passThrough(path, asked.size === 0 ? "" : `?${asked}`);
+        response.set("Cache-Control", "no-store");
+        // A document is answered like every other one; a report to keep (CSV, PDF) as the analyzer wrote it.
+        if (found.type.startsWith("application/json")) response.status(200).json(api.reply(JSON.parse(found.data.toString("utf8")) as Record<string, unknown>).body);
+        else response.status(200).set("Content-Type", found.type).set("X-Content-Type-Options", "nosniff").send(found.data);
+      } catch (thrown) {
+        refused(response, thrown);
+      }
+    });
+  for (const path of ["fm/history", "campaigns", "campaigns/run", "campaigns/compare"] as const) passed(path);
+  for (const path of ["fm/history", "campaigns"] as const) {
+    order(`/${path}`, `analyzer.${path === "campaigns" ? "campaigns" : "fm_history"}`, express.json({ limit: "16kb" }), async (sent) => {
+      if (!isObject(sent)) throw new ApiError("INVALID_SCHEMA");
+      const found = await api.system.analyzer.passThrough(path, "", sent);
+      return JSON.parse(found.data.toString("utf8")) as Record<string, unknown>;
+    });
+  }
   return router;
 }
