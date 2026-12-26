@@ -115,7 +115,7 @@ test("the screen gets the sound smaller, and the reason when it may not", async 
   const server = await serve();
   const data: any[] = [];
   const ended: any[] = [];
-  const link = new AudioLink({ server: server.base, token: () => TOKENS.viewer, data: (_id, payload) => data.push(JSON.parse(payload)), ended: (_id, payload) => ended.push(JSON.parse(payload)) });
+  const link = new AudioLink({ server: server.base, own: () => `Bearer ${TOKENS.viewer}`, data: (_id, payload) => data.push(JSON.parse(payload)), ended: (_id, payload) => ended.push(JSON.parse(payload)) });
   try {
     link.listen(1, { source: "fm:1", point: "processor_out" });
     for (let turns = 0; turns < 100 && ended.length === 0; turns++) await sleep(20);

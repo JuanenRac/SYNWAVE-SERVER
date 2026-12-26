@@ -26,7 +26,8 @@ export class AudioLink {
 
   constructor(private readonly options: {
     server: string;
-    token: () => string;
+    /** The bridge's own authorization; empty when it may not put it. */
+    own: () => string;
     data: (id: number, payload: string) => void;
     ended: (id: number, payload: string) => void;
     fetcher?: typeof fetch;
@@ -39,7 +40,7 @@ export class AudioLink {
     if (typeof source !== "string" || source === "") return;
     const end = (reason: string) => this.options.ended(id, JSON.stringify({ reason }));
     if (!/^[a-z]+:[0-9]{1,2}$/.test(source) || typeof point !== "string" || !/^[a-z_]{1,16}$/.test(point)) return end("bad_request");
-    const own = typeof authorization === "string" && /^Bearer \S{1,512}$/.test(authorization) ? authorization : `Bearer ${this.options.token()}`;
+    const own = typeof authorization === "string" && /^Bearer \S{1,512}$/.test(authorization) ? authorization : this.options.own();
     const stop = new AbortController();
     this.stop = stop;
     void this.relay(id, `/api/audio/listen?source=${source}&point=${point}`, own, stop.signal).then(
