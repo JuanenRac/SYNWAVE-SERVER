@@ -14,7 +14,6 @@ import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { after, test } from "node:test";
 import { createSynwaveServer } from "../src/app.ts";
-import { ProcessorLink } from "../src/hmi/processorLink.ts";
 import { checkValues, configLines, defaults, frame, ProcessorStore } from "../src/processor.ts";
 import { build, removeFolder, TOKENS } from "./helpers.ts";
 
@@ -156,34 +155,18 @@ test("/ws sends the meters of the unit that is watched", async () => {
   }
 });
 
-test("the screen reads over the cable and changes only with the PIN of a person", async () => {
+test("the screen changes a unit with the session of a person signed in with a PIN, not with its own token", async () => {
   const server = await serve({ SYNWAVE_PANEL_PIN: "1" });
   const password = randomUUID();
   const pin = String(randomInt(100_000, 1_000_000));
-  const wrong = pin === "111111" ? "222222" : "111111";
   try {
     await server.call("/api/admin/users", TOKENS.administrator, { name: "ana", role: "operator", password });
     const session = (await server.call("/api/auth/login", "none", { user: "ana", password })).body.data.token as string;
     await server.call("/api/auth/pin", session, { password, pin });
-    const got: { kind: string; id: number; data: any }[] = [];
-    const link = new ProcessorLink({ server: server.base, token: () => TOKENS.viewer, now: () => Date.now(), send: (kind, id, payload) => got.push({ kind, id, data: JSON.parse(payload) }) });
-    link.view({ unit: "fm:1" });
-    for (let turns = 0; turns < 100 && got.length === 0; turns++) {
-      link.tick();
-      await sleep(30);
-    }
-    assert.equal(got[0]!.data.on, false);
-    assert.equal(got[0]!.data.spi.length, 10);
-    assert.ok(Buffer.byteLength(JSON.stringify(got[0]!.data)) < 4096);
-    await link.order(7, { unit: "fm:1", user: "ana", pin: wrong, on: true });
-    assert.equal(got.at(-1)!.data.status, "rejected");
-    assert.equal(server.system.processor.unit("fm:1").on, false);
-    await link.order(8, { unit: "fm:1", user: "ana", pin, on: true, preset: "factory:fm:speech" });
-    assert.deepEqual(got.at(-1)!.data, { status: "completed", reason: "" });
+    assert.equal((await server.call("/api/processor/units/fm:1", TOKENS.viewer, { on: true })).status, 403);
+    const signed = (await server.call("/api/auth/pin-login", TOKENS.viewer, { user: "ana", pin })).body.data.token as string;
+    assert.equal((await server.call("/api/processor/units/fm:1", signed, { on: true, preset: "factory:fm:speech" })).status, 200);
     assert.equal(server.system.processor.unit("fm:1").on, true);
-    server.system.processor.change("fm:1", { on: false });
-    await link.order(8, { unit: "fm:1", user: "ana", pin, on: true });
-    assert.equal(server.system.processor.unit("fm:1").on, false, "a repeat changes nothing");
   } finally {
     server.close();
   }

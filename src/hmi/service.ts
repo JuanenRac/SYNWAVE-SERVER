@@ -12,7 +12,6 @@ import { readFileSync } from "node:fs";
 import { isObject } from "../schema.ts";
 import type { BridgeConfig } from "./config.ts";
 import { encodeFrame, FrameReader, pieces, PROTOCOL_VERSION, TYPE, type Frame } from "./frame.ts";
-import { ProcessorLink } from "./processorLink.ts";
 import { CHUNK, Phones, type Answer, type Request } from "./phone.ts";
 import { answerData, configPayload, LISTS, muteRequestOf, pageFromServer, reportFromServer, settingsCrc, UNKNOWN_STATE, type StateReport } from "./views.ts";
 
@@ -172,7 +171,6 @@ export class LinkService {
     this.wanted = "";
     this.bulk = [];
     this.bulkBytes = 0;
-    this.processorLink?.forget();
     this.applied = false;
     this.refused = false;
     this.settingsTries = 0;
@@ -249,12 +247,6 @@ export class LinkService {
         if (this.config.api) this.apiRequest(frame.commandId, document);
         else this.apiError(frame.commandId, "off");
         break;
-      case TYPE.PROC_VIEW:
-        this.processor().view(document);
-        break;
-      case TYPE.PROC_ORDER:
-        void this.processor().order(frame.commandId, document);
-        break;
       case TYPE.SUBSCRIBE:
         this.subscribe(frame.commandId, document);
         break;
@@ -277,29 +269,11 @@ export class LinkService {
 
   // ---- what goes out by itself -------------------------------------------------------------------------------------
 
-  private processorLink: ProcessorLink | null = null;
-
-  /** The audio processor over the cable (processorLink.ts). */
-  private processor(): ProcessorLink {
-    this.processorLink ??= new ProcessorLink({
-      server: this.config.server,
-      token: () => this.token(),
-      now: () => this.now(),
-      // the meters give way to the state and the heartbeat; an old frame is not worth queueing
-      send: (kind, id, payload) => {
-        if (kind === "result") this.send(TYPE.PROC_RESULT, id, payload);
-        else if (this.bulk.length === 0) this.send(TYPE.PROC, 0, payload, true);
-      },
-    });
-    return this.processorLink;
-  }
-
   /** Call often. */
   tick(): void {
     const now = this.now();
     if (now - this.refreshedAtMs >= this.config.pollMs) void this.refresh();
     if (!this.heard) return;
-    this.processorLink?.tick();
     this.phones.tick();
     this.answerPage();
     if (this.key() !== this.stateKey || now - this.stateAtMs >= HEARTBEAT_MS) this.sendState();
