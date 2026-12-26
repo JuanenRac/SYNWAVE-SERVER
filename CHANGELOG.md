@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.1.5] - Editable roles, continuity offers, recorder, black box and two more signed packages
+
 - The signing tool also signs the packages of SYNWAVE-BROADCAST and SYNWAVE-CONTROL, which the install command of SYNWAVE-OS verifies.
 - Roles from a client, off as shipped (`SYNWAVE_ROLES_EDIT`): `POST /api/admin/roles` changes which roles may do each action, confirmed, at once and audited with the list before and after; `GET /api/admin/roles` says what may be changed. Arming, transmitting and the output ceiling need a second switch (`SYNWAVE_ROLES_EDIT_AIR`), who administers never changes and nobody loses the mute. The changed lists are part of the backups.
 - After a mains cut or as the reserve unit, off as shipped (`continuity.enabled`): `GET /api/continuity` and the events `RESUME_OFFERED`, `STANDBY_OFFERED` and `PEER_ALARM` show what the supervisor of SYNWAVE-CONTROL offers. It only offers: a person still arms and activates.
