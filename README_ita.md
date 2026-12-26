@@ -26,7 +26,7 @@ GPL-3.0-or-later - see LICENSE
 <p align="center">
   <img src="https://img.shields.io/badge/License-GPL%203.0--or--later-D90429.svg" alt="GPL-3.0-or-later">
   <img src="https://img.shields.io/badge/Language-TypeScript-5E656E.svg" alt="Language: TypeScript">
-  <img src="https://img.shields.io/badge/Version-0.1.3-D90429.svg" alt="Version: 0.1.3">
+  <img src="https://img.shields.io/badge/Version-0.1.4-D90429.svg" alt="Version: 0.1.4">
   <img src="https://img.shields.io/badge/Maturity-scaffolding-0B0B0D.svg" alt="Maturity: scaffolding">
 </p>
 
@@ -40,12 +40,12 @@ GPL-3.0-or-later - see LICENSE
 
 | | |
 |---|---|
-| Versione | `0.1.3` |
+| Versione | `0.1.4` |
 | Maturità | Fase iniziale |
 | Tecnologie | Node.js 22.13+, TypeScript |
 | Destinazione | Linux sul modulo di calcolo |
 | Licenza | GPL-3.0-or-later |
-| Test | 470 (`node --test`) |
+| Test | 487 (`node --test`) |
 
 ## 📡 Che cos'è
 
@@ -72,6 +72,8 @@ Un primo server TypeScript su un sottosistema simulato: stato, telemetria con qu
 Le impostazioni RDS contengono anche modi di mostrare il nome dell'emittente, testi a turni, sorgenti di dati, un palinsesto settimanale e preimpostazioni; ciò che SYNWAVE-MUX non può ancora inviare è indicato come tale. Ha inoltre un orario del livello di uscita entro un limite di licenza (spento di fabbrica; abbassa soltanto il livello, su un'uscita simulata; un livello scritto oltre il limite è rifiutato) e serve l'editor del multiplex delle radio via internet, con un interruttore per ogni funzione: software con audio reale, senza RF. Attraverso di esso si impostano anche gli ingressi e le uscite di rete di un multiplex (codificatori ZeroMQ, modifiche in diretta, altre destinazioni EDI); tutto spento finché non lo si sceglie. I limiti dell'analizzatore RF generano avvisi propri, ciascuno con il suo interruttore. Gestisce fino a 8 uscite FM e 4 DAB insieme (`GET /api/v1/outputs`), tutte simulate.
 
 Un'app può trovare il server nella rete locale (UDP 18546): la ricerca è attiva di fabbrica e l'abbinamento con QR è spento, un amministratore cambia l'una o l'altro, e serve comunque accedere. Ha anche indicatori di livello, lo stato del multiplex a colpo d'occhio, la pagina di ricezione EDI di SYNWAVE-TOOLS (spenta finché non se ne indica l'indirizzo) e la calibrazione dell'analizzatore RF.
+
+Da un client un amministratore modifica le impostazioni del server (aggiornamenti, accesso, indirizzi), il livellatore generale e i file ETI ed EDI delle stazioni, e accende o spegne il servizio dell'analizzatore RF dove l'installazione lo consente; le impostazioni salvate fanno parte delle copie di sicurezza.
 
 ## 📸 Schermate
 

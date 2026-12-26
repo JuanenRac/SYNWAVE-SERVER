@@ -26,7 +26,7 @@ GPL-3.0-or-later - see LICENSE
 <p align="center">
   <img src="https://img.shields.io/badge/License-GPL%203.0--or--later-D90429.svg" alt="GPL-3.0-or-later">
   <img src="https://img.shields.io/badge/Language-TypeScript-5E656E.svg" alt="Language: TypeScript">
-  <img src="https://img.shields.io/badge/Version-0.1.3-D90429.svg" alt="Version: 0.1.3">
+  <img src="https://img.shields.io/badge/Version-0.1.4-D90429.svg" alt="Version: 0.1.4">
   <img src="https://img.shields.io/badge/Maturity-scaffolding-0B0B0D.svg" alt="Maturity: scaffolding">
 </p>
 
@@ -40,12 +40,12 @@ GPL-3.0-or-later - see LICENSE
 
 | | |
 |---|---|
-| Version | `0.1.3` |
+| Version | `0.1.4` |
 | Reifegrad | Frühe Phase |
 | Technik | Node.js 22.13+, TypeScript |
 | Ziel | Linux auf dem Rechenmodul |
 | Lizenz | GPL-3.0-or-later |
-| Tests | 470 (`node --test`) |
+| Tests | 487 (`node --test`) |
 
 ## 📡 Worum es geht
 
@@ -72,6 +72,8 @@ Ein erster TypeScript-Server über einem simulierten Teilsystem: Zustand, Teleme
 Die RDS-Einstellungen enthalten außerdem Darstellungsarten des Sendernamens, abwechselnde Texte, Datenquellen, einen Wochenplan und gespeicherte Voreinstellungen; was SYNWAVE-MUX noch nicht senden kann, wird so benannt. Dazu kommt ein Zeitplan des Ausgangspegels unter einer lizenzierten Grenze (ab Werk aus; er senkt den Pegel nur, an einem simulierten Ausgang; ein Pegel über der Grenze wird abgelehnt), und der Server bedient den Multiplex-Editor für Internetradio-Streams, mit einem Schalter für jede Funktion: Software mit echtem Audio, ohne HF. Darüber lassen sich auch die Netzwerkein- und -ausgänge eines Multiplex einstellen (ZeroMQ-Encoder, Änderungen im Betrieb, weitere EDI-Ziele); alles aus, bis es gewählt wird. Die Grenzwerte des HF-Analysators lösen eigene Warnungen aus, jede mit ihrem Schalter. Er verwaltet bis zu 8 UKW- und 4 DAB-Ausgänge gleichzeitig (`GET /api/v1/outputs`), alle simuliert.
 
 Eine App kann den Server im lokalen Netz finden (UDP 18546): Die Suche ist ab Werk eingeschaltet, das Koppeln per QR ausgeschaltet, ein Administrator schaltet beides um, und eine Anmeldung bleibt nötig. Dazu kommen Pegelanzeigen, der Zustand des Multiplex auf einen Blick, die EDI-Empfangsseite von SYNWAVE-TOOLS (aus, bis ihre Adresse eingetragen ist) und die Kalibrierung des HF-Analysators.
+
+Von einem Client aus ändert ein Administrator die Servereinstellungen (Updates, Anmeldung, Adressen), den allgemeinen Lautheitsregler und die ETI- und EDI-Dateien der Sender und schaltet den Dienst des HF-Analysators, wo die Installation es erlaubt; die gespeicherten Einstellungen gehören zu den Sicherungen.
 
 ## 📸 Bildschirmfotos
 

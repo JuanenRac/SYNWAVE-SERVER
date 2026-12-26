@@ -26,7 +26,7 @@ GPL-3.0-or-later - see LICENSE
 <p align="center">
   <img src="https://img.shields.io/badge/License-GPL%203.0--or--later-D90429.svg" alt="GPL-3.0-or-later">
   <img src="https://img.shields.io/badge/Language-TypeScript-5E656E.svg" alt="Language: TypeScript">
-  <img src="https://img.shields.io/badge/Version-0.1.3-D90429.svg" alt="Version: 0.1.3">
+  <img src="https://img.shields.io/badge/Version-0.1.4-D90429.svg" alt="Version: 0.1.4">
   <img src="https://img.shields.io/badge/Maturity-scaffolding-0B0B0D.svg" alt="Maturity: scaffolding">
 </p>
 
@@ -40,12 +40,12 @@ GPL-3.0-or-later - see LICENSE
 
 | | |
 |---|---|
-| Versão | `0.1.3` |
+| Versão | `0.1.4` |
 | Maturidade | Fase inicial |
 | Tecnologia | Node.js 22.13+, TypeScript |
 | Destino | Linux no módulo de computação |
 | Licença | GPL-3.0-or-later |
-| Testes | 470 (`node --test`) |
+| Testes | 487 (`node --test`) |
 
 ## 📡 O que é
 
@@ -72,6 +72,8 @@ Um primeiro servidor TypeScript sobre um subsistema simulado: estado, telemetria
 As definições RDS guardam também formas de mostrar o nome da estação, textos à vez, fontes de dados, um horário semanal e predefinições; o que o SYNWAVE-MUX ainda não consegue enviar é indicado como tal. Tem ainda um horário do nível de saída dentro de um limite licenciado (desligado de fábrica; apenas baixa o nível, numa saída simulada; um nível escrito acima do limite é recusado) e serve o editor do múltiplex das rádios pela internet, com um interruptor por função: software com áudio real, sem RF. Através dele definem-se também as entradas e saídas de rede de um múltiplex (codificadores ZeroMQ, alterações em direto, mais destinos EDI); tudo desligado até ser escolhido. Os limites do analisador de RF dão os seus próprios avisos, cada um com o seu interruptor. Gere até 8 saídas FM e 4 DAB ao mesmo tempo (`GET /api/v1/outputs`), todas simuladas.
 
 Uma aplicação pode encontrar o servidor na rede local (UDP 18546): a descoberta vem ligada de fábrica e o emparelhamento por QR desligado, um administrador muda qualquer um, e continua a ser preciso iniciar sessão. Tem ainda medidores de nível, o estado do multiplex num relance, a página de receção EDI do SYNWAVE-TOOLS (desligada até se indicar o seu endereço) e a calibração do analisador de RF.
+
+A partir de um cliente, um administrador altera as definições do servidor (atualizações, acesso, endereços), o nivelador geral e os ficheiros ETI e EDI das estações, e liga ou desliga o serviço do analisador de RF onde a instalação o permite; as definições guardadas fazem parte das cópias de segurança.
 
 ## 📸 Capturas de ecrã
 

@@ -26,7 +26,7 @@ GPL-3.0-or-later - see LICENSE
 <p align="center">
   <img src="https://img.shields.io/badge/License-GPL%203.0--or--later-D90429.svg" alt="GPL-3.0-or-later">
   <img src="https://img.shields.io/badge/Language-TypeScript-5E656E.svg" alt="Language: TypeScript">
-  <img src="https://img.shields.io/badge/Version-0.1.3-D90429.svg" alt="Version: 0.1.3">
+  <img src="https://img.shields.io/badge/Version-0.1.4-D90429.svg" alt="Version: 0.1.4">
   <img src="https://img.shields.io/badge/Maturity-scaffolding-0B0B0D.svg" alt="Maturity: scaffolding">
 </p>
 
@@ -40,12 +40,12 @@ GPL-3.0-or-later - see LICENSE
 
 | | |
 |---|---|
-| バージョン | `0.1.3` |
+| バージョン | `0.1.4` |
 | 成熟度 | 初期段階 |
 | 技術構成 | Node.js 22.13+, TypeScript |
 | 対象 | 演算モジュール上の Linux |
 | ライセンス | GPL-3.0-or-later |
-| テスト | 470 (`node --test`) |
+| テスト | 487 (`node --test`) |
 
 ## 📡 これは何か
 
@@ -72,6 +72,8 @@ HTTP、WebSocket、MQTT を提供し、契約は SYNWAVE-CORE から取り、ハ
 RDS 設定には局名の表示方法、交代で流すテキスト、データソース、週間スケジュール、保存したプリセットもあります。SYNWAVE-MUX がまだ送れないものはそのように表示します。ライセンス上限の範囲で動く出力レベルのスケジュールもあります（出荷時はオフ。レベルを下げるだけで、出力はシミュレーションです。上限を超える値は拒否します）。インターネットラジオの局をまとめる多重エディターも提供し、機能ごとにスイッチがあります。実際の音声を扱うソフトウェアで、RF は出ません。多重のネットワーク入出力（ZeroMQ エンコーダー、動作中の変更、追加の EDI 宛先）もここから設定できます。選ぶまではすべてオフです。RF アナライザーの限界値は専用の警告を出し、それぞれにスイッチがあります。最大 8 つの FM 出力と 4 つの DAB 出力を同時に扱います（`GET /api/v1/outputs`）。すべてシミュレーションです。
 
 アプリはローカルネットワーク上でサーバーを見つけられます（UDP 18546）。検出は出荷時に有効、QR によるペアリングは無効で、管理者がそれぞれを切り替えます。サインインは引き続き必要です。ほかにレベルメーター、多重の状態の一覧、SYNWAVE-TOOLS の EDI 受信ページ（アドレスを設定するまで無効）、RF アナライザーの校正があります。
+
+管理者はクライアントからサーバー設定（更新、サインイン、アドレス）、全体のレベラー、各局の ETI・EDI ファイルを変更でき、インストールが許す場合は RF アナライザーのサービスを切り替えられます。保存した設定はバックアップに含まれます。
 
 ## 📸 スクリーンショット
 

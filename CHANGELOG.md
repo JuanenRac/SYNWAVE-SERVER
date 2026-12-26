@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.1.4] - Emergency warning routes, updates from a client and MUX remote control
+
 - Emergency warning: a warning in force can survive a restart of the server (`ews.resume`, `SYNWAVE_EWS_RESUME`, off as shipped). It comes back with the RDS signalling, the order file and its end time; it is dropped when its time is over, it is switched off, the kept file cannot be read or the clock reads earlier than its launch.
 - Emergency warning: the area it is for can be named (`ews.area`, `SYNWAVE_EWS_AREA`, empty as shipped) and is added to the warning text, within the 64 characters of RDS.
 - Fixed: a multiplex with signalling (`[component]`, `[linkage]`, `[frequency]`, `[other_service]`, `[change]`), packet mode data services or a data service with a 32-bit SId could not be applied from a client (`unknown section`).
