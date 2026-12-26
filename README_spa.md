@@ -73,7 +73,9 @@ Los ajustes RDS guardan además formas de mostrar el nombre de la emisora, texto
 
 Una aplicación puede encontrar el servidor en la red local (UDP 18546): el descubrimiento viene encendido de fábrica y el emparejamiento por QR apagado, un administrador cambia cualquiera de los dos, y sigue haciendo falta iniciar sesión. Tiene además medidores de nivel, el estado del múltiplex de un vistazo, la página de recepción EDI de SYNWAVE-TOOLS (apagada hasta que se indique su dirección) y la calibración del analizador de RF.
 
-Desde un cliente un administrador cambia los ajustes del servidor (actualizaciones, acceso, direcciones), el nivelador general y los ficheros ETI y EDI de las emisoras, y enciende o apaga el servicio del analizador de RF donde la instalación lo permite; los ajustes guardados forman parte de las copias de seguridad.
+Desde un cliente un administrador cambia los ajustes del servidor (actualizaciones, acceso, direcciones), el nivelador general y los ficheros ETI y EDI de las emisoras, y enciende o apaga el servicio del analizador de RF donde la instalación lo permite; los ajustes guardados forman parte de las copias de seguridad. Una parrilla de programación única (apagada de fábrica) puede reunir programa, RDS, avisos y nivel de salida en un calendario semanal con festivos y eventos con fecha, sin quitar las parrillas anteriores; simulación.
+
+Cada equipo puede tener un perfil (FM, DAB o ambos, y su modelo de potencia) que solo fija la fábrica, con la operación de fábrica desactivada de serie; lo que el perfil excluye no se puede activar. La pantalla del equipo se puede atender por su cable USB con el programa `hmi-bridge` (desactivado de serie; ver docs/HMI_USB.md). También desactivados de serie: roles que un administrador edita desde un cliente, ofertas de reanudar tras un corte de red eléctrica o de tomar el relevo como reserva (una persona sigue armando y activando), una grabadora de lo que sale al aire y una caja negra del supervisor. Los textos RDS pueden venir además de una fuente TCP, y el plan de las portadoras RDS2 se fija y se muestra solo en simulación.
 
 ## 📸 Capturas de pantalla
 

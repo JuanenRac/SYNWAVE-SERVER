@@ -73,7 +73,9 @@ Die RDS-Einstellungen enthalten außerdem Darstellungsarten des Sendernamens, ab
 
 Eine App kann den Server im lokalen Netz finden (UDP 18546): Die Suche ist ab Werk eingeschaltet, das Koppeln per QR ausgeschaltet, ein Administrator schaltet beides um, und eine Anmeldung bleibt nötig. Dazu kommen Pegelanzeigen, der Zustand des Multiplex auf einen Blick, die EDI-Empfangsseite von SYNWAVE-TOOLS (aus, bis ihre Adresse eingetragen ist) und die Kalibrierung des HF-Analysators.
 
-Von einem Client aus ändert ein Administrator die Servereinstellungen (Updates, Anmeldung, Adressen), den allgemeinen Lautheitsregler und die ETI- und EDI-Dateien der Sender und schaltet den Dienst des HF-Analysators, wo die Installation es erlaubt; die gespeicherten Einstellungen gehören zu den Sicherungen.
+Von einem Client aus ändert ein Administrator die Servereinstellungen (Updates, Anmeldung, Adressen), den allgemeinen Lautheitsregler und die ETI- und EDI-Dateien der Sender und schaltet den Dienst des HF-Analysators, wo die Installation es erlaubt; die gespeicherten Einstellungen gehören zu den Sicherungen. Ein einziger Programmplan (ab Werk aus) kann Programm, RDS, Durchsagen und Ausgangspegel in einem Wochenkalender mit Feiertagen und datierten Ereignissen zusammenführen; die bisherigen Zeitpläne bleiben erhalten; Simulation.
+
+Jedes Gerät kann ein Geräteprofil haben (UKW, DAB oder beides, und sein Leistungsmodell), das nur das Werk festlegt; die Werksfunktion ist ab Werk aus, und was das Profil ausschließt, lässt sich nicht einschalten. Den Bildschirm des Geräts kann das Programm `hmi-bridge` über sein USB-Kabel bedienen (ab Werk aus; siehe docs/HMI_USB.md). Ebenfalls ab Werk aus: Rollen, die ein Administrator von einem Client aus bearbeitet, Angebote zur Wiederaufnahme nach einem Netzausfall oder zur Übernahme als Reserve (scharfschalten und senden muss weiterhin ein Mensch), ein Mitschnitt der Ausstrahlung und eine Blackbox des Supervisors. RDS-Texte können auch aus einer TCP-Quelle kommen; der Plan der RDS2-Träger wird nur in der Simulation gesetzt und angezeigt.
 
 ## 📸 Bildschirmfotos
 

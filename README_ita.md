@@ -73,7 +73,9 @@ Le impostazioni RDS contengono anche modi di mostrare il nome dell'emittente, te
 
 Un'app può trovare il server nella rete locale (UDP 18546): la ricerca è attiva di fabbrica e l'abbinamento con QR è spento, un amministratore cambia l'una o l'altro, e serve comunque accedere. Ha anche indicatori di livello, lo stato del multiplex a colpo d'occhio, la pagina di ricezione EDI di SYNWAVE-TOOLS (spenta finché non se ne indica l'indirizzo) e la calibrazione dell'analizzatore RF.
 
-Da un client un amministratore modifica le impostazioni del server (aggiornamenti, accesso, indirizzi), il livellatore generale e i file ETI ed EDI delle stazioni, e accende o spegne il servizio dell'analizzatore RF dove l'installazione lo consente; le impostazioni salvate fanno parte delle copie di sicurezza.
+Da un client un amministratore modifica le impostazioni del server (aggiornamenti, accesso, indirizzi), il livellatore generale e i file ETI ed EDI delle stazioni, e accende o spegne il servizio dell'analizzatore RF dove l'installazione lo consente; le impostazioni salvate fanno parte delle copie di sicurezza. Un palinsesto unico (spento di fabbrica) può riunire programma, RDS, avvisi e livello di uscita in un calendario settimanale con festività ed eventi datati, mantenendo le programmazioni precedenti; simulazione.
+
+Ogni apparato può avere un profilo (FM, DAB o entrambi, e il suo modello di potenza) che solo la fabbrica fissa, con l'operazione di fabbrica disattivata di serie; ciò che il profilo esclude non si può attivare. Lo schermo dell'apparato può essere servito dal cavo USB con il programma `hmi-bridge` (disattivato di serie; vedere docs/HMI_USB.md). Anche disattivati di serie: ruoli che un amministratore modifica da un client, proposte di ripresa dopo un'interruzione di rete elettrica o di subentro come riserva (l'armamento e l'attivazione restano a una persona), un registratore di ciò che va in onda e una scatola nera del supervisore. I testi RDS possono arrivare anche da una sorgente TCP, e il piano delle portanti RDS2 si imposta e si mostra solo in simulazione.
 
 ## 📸 Schermate
 
