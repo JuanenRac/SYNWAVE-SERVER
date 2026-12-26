@@ -5,6 +5,10 @@ All notable changes to this project are documented here.
 ## [Unreleased]
 
 - The signing tool also signs the packages of SYNWAVE-BROADCAST and SYNWAVE-CONTROL, which the install command of SYNWAVE-OS verifies.
+- The administrator has the permission `programme` from the factory, so that it can launch and end the emergency warning. Roles set in the security file, changed from a client or restored from a backup stay as they were.
+- The screen of the equipment over its USB cable, off as shipped (`SYNWAVE_HMI_USB`): the program `hmi-bridge` finds it (USB 303a:1001), reconnects, and sends the live state, its lists and its settings; the mute of the screen is the order of the web, with its permission, confirmation and audit line. Linux and Windows. See docs/HMI_USB.md.
+- Over that cable, both off as shipped: requests of the screen to the API with the session of the person at the screen (`SYNWAVE_HMI_API`), and events, telemetry and levels pushed to it (`SYNWAVE_HMI_LIVE`). SYNWAVE-HMI does not use these yet.
+- `node tools/run_pc.mjs` starts the server (simulated, this computer only) and the screen link on a PC without systemd.
 - Roles from a client, off as shipped (`SYNWAVE_ROLES_EDIT`): `POST /api/admin/roles` changes which roles may do each action, confirmed, at once and audited with the list before and after; `GET /api/admin/roles` says what may be changed. Arming, transmitting and the output ceiling need a second switch (`SYNWAVE_ROLES_EDIT_AIR`), who administers never changes and nobody loses the mute. The changed lists are part of the backups.
 - After a mains cut or as the reserve unit, off as shipped (`continuity.enabled`): `GET /api/continuity` and the events `RESUME_OFFERED`, `STANDBY_OFFERED` and `PEER_ALARM` show what the supervisor of SYNWAVE-CONTROL offers. It only offers: a person still arms and activates.
 - Reports between a unit and its reserve, off as shipped: `POST /api/continuity/peer` takes them with a token of its own (`SYNWAVE_CONTINUITY_PEER_TOKEN_SHA256`) and `SYNWAVE_CONTINUITY_PEER_URL` sends this unit's.

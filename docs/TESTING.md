@@ -15,6 +15,7 @@ npm test
 | `transactions`, `transaction-gaps`, `limits-strict` | configuration transactions and limits |
 | `admin`, `recovery`, `security-config-edges` | users, one-time and recovery codes, security file |
 | `protections`, `fuzz` | limits of sign-ins, sessions and channels, headers; random input with a fixed seed |
+| `hmi-bridge`, `hmi-screen` | the USB link with the screen against a real server; the second builds the screen's end from SYNWAVE-HMI and runs the built bridge over a pseudo terminal (`SYNWAVE_HMI_SCREEN`, workflow `hmi-link.yml`) |
 | `mute-confirmation`, `failures`, `maintenance`, `update` | request to mute, failures, administration, updates |
 
 SYNWAVE-TEST also checks a built server from outside. All of it uses the simulated subsystem; updates are tested on throwaway folders, not on an installed machine.

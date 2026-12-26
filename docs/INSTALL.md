@@ -15,3 +15,5 @@ It listens on `http://127.0.0.1:8470` with no user and no broker: only `GET /api
 ## On a compute module (Linux arm64)
 
 `tools/install_cm5.py` of SYNWAVE-OS installs the server and Studio from **signed** packages: it prints a plan unless `--apply` is given. No signed release has been published yet; the release pages hold packages without a signature, which the installer and the updates refuse. See SYNWAVE-INFRA for signing, checking and backing up an installed machine.
+
+The server package also holds `dist/hmi-bridge.mjs`, the link with the screen over USB ([HMI_USB](HMI_USB.md)). It needs a service of its own, which the installer does not set up yet.
