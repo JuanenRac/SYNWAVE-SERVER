@@ -18,6 +18,8 @@ Its RDS settings also hold ways of showing the station name, texts in turns, dat
 
 An app can find the server on the local network (UDP 18546): discovery is on from the factory and pairing by QR is off, an administrator switches either, and signing in is still needed. It also has level meters, the status of the multiplex at a glance, the EDI reception page of SYNWAVE-TOOLS (off until its address is set) and the calibration of the RF analyzer.
 
-From a client an administrator changes the server settings (updates, sign-in, addresses), the general leveller and the ETI and EDI files of the stations, and switches the RF analyzer service where the installation allows it; the saved settings are part of the backups.
+From a client an administrator changes the server settings (updates, sign-in, addresses), the general leveller and the ETI and EDI files of the stations, and switches the RF analyzer service where the installation allows it; the saved settings are part of the backups. A single programme grid (off from the factory) can bring programme, RDS, announcements and output level into one weekly calendar with holidays and dated events, keeping the earlier timetables; simulation.
+
+Each unit can have an equipment profile (FM, DAB or both, and its power model) that only the factory fixes, with the factory operation off as shipped; what the profile excludes cannot be enabled. The screen of the equipment can be served over its USB cable by the program `hmi-bridge` (off as shipped; see docs/HMI_USB.md). Also off as shipped: roles that an administrator edits from a client, offers to resume after a mains cut or to take over as reserve (a person still arms and activates), a recorder of what goes on the air and a black box of the supervisor. RDS texts can also come from a TCP source, and the plan of the RDS2 carriers is set and shown in simulation only.
 
 ![Architecture](../images/architecture.svg)

@@ -12,6 +12,7 @@ All notable changes to this project are documented here.
 - RDS data sources: new filters, off as a source starts: `strip_brackets`, `min_chars` and `hide_words` (an item with one of them is not shown). Brackets of a template left empty by a missing artist or title are removed.
 - Fixed: `blocked_words` of a data source takes out whole words only, so a short word no longer cuts longer ones; a text that is not UTF-8 is read as Latin-1 instead of showing `?`.
 - RDS2 additional carriers (`rds2` of the RDS settings): the plan is set, checked against its limits and shown with the order text an encoder would be given. Off as shipped, simulation only, sent nowhere.
+- README files and architecture page (eight languages) brought up to date: the equipment profile, the screen over USB, editable roles, continuity offers, recorder, black box and the RDS additions.
 
 ## [0.1.5] - Editable roles, continuity offers, recorder, black box and two more signed packages
 

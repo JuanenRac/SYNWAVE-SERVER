@@ -73,7 +73,9 @@ As definições RDS guardam também formas de mostrar o nome da estação, texto
 
 Uma aplicação pode encontrar o servidor na rede local (UDP 18546): a descoberta vem ligada de fábrica e o emparelhamento por QR desligado, um administrador muda qualquer um, e continua a ser preciso iniciar sessão. Tem ainda medidores de nível, o estado do multiplex num relance, a página de receção EDI do SYNWAVE-TOOLS (desligada até se indicar o seu endereço) e a calibração do analisador de RF.
 
-A partir de um cliente, um administrador altera as definições do servidor (atualizações, acesso, endereços), o nivelador geral e os ficheiros ETI e EDI das estações, e liga ou desliga o serviço do analisador de RF onde a instalação o permite; as definições guardadas fazem parte das cópias de segurança.
+A partir de um cliente, um administrador altera as definições do servidor (atualizações, acesso, endereços), o nivelador geral e os ficheiros ETI e EDI das estações, e liga ou desliga o serviço do analisador de RF onde a instalação o permite; as definições guardadas fazem parte das cópias de segurança. Uma grelha de programação única (desligada de fábrica) pode reunir programa, RDS, avisos e nível de saída num calendário semanal com feriados e eventos com data, mantendo as grelhas anteriores; simulação.
+
+Cada equipamento pode ter um perfil (FM, DAB ou ambos, e o seu modelo de potência) que só a fábrica fixa, com a operação de fábrica desligada de origem; o que o perfil exclui não se pode ativar. O ecrã do equipamento pode ser servido pelo cabo USB com o programa `hmi-bridge` (desligado de origem; ver docs/HMI_USB.md). Também desligados de origem: funções que um administrador edita a partir de um cliente, propostas de retomar após um corte de energia ou de assumir como reserva (continua a ser uma pessoa a armar e a ativar), um gravador do que vai para o ar e uma caixa negra do supervisor. Os textos RDS podem também vir de uma fonte TCP, e o plano das portadoras RDS2 define-se e mostra-se apenas em simulação.
 
 ## 📸 Capturas de ecrã
 

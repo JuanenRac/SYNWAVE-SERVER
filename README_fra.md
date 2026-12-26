@@ -73,7 +73,9 @@ Les réglages RDS conservent aussi des façons d'afficher le nom de la station, 
 
 Une application peut trouver le serveur sur le réseau local (UDP 18546) : la découverte est activée d'origine et l'appairage par QR désactivé, un administrateur change l'un ou l'autre, et il faut toujours se connecter. Il a aussi des indicateurs de niveau, l'état du multiplex en un coup d'œil, la page de réception EDI de SYNWAVE-TOOLS (désactivée tant que son adresse n'est pas renseignée) et l'étalonnage de l'analyseur RF.
 
-Depuis un client, un administrateur modifie les réglages du serveur (mises à jour, connexion, adresses), le niveleur général et les fichiers ETI et EDI des stations, et active ou désactive le service de l'analyseur RF là où l'installation le permet ; les réglages enregistrés font partie des sauvegardes.
+Depuis un client, un administrateur modifie les réglages du serveur (mises à jour, connexion, adresses), le niveleur général et les fichiers ETI et EDI des stations, et active ou désactive le service de l'analyseur RF là où l'installation le permet ; les réglages enregistrés font partie des sauvegardes. Une grille de programmation unique (désactivée d'usine) peut réunir programme, RDS, annonces et niveau de sortie dans un calendrier hebdomadaire avec jours fériés et événements datés, en gardant les grilles précédentes ; simulation.
+
+Chaque équipement peut avoir un profil (FM, DAB ou les deux, et son modèle de puissance) que seule l'usine fixe, l'opération d'usine étant désactivée d'origine ; ce que le profil exclut ne peut pas être activé. L'écran de l'équipement peut être servi par son câble USB avec le programme `hmi-bridge` (désactivé d'origine ; voir docs/HMI_USB.md). Également désactivés d'origine : des rôles qu'un administrateur modifie depuis un client, des propositions de reprise après une coupure de secteur ou de relais en secours (une personne arme et active toujours), un enregistreur de ce qui passe à l'antenne et une boîte noire du superviseur. Les textes RDS peuvent aussi venir d'une source TCP, et le plan des porteuses RDS2 se règle et s'affiche en simulation seulement.
 
 ## 📸 Captures d'écran
 
