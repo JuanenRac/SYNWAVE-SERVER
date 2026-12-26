@@ -23,6 +23,7 @@ import { noticesOff } from "./notices.ts";
 import { preflight } from "./preflight.ts";
 import { monthlyReport } from "./report.ts";
 import { PREVIEW_DAYS_MAX } from "./programme/service.ts";
+import { RoleStore } from "./roles.ts";
 import { ACTIONS, authorise, identify, type Action, type Identity, type Security, permissionsOf, settingsPermissionsOf } from "./security.ts";
 import { checkSchema, isObject } from "./schema.ts";
 import { FAULTS, type Fault, type Settings } from "./simulator.ts";
@@ -137,6 +138,8 @@ export class Api {
   readonly accounts: Accounts;
   /** The backups the server makes by itself; server.ts asks it at intervals. */
   readonly backups: BackupSchedule;
+  /** The roles of each action as an administrator left them. */
+  readonly roles: RoleStore;
   private readonly operations = new Map<string, Operation>();
   private readonly byOperationId = new Map<string, Response>();
   private readonly failures = new Map<string, { count: number; since: number }>();
@@ -144,6 +147,8 @@ export class Api {
   constructor(system: System, security: Security) {
     this.system = system;
     this.security = security;
+    this.roles = new RoleStore(security, system.config.dataDir, () => system.config.rolesEdit);
+    system.roles = this.roles;
     this.accounts = new Accounts(system.config, system.clock, security.users.map((user) => user.actor));
     this.backups = new BackupSchedule(system, this.accounts);
   }
@@ -201,9 +206,14 @@ export class Api {
 
   /** Whether the header brings the token of /metrics; wrong ones count against the address as any other. */
   metricsAllowed(address: string, authorization: string | undefined): boolean {
+    return this.tokenMatches(address, authorization, this.system.config.metricsTokenSha256);
+  }
+
+  /** Whether the header brings the one token of a route of its own, given by its digest; wrong ones count. */
+  tokenMatches(address: string, authorization: string | undefined, expected: string): boolean {
     const token = /^Bearer (\S{1,512})$/.exec(authorization ?? "")?.[1];
     if (this.heldBack(address)) throw new ApiError("RATE_LIMITED");
-    const allowed = token !== undefined && createHash("sha256").update(token).digest("hex") === this.system.config.metricsTokenSha256;
+    const allowed = token !== undefined && createHash("sha256").update(token).digest("hex") === expected;
     if (!allowed && authorization !== undefined) this.countFailure(address);
     return allowed;
   }

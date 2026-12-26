@@ -15,6 +15,7 @@ import { LogBook } from "./logbook.ts";
 import { metricsText } from "./metrics.ts";
 import { levelsRoutes } from "./levelsRoutes.ts";
 import { maintenanceRoutes, type Maintenance } from "./maintenance.ts";
+import { blackboxRoutes, continuityRoutes, recorderRoutes } from "./equipmentRoutes.ts";
 import { ApiError } from "./errors.ts";
 import { muxControlRoutes } from "./muxControlRoutes.ts";
 import { muxStatusRoutes } from "./muxStatusRoutes.ts";
@@ -108,6 +109,9 @@ export function createSynwaveServer(
   app.use("/api/mux-status", muxStatusRoutes(api));
   app.use("/api/multiplex/control", muxControlRoutes(api));
   app.use("/api/broadcast", broadcastRoutes(api));
+  app.use("/api/continuity", continuityRoutes(api));
+  app.use("/api/recorder", recorderRoutes(api));
+  app.use("/api/blackbox", blackboxRoutes(api));
   app.use("/api", adminRoutes(api));
   // A whole timetable is larger than any other command; the reader below then finds the body already read.
   app.use("/api/v1/programme/timetable", express.json({ limit: "256kb" }));

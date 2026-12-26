@@ -4,6 +4,13 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- Roles from a client, off as shipped (`SYNWAVE_ROLES_EDIT`): `POST /api/admin/roles` changes which roles may do each action, confirmed, at once and audited with the list before and after; `GET /api/admin/roles` says what may be changed. Arming, transmitting and the output ceiling need a second switch (`SYNWAVE_ROLES_EDIT_AIR`), who administers never changes and nobody loses the mute. The changed lists are part of the backups.
+- After a mains cut or as the reserve unit, off as shipped (`continuity.enabled`): `GET /api/continuity` and the events `RESUME_OFFERED`, `STANDBY_OFFERED` and `PEER_ALARM` show what the supervisor of SYNWAVE-CONTROL offers. It only offers: a person still arms and activates.
+- Reports between a unit and its reserve, off as shipped: `POST /api/continuity/peer` takes them with a token of its own (`SYNWAVE_CONTINUITY_PEER_TOKEN_SHA256`) and `SYNWAVE_CONTINUITY_PEER_URL` sends this unit's.
+- Recorder of what goes on the air (`synwave-recordd` of SYNWAVE-MEDIA), off as shipped (`recorder.enabled`): `/api/recorder` gives its state, recordings and marks, adds marks, orders confirmed exports and hands over files, by role and audited.
+- Alarms of severity ERROR or CRITICAL and emergency warnings can be marked in the recording (`recorder.mark_alarms`, off as shipped), so that what was recorded around them is kept longer.
+- Black box of the supervisor, off as shipped (`SYNWAVE_BLACKBOX_DIR`): `/api/blackbox` lists its captures, hands them over and marks those to keep; a new capture is announced (`BLACKBOX_CAPTURED`).
+
 ## [0.1.4] - Emergency warning routes, updates from a client and MUX remote control
 
 - Emergency warning: a warning in force can survive a restart of the server (`ews.resume`, `SYNWAVE_EWS_RESUME`, off as shipped). It comes back with the RDS signalling, the order file and its end time; it is dropped when its time is over, it is switched off, the kept file cannot be read or the clock reads earlier than its launch.

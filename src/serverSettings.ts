@@ -148,6 +148,8 @@ const SPECS: readonly Spec[] = [
     get: (c) => c.panelPin, apply: (running, next) => { running.panelPin = next.panelPin; },
   }),
   shown({ key: "panel.arm", group: "session", type: "boolean", env: "SYNWAVE_PANEL_ARM", get: (c) => c.panelArm }),
+  shown({ key: "security.roles_edit", group: "session", type: "boolean", env: "SYNWAVE_ROLES_EDIT", get: (c) => c.rolesEdit.enabled }),
+  shown({ key: "security.roles_edit_air", group: "session", type: "boolean", env: "SYNWAVE_ROLES_EDIT_AIR", get: (c) => c.rolesEdit.air }),
   open({
     key: "security.auth_failures_per_minute", group: "session", type: "integer", env: "SYNWAVE_AUTH_FAILURES_PER_MINUTE", min: 1, max: 1000,
     get: (c) => c.authFailuresPerMinute, apply: (running, next) => { running.authFailuresPerMinute = next.authFailuresPerMinute; },
@@ -349,6 +351,21 @@ const SPECS: readonly Spec[] = [
   shown({ key: "system.require_ceiling", group: "system", type: "boolean", env: "SYNWAVE_REQUIRE_CEILING", get: (c) => c.requireCeiling }),
   shown({ key: "system.simulator_control", group: "system", type: "boolean", env: "SYNWAVE_SIMULATOR_CONTROL", get: (c) => c.simulatorControl }),
   shown({ key: "system.simulator_carrier", group: "system", type: "boolean", env: "SYNWAVE_SIM_CARRIER", get: (c) => c.simulatorCarrier }),
+  open({
+    key: "continuity.enabled", group: "system", type: "boolean", env: "SYNWAVE_CONTINUITY",
+    get: (c) => c.continuity.enabled, apply: (running, next) => { running.continuity.enabled = next.continuity.enabled; },
+  }),
+  shown({ key: "continuity.peer_receive", group: "system", type: "boolean", env: "SYNWAVE_CONTINUITY_PEER_TOKEN_SHA256", get: (c) => c.continuity.peerTokenSha256 !== "" }),
+  shown({ key: "continuity.peer_url", group: "system", type: "text", env: "SYNWAVE_CONTINUITY_PEER_URL", get: (c) => originOf(c.continuity.peerUrl) }),
+  open({
+    key: "recorder.enabled", group: "system", type: "boolean", env: "SYNWAVE_RECORDER",
+    get: (c) => c.recorder.enabled, apply: (running, next) => { running.recorder.enabled = next.recorder.enabled; },
+  }),
+  open({
+    key: "recorder.mark_alarms", group: "system", type: "boolean", env: "SYNWAVE_RECORDER_MARK_ALARMS",
+    get: (c) => c.recorder.markAlarms, apply: (running, next) => { running.recorder.markAlarms = next.recorder.markAlarms; },
+  }),
+  shown({ key: "blackbox.enabled", group: "system", type: "boolean", env: "SYNWAVE_BLACKBOX_DIR", get: (c) => c.blackboxDir !== "" }),
   shown({ key: "system.restart_enabled", group: "system", type: "boolean", env: "SYNWAVE_RESTART_ENABLED", get: (c) => c.restartEnabled }),
 ];
 
