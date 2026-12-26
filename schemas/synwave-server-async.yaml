@@ -2,7 +2,7 @@ asyncapi: 3.0.0
 info:
   title: SYNWAVE server messages
   version: "0.0.4"
-  description: "Draft contract of the message channels of SYNWAVE-SERVER: the WebSocket /ws and the MQTT topics. The routes of /api/v1 are in synwave-server.yaml. Everything runs on a simulated subsystem and nothing has been verified on SYNWAVE hardware. No message leads to transmission or arms anything: the server publishes and never accepts an order by these channels, and the only thing a client sends is its token."
+  description: "Draft contract of the message channels of SYNWAVE-SERVER: the WebSocket /ws and the MQTT topics. The routes of /api/v1 are in synwave-server.yaml. Everything runs on a simulated subsystem and nothing has been verified on SYNWAVE hardware. No message leads to transmission or arms anything: the server publishes and never accepts an order by these channels, and the only things a client sends are its token and which audio processor meters it watches."
   license:
     name: GPL-3.0-or-later
     identifier: GPL-3.0-or-later
@@ -21,7 +21,7 @@ channels:
     address: /ws
     servers:
       - $ref: "#/servers/websocket"
-    description: "On connection the server sends its status. To receive more, the first message of the client has to be auth, within ten seconds; otherwise the connection is closed (code 1008), and so it is for a wrong token. The server then sends one snapshot, an event for each event and a telemetry message for each reading. A message that is not an auth is ignored once authenticated: no order is accepted here."
+    description: "On connection the server sends its status. To receive more, the first message of the client has to be auth, within ten seconds; otherwise the connection is closed (code 1008), and so it is for a wrong token. The server then sends one snapshot, an event for each event and a telemetry message for each reading. Once authenticated, a client may also send meters to watch the meters of one unit of the audio processor, about ten times a second; any other message is ignored and no order is accepted here."
     messages:
       status:
         $ref: "#/components/messages/WsStatus"
@@ -33,6 +33,10 @@ channels:
         $ref: "#/components/messages/WsEvent"
       telemetry:
         $ref: "#/components/messages/WsTelemetry"
+      meters:
+        $ref: "#/components/messages/WsMeters"
+      processor:
+        $ref: "#/components/messages/WsProcessor"
   mqttStatus:
     address: synwave/server/status
     servers:
@@ -77,6 +81,21 @@ operations:
     description: "The only message the server accepts from a client."
     messages:
       - $ref: "#/channels/ws/messages/auth"
+  wsReceiveMeters:
+    action: receive
+    channel:
+      $ref: "#/channels/ws"
+    summary: "The client says which meters of the audio processor it watches"
+    description: "Accepted only after the token. unit null stops the meters. It changes nothing in the server."
+    messages:
+      - $ref: "#/channels/ws/messages/meters"
+  wsSendProcessor:
+    action: send
+    channel:
+      $ref: "#/channels/ws"
+    summary: "The meters of the watched unit, about ten times a second"
+    messages:
+      - $ref: "#/channels/ws/messages/processor"
   wsSendStatus:
     action: send
     channel:
@@ -182,6 +201,16 @@ components:
       title: "The readings"
       payload:
         $ref: "#/components/schemas/WsTelemetryPayload"
+    WsMeters:
+      name: meters
+      title: "Meters to watch"
+      payload:
+        $ref: "#/components/schemas/WsMetersPayload"
+    WsProcessor:
+      name: processor
+      title: "Meters of the audio processor"
+      payload:
+        $ref: "#/components/schemas/WsProcessorPayload"
     MqttStatus:
       name: status
       title: "Status of the server"
@@ -308,6 +337,26 @@ components:
           description: "One DAB snapshot for each channel shown."
           items:
             $ref: "../schemas/dab-telemetry.schema.json"
+    WsMetersPayload:
+      type: object
+      required: [type, unit]
+      properties:
+        type:
+          type: string
+          const: meters
+        unit:
+          type: [string, "null"]
+          pattern: "^(fm|dab):[1-8]$"
+    WsProcessorPayload:
+      type: object
+      required: [type, frame]
+      properties:
+        type:
+          type: string
+          const: processor
+        frame:
+          type: object
+          description: "ProcessorFrame of synwave-screens.yaml."
     MqttAlarmsPayload:
       type: object
       required: [boot_id, timestamp_utc, alarms]

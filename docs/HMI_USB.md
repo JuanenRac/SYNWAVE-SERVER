@@ -72,3 +72,14 @@ The command identifier of the frame names the request or the subscription.
 A phone reaches this computer through the Wi-Fi of the screen; the screen only carries the bytes (messages 36 to 40) and the encrypted channel ends here. The contract is `docs/PHONE_LINK.md` of SYNWAVE-CORE. Pairing is opened at the screen, a paired phone is revoked there, and the person still signs in: the server decides what each request may do. A request of a phone is passed to the server as those of the screen are, with the token of that person, under the same hold on refused sign-ins. The file of the paired phones holds their keys, not encrypted, readable by its owner only. Tried with tests on a PC only, not with a screen, a radio or a phone.
 
 Audit lines do not say whether an order came over USB or over the network, except `screen` for a PIN session.
+
+## Audio processor
+
+| Type | Name | Direction | Payload |
+|---|---|---|---|
+| 41 | `PROC_VIEW` | screen to computer | `{"unit":"fm:1"}`; `""` closes it |
+| 42 | `PROC` | computer to screen | State and meters of that unit, about five times a second, or `{"unit":...,"error":"unavailable"}` |
+| 43 | `PROC_ORDER` | screen to computer, with a command identifier | `{"unit":...,"user":...,"pin":...}` and `on`, `bypass` or `preset` |
+| 44 | `PROC_RESULT` | computer to screen | `{"status":"completed"|"rejected"|"failed","reason":...}` |
+
+The meters are read with the token of the bridge. A change needs the name and PIN of a person (`SYNWAVE_PANEL_PIN`): the bridge signs that person in, makes the one change and signs out, so the server applies their permissions and writes their name in the audit. Four refusals in a minute hold further changes back. A repeated identifier is never done twice. An older screen or bridge ignores these types.

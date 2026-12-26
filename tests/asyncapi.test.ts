@@ -178,9 +178,9 @@ test("the WebSocket sends the messages of the contract, in its order, with the f
 });
 
 test("the message types of the contract are the only ones the WebSocket takes or sends", () => {
-  const types = [...text.matchAll(/^ {10}const: (\w+)$/gm)].map((match) => match[1]).filter((value) => ["auth", "snapshot", "event", "telemetry"].includes(value as string));
-  assert.deepEqual(types.sort(), ["auth", "event", "snapshot", "telemetry"]);
+  const types = [...text.matchAll(/^ {10}const: (\w+)$/gm)].map((match) => match[1]).filter((value) => ["auth", "snapshot", "event", "telemetry", "meters", "processor"].includes(value as string));
+  assert.deepEqual(types.sort(), ["auth", "event", "meters", "processor", "snapshot", "telemetry"]);
   const app = readFileSync(new URL("../src/app.ts", import.meta.url), "utf8");
   assert.deepEqual([...app.matchAll(/type: "(\w+)"/g)].map((match) => match[1]).sort(), ["event", "snapshot", "telemetry"]);
-  assert.deepEqual([...app.matchAll(/message\.type === "(\w+)"/g)].map((match) => match[1]), ["auth"]);
+  assert.deepEqual([...app.matchAll(/message\.type === "(\w+)"/g)].map((match) => match[1]).sort(), ["auth", "meters"]);
 });
