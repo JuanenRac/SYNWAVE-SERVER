@@ -66,3 +66,43 @@ export function readBroadcast(file: string, now: number): BroadcastStatus {
     return { enabled: true, link: "unreadable", ...nothing };
   }
 }
+
+const SUPERVISION = ["on_air", "alarms", "changes", "packets_sent", "output_errors", "tcp_clients", "tcp_refused"] as const;
+const SOURCE = ["input", "health", "good", "damaged", "blank", "lost", "duplicated", "reordered", "restarts", "refused", "silent_ms"] as const;
+
+export interface SupervisionStatus {
+  enabled: boolean;
+  link: "off" | "ok" | "stale" | "unreadable";
+  age_ms: number | null;
+  /** The source on air, the alarms and the counters of the output; null when nothing can be said. */
+  state: Values | null;
+  inputs: (Values & { open: boolean; connected: boolean | null })[];
+}
+
+/** The status file of synwave-broadcastd (docs/RUNNING.md there), the supervision of the two sources; read only. */
+export function readSupervision(file: string, now: number): SupervisionStatus {
+  const nothing = { age_ms: null, state: null, inputs: [] };
+  if (file === "") return { enabled: false, link: "off", ...nothing };
+  try {
+    const found = statSync(file);
+    if (!found.isFile() || found.size > STATUS_MAX) throw new Error("not a status file");
+    const report = JSON.parse(readFileSync(file, "utf8")) as unknown;
+    if (!isObject(report) || report.service !== "synwave-broadcastd" || !Array.isArray(report.inputs)) throw new Error("not a status of synwave-broadcastd");
+    const age = Math.max(0, Math.round(now - found.mtimeMs));
+    return {
+      enabled: true,
+      link: age > BROADCAST_STALE_MS ? "stale" : "ok",
+      age_ms: age,
+      state: pick(report, SUPERVISION),
+      inputs: report.inputs.slice(0, 2).filter(isObject).map((item) => ({
+        ...(pick(item, SOURCE) as Values),
+        // The service says `open` only for a source it could not open yet (`input_retry`).
+        open: item.open !== false,
+        // Only a tcp source has a connection.
+        connected: typeof item.connected === "boolean" ? item.connected : null,
+      })),
+    };
+  } catch {
+    return { enabled: true, link: "unreadable", ...nothing };
+  }
+}

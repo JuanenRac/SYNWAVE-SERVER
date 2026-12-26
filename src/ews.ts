@@ -9,13 +9,18 @@
 // and,
 // when that is switched on too, every programme with an emergency file plays it.
 // It never arms, activates or mutes the transmitter. It ends by itself, when a
-// person ends it, when it is switched off and with a restart of the server.
-import { renameSync, writeFileSync } from "node:fs";
+// person ends it, when it is switched off and, unless `ews.resume` is on, with a
+// restart of the server. A warning that is resumed ends at the time it had.
+import { renameSync, rmSync, writeFileSync } from "node:fs";
 import type { Config } from "./config.ts";
 import { ApiError } from "./errors.ts";
+import { isObject } from "./schema.ts";
 import type { Clock } from "./simulator.ts";
+import { JsonFile } from "./store.ts";
 
 export const EWS_PTY = 31;
+/** The warning in force, kept only while `ews.resume` is on. */
+export const EWS_FILE = "ews-warning.json";
 
 interface Warning {
   actor: string;
@@ -33,6 +38,11 @@ export class EwsService {
   private written: string | null = null;
   private failed = false;
   private current: Warning | null = null;
+  /** Set by a start that brought a warning back, until it is told. */
+  private resumed = false;
+  private readonly store: JsonFile | null;
+  /** What the store holds: null nothing, undefined not known yet. */
+  private kept: string | null | undefined;
   private readonly clock: Clock;
   private readonly settings: () => Config["ews"];
   private readonly announce: (type: "EWS_STARTED" | "EWS_ENDED", payload: Record<string, unknown>) => void;
@@ -41,8 +51,47 @@ export class EwsService {
     this.clock = clock;
     this.settings = settings;
     this.announce = announce;
-    // A restart ends a warning: the file says so before anything else.
+    this.store = settings().folder === "" ? null : new JsonFile(settings().folder, EWS_FILE);
+    this.restore();
+    // Before anything else the order file says what is in force now.
     this.write();
+    this.keep();
+  }
+
+  /** Brings back the warning of before the restart, only when that is chosen and it has time left. Any doubt ends it. */
+  private restore(): void {
+    const { enabled, resume, minutes } = this.settings();
+    if (!enabled || !resume || this.store === null) return;
+    let found: unknown;
+    try {
+      found = this.store.read();
+    } catch (error) {
+      console.error("the warning of before the restart cannot be read:", (error as Error).message);
+      return;
+    }
+    if (!isObject(found) || found.version !== 1 || typeof found.actor !== "string" || typeof found.since !== "number" || typeof found.until !== "number") return;
+    const now = this.clock.wall().getTime();
+    const until = Math.min(found.until, found.since + minutes * 60_000);
+    // A clock that reads earlier than the launch cannot tell how much time is left.
+    if (!(found.since <= now && now < until)) return;
+    this.current = { actor: found.actor.slice(0, 64), since: found.since, until };
+    this.resumed = true;
+  }
+
+  /** Writes or removes the kept warning so that it matches what is in force and what is chosen. */
+  private keep(): void {
+    if (this.store === null) return;
+    const found = this.settings().resume ? this.active() : null;
+    const wanted = found === null ? null : JSON.stringify({ version: 1, ...found });
+    if (wanted === this.kept) return;
+    try {
+      if (found === null) rmSync(this.store.path, { force: true });
+      else this.store.write({ version: 1, ...found });
+      this.kept = wanted;
+    } catch (error) {
+      console.error("the warning cannot be kept:", (error as Error).message);
+      this.kept = undefined;
+    }
   }
 
   /** Says `on` or `off` in the order file, replaced in one step; a failed write is tried again with the next reading. */
@@ -50,7 +99,7 @@ export class EwsService {
     const { file } = this.settings();
     if (file === "") return;
     const found = this.active();
-    const content = found === null ? "off\n" : `on\n${orderText(this.settings().text)}\n`;
+    const content = found === null ? "off\n" : `on\n${orderText(this.message())}\n`;
     if (content === this.written) return;
     try {
       writeFileSync(`${file}.tmp`, content, "ascii");
@@ -69,9 +118,15 @@ export class EwsService {
     return found !== null && this.settings().enabled && this.clock.wall().getTime() < found.until ? found : null;
   }
 
+  /** The text of a warning, with the name of its area when one is written, within the 64 characters of RDS. */
+  private message(): string {
+    const { text, area } = this.settings();
+    return area === "" ? text : `${text} - ${area}`.slice(0, 64);
+  }
+
   /** The text on air while a warning is in force; null without one. */
   text(): string | null {
-    return this.active() === null ? null : this.settings().text;
+    return this.active() === null ? null : this.message();
   }
 
   /** Whether the programmes play their emergency file now. */
@@ -82,7 +137,12 @@ export class EwsService {
   /** Ends a warning whose time is over or that was switched off; called with every reading. */
   tick(): void {
     if (this.current !== null && this.active() === null) this.end(this.settings().enabled ? "expired" : "switched_off");
+    if (this.resumed && this.current !== null) {
+      this.resumed = false;
+      this.announce("EWS_STARTED", { actor: this.current.actor, until: new Date(this.current.until).toISOString(), resumed: true });
+    }
     this.write();
+    this.keep();
   }
 
   private end(reason: "expired" | "switched_off" | "ended", actor?: string): void {
@@ -92,7 +152,7 @@ export class EwsService {
 
   view(rds: boolean) {
     const found = this.active();
-    const { enabled, audio, text, minutes } = this.settings();
+    const { enabled, audio, minutes } = this.settings();
     return {
       enabled,
       active: found !== null,
@@ -102,7 +162,7 @@ export class EwsService {
       audio,
       /** Whether the RDS is on: without it the warning has no FM signalling. */
       rds,
-      text,
+      text: this.message(),
       /** The order file for SYNWAVE-BROADCAST; null when none is set up. */
       broadcast: this.settings().file === "" ? null : this.failed ? "failed" : "ok",
       max_minutes: minutes,
@@ -118,6 +178,7 @@ export class EwsService {
     if (!start) {
       if (this.current !== null) this.end("ended", actor);
       this.write();
+      this.keep();
       return;
     }
     const { enabled, minutes } = this.settings();
@@ -126,6 +187,7 @@ export class EwsService {
     const since = this.clock.wall().getTime();
     this.current = { actor, since, until: since + minutes * 60_000 };
     this.write();
+    this.keep();
     this.announce("EWS_STARTED", { actor, until: new Date(this.current.until).toISOString() });
   }
 }
